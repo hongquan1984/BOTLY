@@ -5,7 +5,7 @@ export interface SoundTrack {
   id: string;
   name: string;
   nameEn?: string;
-  category: "nature" | "frequency" | "hypnosis";
+  category: "nature" | "ambient_noise" | "frequency_432" | "frequency" | "hypnosis";
   categoryLabel: string;
   categoryLabelEn?: string;
   emoji: string;
@@ -13,6 +13,8 @@ export interface SoundTrack {
   descriptionEn?: string;
   defaultVolume: number;
   pubmedOrLore?: string;
+  url?: string;
+  relPath?: string;
 }
 
 export const SOUND_TRACKS: SoundTrack[] = [
@@ -70,11 +72,11 @@ export const SOUND_TRACKS: SoundTrack[] = [
   },
   {
     id: "binaural_432",
-    name: "Tần Số Sóng Não Delta 432Hz",
-    nameEn: "Delta Brainwave 432Hz",
-    category: "frequency",
-    categoryLabel: "Sóng Não",
-    categoryLabelEn: "Brainwave",
+    name: "Nhạc Sóng Não Delta 432 Hz",
+    nameEn: "Delta 432 Hz Music",
+    category: "frequency_432",
+    categoryLabel: "Nhạc 432 Hz",
+    categoryLabelEn: "432 Hz Music",
     emoji: "🧠",
     description: "Tần số chữa lành 432Hz kết hợp nhịp sóng Delta (3.5Hz) đồng bộ sóng não vào giấc ngủ sâu không mộng mị.",
     descriptionEn: "Harmonic 432Hz frequency with 3.5Hz Delta beats synchronizing brainwaves into dreamless deep sleep.",
@@ -96,18 +98,67 @@ export const SOUND_TRACKS: SoundTrack[] = [
   },
 ];
 
+import { DeviceEventEmitter } from "react-native";
+import { getApiBaseUrl } from "./api";
+import { AUDIO_STATE_EVENT, loadAudioSettings } from "./gameAudio";
+
 class SoundscapeManager {
   private audioCtx: any = null;
   private nodes: Map<string, { gain: any; sourceNodes: any[] }> = new Map();
+  private audioElements: Map<string, HTMLAudioElement> = new Map();
+  private dynamicTrackUrls: Map<string, string> = new Map();
   private activeTracks: Set<string> = new Set();
+  private pausedTracks: Set<string> = new Set();
   private volumes: Map<string, number> = new Map();
+  private masterVolume: number = 100;
+  private listeners: Set<() => void> = new Set();
   private sleepTimerId: any = null;
   private sleepTimerMinutes: number | null = null;
   private timerEndTimestamp: number | null = null;
+  private globallyMuted = false;
 
   constructor() {
     SOUND_TRACKS.forEach((track) => {
       this.volumes.set(track.id, track.defaultVolume);
+    });
+    DeviceEventEmitter.addListener(AUDIO_STATE_EVENT, (next: { muted?: boolean }) => {
+      this.setGlobalMuted(Boolean(next?.muted));
+    });
+    void loadAudioSettings().then((settings) => this.setGlobalMuted(settings.muted));
+  }
+
+  /** Apply the app-wide audio switch to every soundscape source as well. */
+  public setGlobalMuted(value: boolean) {
+    if (this.globallyMuted === value) return;
+    this.globallyMuted = value;
+    if (value) {
+      this.stopAllTracks();
+    }
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyListeners() {
+    this.listeners.forEach((cb) => {
+      try {
+        cb();
+      } catch {}
+    });
+  }
+
+  public registerDynamicTracks(tracks: SoundTrack[]) {
+    tracks.forEach((t) => {
+      if (t.url) {
+        this.dynamicTrackUrls.set(t.id, t.url);
+      }
+      if (!this.volumes.has(t.id)) {
+        this.volumes.set(t.id, t.defaultVolume ?? 65);
+      }
     });
   }
 
@@ -146,28 +197,112 @@ class SoundscapeManager {
     return Array.from(this.activeTracks);
   }
 
-  public setTrackVolume(trackId: string, volumePercent: number) {
-    const clamped = Math.max(0, Math.min(100, volumePercent));
-    this.volumes.set(trackId, clamped);
+  public getSelectedTrackIds(): string[] {
+    return Array.from(new Set([...this.activeTracks, ...this.pausedTracks]));
+  }
 
+  public isAllPaused(): boolean {
+    return this.activeTracks.size === 0 && this.pausedTracks.size > 0;
+  }
+
+  public getMasterVolume(): number {
+    return this.masterVolume;
+  }
+
+  public setMasterVolume(volumePercent: number) {
+    this.masterVolume = Math.max(0, Math.min(100, volumePercent));
+    this.activeTracks.forEach((id) => {
+      this.applyTrackGain(id);
+    });
+    this.notifyListeners();
+  }
+
+  private applyTrackGain(trackId: string) {
+    const trackVol = this.volumes.get(trackId) ?? 65;
+    const ratio = (trackVol / 100) * (this.masterVolume / 100);
+    const htmlAudio = this.audioElements.get(trackId);
+    if (htmlAudio) {
+      htmlAudio.volume = Math.max(0, Math.min(1, ratio));
+    }
     const node = this.nodes.get(trackId);
     if (node && this.audioCtx) {
-      const gainValue = (clamped / 100) * 0.4;
-      node.gain.gain.setValueAtTime(gainValue, this.audioCtx.currentTime);
+      node.gain.gain.setValueAtTime(ratio * 0.4, this.audioCtx.currentTime);
     }
   }
 
+  public setTrackVolume(trackId: string, volumePercent: number) {
+    const clamped = Math.max(0, Math.min(100, volumePercent));
+    this.volumes.set(trackId, clamped);
+    this.applyTrackGain(trackId);
+    this.notifyListeners();
+  }
+
   public toggleTrack(trackId: string): boolean {
+    if (this.globallyMuted) return false;
     if (this.activeTracks.has(trackId)) {
       this.stopTrack(trackId);
       return false;
     } else {
+      // If everything was paused, keep paused tracks in paused set or resume?
+      // Adding/playing a track makes it active immediately while keeping any existing active tracks playing.
+      this.pausedTracks.delete(trackId);
       this.playTrack(trackId);
       return true;
     }
   }
 
+  public pauseAllTracks() {
+    if (this.activeTracks.size === 0) return;
+    const toPause = Array.from(this.activeTracks);
+    toPause.forEach((id) => {
+      this.stopPlaybackOnly(id);
+      this.pausedTracks.add(id);
+    });
+    this.notifyListeners();
+  }
+
+  public resumeAllTracks() {
+    if (this.globallyMuted) return;
+    if (this.pausedTracks.size === 0) return;
+    const toResume = Array.from(this.pausedTracks);
+    this.pausedTracks.clear();
+    toResume.forEach((id) => {
+      this.playTrack(id);
+    });
+    this.notifyListeners();
+  }
+
+  public removeTrackFromMix(trackId: string) {
+    this.pausedTracks.delete(trackId);
+    this.stopTrack(trackId);
+  }
+
   public playTrack(trackId: string) {
+    if (this.globallyMuted) return;
+    const trackUrl = this.dynamicTrackUrls.get(trackId);
+    if (trackUrl && typeof window !== "undefined" && typeof Audio !== "undefined") {
+      if (this.audioElements.has(trackId)) {
+        this.stopTrack(trackId);
+      }
+      try {
+        const base = getApiBaseUrl();
+        const fullUrl =
+          trackUrl.startsWith("http") || !base
+            ? trackUrl
+            : `${base.replace(/\/$/, "")}${trackUrl.startsWith("/") ? "" : "/"}${trackUrl}`;
+        const audio = new Audio(fullUrl);
+        audio.loop = true;
+        audio.volume = ((this.volumes.get(trackId) ?? 65) / 100) * (this.masterVolume / 100);
+        audio.play().catch(() => {});
+        this.audioElements.set(trackId, audio);
+        this.activeTracks.add(trackId);
+        this.notifyListeners();
+        return;
+      } catch {
+        // fallback to Web Audio synth below
+      }
+    }
+
     const ctx = this.getAudioContext();
     if (!ctx) return;
 
@@ -176,7 +311,7 @@ class SoundscapeManager {
     }
 
     const masterGain = ctx.createGain();
-    const vol = (this.volumes.get(trackId) ?? 50) / 100;
+    const vol = ((this.volumes.get(trackId) ?? 50) / 100) * (this.masterVolume / 100);
     masterGain.gain.setValueAtTime(vol * 0.4, ctx.currentTime);
     masterGain.connect(ctx.destination);
 
@@ -337,9 +472,18 @@ class SoundscapeManager {
 
     this.nodes.set(trackId, { gain: masterGain, sourceNodes });
     this.activeTracks.add(trackId);
+    this.notifyListeners();
   }
 
-  public stopTrack(trackId: string) {
+  private stopPlaybackOnly(trackId: string) {
+    const htmlAudio = this.audioElements.get(trackId);
+    if (htmlAudio) {
+      try {
+        htmlAudio.pause();
+        htmlAudio.src = "";
+      } catch {}
+      this.audioElements.delete(trackId);
+    }
     const node = this.nodes.get(trackId);
     if (node) {
       try {
@@ -354,9 +498,17 @@ class SoundscapeManager {
     this.activeTracks.delete(trackId);
   }
 
+  public stopTrack(trackId: string) {
+    this.stopPlaybackOnly(trackId);
+    this.pausedTracks.delete(trackId);
+    this.notifyListeners();
+  }
+
   public stopAllTracks() {
-    this.activeTracks.forEach((id) => this.stopTrack(id));
+    Array.from(this.activeTracks).forEach((id) => this.stopPlaybackOnly(id));
     this.activeTracks.clear();
+    this.pausedTracks.clear();
+    this.notifyListeners();
   }
 
   public setSleepTimer(minutes: number | null) {
@@ -371,10 +523,12 @@ class SoundscapeManager {
         this.stopAllTracks();
         this.sleepTimerMinutes = null;
         this.timerEndTimestamp = null;
+        this.notifyListeners();
       }, minutes * 60 * 1000);
     } else {
       this.timerEndTimestamp = null;
     }
+    this.notifyListeners();
   }
 
   public getSleepTimerRemaining(): number | null {
@@ -389,3 +543,23 @@ class SoundscapeManager {
 }
 
 export const soundscape = new SoundscapeManager();
+
+export async function fetchDynamicSoundTracks(): Promise<SoundTrack[]> {
+  try {
+    const base = getApiBaseUrl();
+    const endpoint = base ? `${base.replace(/\/$/, "")}/api/healthclues/sounds` : "/api/healthclues/sounds";
+    const res = await fetch(endpoint, { headers: { Accept: "application/json" } });
+    if (!res.ok) return SOUND_TRACKS;
+    const data = (await res.json()) as { tracks?: SoundTrack[] };
+    if (!Array.isArray(data?.tracks) || data.tracks.length === 0) {
+      return SOUND_TRACKS;
+    }
+    soundscape.registerDynamicTracks(data.tracks);
+    // Merge dynamic files from D:\botly\App\Sound with any fallback tracks not present as files
+    const seen = new Set(data.tracks.map((t) => t.id));
+    const extras = SOUND_TRACKS.filter((t) => !seen.has(t.id));
+    return [...data.tracks, ...extras];
+  } catch {
+    return SOUND_TRACKS;
+  }
+}

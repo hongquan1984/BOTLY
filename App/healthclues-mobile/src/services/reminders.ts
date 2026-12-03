@@ -282,9 +282,11 @@ export async function saveReminderPreferences(
 export async function sendTestReminderNotification(
   localSendTime: string
 ): Promise<{ deliveredVia: "native" | "web" | "in_app"; message: string }> {
-  try {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  } catch {}
+  if (Platform.OS !== "web") {
+    try {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch {}
+  }
 
   if (Platform.OS !== "web") {
     initNotificationHandler();

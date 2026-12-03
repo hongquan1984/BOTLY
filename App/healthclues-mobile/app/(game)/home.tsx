@@ -40,6 +40,7 @@ import {
 } from "lucide-react-native";
 import { colors, fonts, spacing, radius } from "@/theme";
 import { t, useLocale } from "@/localization";
+import { HOME_SCREEN_TEXT, pickLocale } from "@/localization/worldAndScreens";
 import { TopHud } from "@/components/common/TopHud";
 import { useAuth } from "@/hooks/useAuth";
 import { useWorld } from "@/hooks/useWorld";
@@ -56,7 +57,14 @@ import {
 } from "@/hooks/useWellnessHome";
 import { useMobileHomeParallax } from "@/hooks/useMobileHomeParallax";
 import { Home3DStage } from "@/modules/home3d/Home3DStage";
-import { MyIslandScreen } from "@/modules/island3d/components/MyIslandScreen";
+import { HerbGardenScreen } from "@/modules/herb-garden/ui/HerbGardenScreen";
+import { herbGardenGateway } from "@/modules/herb-garden/herbGardenGateway";
+import { mockGateway } from "@/modules/herb-garden/mockGateway";
+
+const forcedPreviewMode = process.env.EXPO_PUBLIC_HERB_GARDEN_PREVIEW === "1";
+const isLoopbackHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
 
 type DockTab = "claimed" | "all" | "chibi";
 
@@ -399,7 +407,11 @@ function LegacyHomeScreen() {
     setIsWaving(true);
     if (cfg) {
       showSpeech(cfg.quotes.greeting, 4800);
-      triggerToast(`Đã chọn bạn đồng hành ${cfg.name} (${cfg.tag})`);
+      triggerToast(
+        locale === "en"
+          ? `Selected companion ${cfg.name} (${cfg.tag})`
+          : `Đã chọn bạn đồng hành ${cfg.name} (${cfg.tag})`
+      );
     }
     safeHapticsImpact();
     setTimeout(() => setIsWaving(false), 2600);
@@ -411,14 +423,14 @@ function LegacyHomeScreen() {
     setHighlightedItemId("sofa_luxury");
     setDockTab("claimed");
     setTimeout(() => scrollToPct(51, true), 90);
-    triggerToast("Tân gia thành công! Bộ Sofa đã được bày trí trong Phòng Khách.");
+    triggerToast(pickLocale(locale, HOME_SCREEN_TEXT.toastWelcomeSofa));
     safeHapticsNotification(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleOpenRewardModal = () => {
     const choices = getDailyRewardChoices();
     if (choices.length === 0) {
-      triggerToast("Bạn đã sưu tập đủ 10/10 món nội thất Làng Sống Khỏe!");
+      triggerToast(pickLocale(locale, HOME_SCREEN_TEXT.toastAllCollected));
       return;
     }
     setRewardChoices(choices);
@@ -434,7 +446,11 @@ function LegacyHomeScreen() {
     setHighlightedItemId(selectedReward.id);
     setDockTab("claimed");
     setTimeout(() => scrollToPct(getItemCenterPct(selectedReward), true), 110);
-    triggerToast(`Đã nhận ${selectedReward.name_vi}! Đặt trong ${selectedReward.tag_vi}.`);
+    triggerToast(
+      locale === "en"
+        ? `Received ${selectedReward.name_vi}! Placed in ${selectedReward.tag_vi}.`
+        : `Đã nhận ${selectedReward.name_vi}! Đặt trong ${selectedReward.tag_vi}.`
+    );
     safeHapticsNotification(Haptics.NotificationFeedbackType.Success);
   };
 
@@ -443,7 +459,7 @@ function LegacyHomeScreen() {
     await resetHome();
     setHighlightedItemId(null);
     setWelcomeModalOpen(true);
-    triggerToast("Đã đặt lại căn nhà về trạng thái ban đầu.");
+    triggerToast(pickLocale(locale, HOME_SCREEN_TEXT.toastResetDone));
   };
 
   const handleFocusClaimedItem = async (item: WellnessHomeItem) => {
@@ -458,7 +474,11 @@ function LegacyHomeScreen() {
     }
     setHighlightedItemId(item.id);
     setTimeout(() => scrollToPct(getItemCenterPct(item), true), needsRoomSwitch ? 120 : 20);
-    triggerToast(`Đang xem ${item.name_vi} (${item.tag_vi}) — chạm lần nữa để xem chi tiết`);
+    triggerToast(
+      locale === "en"
+        ? `Viewing ${item.name_vi} (${item.tag_vi}) — tap again for details`
+        : `Đang xem ${item.name_vi} (${item.tag_vi}) — chạm lần nữa để xem chi tiết`
+    );
   };
 
   const handleRoomSwitch = async (nextRoom: RoomId) => {
@@ -610,7 +630,9 @@ function LegacyHomeScreen() {
                     {isHighlighted && (
                       <View style={styles.newGiftBadge}>
                         <Sparkles size={9} color="#061814" />
-                        <Text style={styles.newGiftBadgeText}>Mới!</Text>
+                        <Text style={styles.newGiftBadgeText}>
+                          {pickLocale(locale, HOME_SCREEN_TEXT.newBadge)}
+                        </Text>
                       </View>
                     )}
                   </TouchableOpacity>
@@ -680,10 +702,10 @@ function LegacyHomeScreen() {
                 const mode = await cycleDayNight();
                 triggerToast(
                   mode === "auto"
-                    ? "Ánh sáng: Tự động theo giờ thực"
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.lightAuto)
                     : mode === "day"
-                    ? "Ánh sáng: Ban ngày"
-                    : "Ánh sáng: Ban đêm"
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.lightDay)
+                    : pickLocale(locale, HOME_SCREEN_TEXT.lightNight)
                 );
               }}
             >
@@ -696,16 +718,14 @@ function LegacyHomeScreen() {
               )}
               <Text style={styles.hudGlassPillText}>
                 {dayNightMode === "auto"
-                  ? screenWidth < 385
-                    ? "Auto"
-                    : "Tự động"
+                  ? pickLocale(locale, HOME_SCREEN_TEXT.modeAuto)
                   : dayNightMode === "day"
                   ? screenWidth < 385
-                    ? "Ngày"
-                    : "Ban ngày"
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.modeDayShort)
+                    : pickLocale(locale, HOME_SCREEN_TEXT.modeDayFull)
                   : screenWidth < 385
-                  ? "Đêm"
-                  : "Ban đêm"}
+                  ? pickLocale(locale, HOME_SCREEN_TEXT.modeNightShort)
+                  : pickLocale(locale, HOME_SCREEN_TEXT.modeNightFull)}
               </Text>
             </TouchableOpacity>
 
@@ -726,12 +746,12 @@ function LegacyHomeScreen() {
                 const next = parallax.cycleStrength();
                 const mapLabel =
                   next === "normal"
-                    ? "Chiều sâu 2.5D: Chuẩn"
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.parallaxStandard)
                     : next === "strong"
-                    ? "Chiều sâu 2.5D: Mạnh mẽ"
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.parallaxStrong)
                     : next === "subtle"
-                    ? "Chiều sâu 2.5D: Dịu nhẹ"
-                    : "Chiều sâu 2.5D: Đã tắt";
+                    ? pickLocale(locale, HOME_SCREEN_TEXT.parallaxGentle)
+                    : pickLocale(locale, HOME_SCREEN_TEXT.parallaxOff);
                 triggerToast(mapLabel);
               }}
             >
@@ -755,7 +775,9 @@ function LegacyHomeScreen() {
                 <Minimize2 size={12} color={colors.textPrimary} />
               )}
               <Text style={styles.hudGlassPillText}>
-                {overviewMode ? "Full màn" : "Toàn cảnh"}
+                {overviewMode
+                  ? pickLocale(locale, HOME_SCREEN_TEXT.fullScreen)
+                  : pickLocale(locale, HOME_SCREEN_TEXT.overview)}
               </Text>
             </TouchableOpacity>
 
@@ -767,7 +789,9 @@ function LegacyHomeScreen() {
             >
               <Gift size={12} color="#061814" />
               <Text style={styles.hudRewardPillText}>
-                {screenWidth < 385 ? "Nhận Quà" : "Nhận Quà (1/2)"}
+                {screenWidth < 385
+                  ? pickLocale(locale, HOME_SCREEN_TEXT.claimGiftShort)
+                  : pickLocale(locale, HOME_SCREEN_TEXT.claimGiftFull)}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1014,7 +1038,7 @@ function LegacyHomeScreen() {
                       >
                         <Gift size={14} color={colors.goldLight} />
                         <Text style={styles.dockEmptyGiftText}>
-                          Mở Quà Tân Gia đầu tiên để nhận Sofa →
+                          {pickLocale(locale, HOME_SCREEN_TEXT.openFirstGiftHint)}
                         </Text>
                       </TouchableOpacity>
                     ) : (
@@ -1054,7 +1078,9 @@ function LegacyHomeScreen() {
                       accessibilityRole="button"
                     >
                       <LayoutGrid size={13} color={colors.goldLight} />
-                      <Text style={styles.dockMoreAllText}>Đủ {catalog.length} món</Text>
+                      <Text style={styles.dockMoreAllText}>
+                        {HOME_SCREEN_TEXT.allCount(catalog.length, locale)}
+                      </Text>
                     </TouchableOpacity>
                   </>
                 )}
@@ -1099,7 +1125,9 @@ function LegacyHomeScreen() {
                             ]}
                             numberOfLines={1}
                           >
-                            {isUnlocked ? item.tag_vi : "Chưa mở"}
+                            {isUnlocked
+                              ? item.tag_vi
+                              : pickLocale(locale, HOME_SCREEN_TEXT.lockedItem)}
                           </Text>
                         </View>
                       </TouchableOpacity>
@@ -1232,12 +1260,16 @@ function LegacyHomeScreen() {
             >
               <View style={styles.modalBadgePill}>
                 <Sparkles size={12} color={colors.goldLight} />
-                <Text style={styles.modalBadgeText}>Phần Thưởng Nhiệm Vụ Sống Khỏe</Text>
+                <Text style={styles.modalBadgeText}>
+                  {pickLocale(locale, HOME_SCREEN_TEXT.rewardBadge)}
+                </Text>
               </View>
 
-              <Text style={styles.modalTitle}>Chọn 1 Trong 2 Món Nội Thất</Text>
+              <Text style={styles.modalTitle}>
+                {pickLocale(locale, HOME_SCREEN_TEXT.pick1Of2Title)}
+              </Text>
               <Text style={styles.modalDesc}>
-                Chọn món đồ bạn yêu thích nhất để bày trí vào căn nhà nghỉ dưỡng của mình.
+                {pickLocale(locale, HOME_SCREEN_TEXT.pick1Of2Desc)}
               </Text>
 
               <View style={styles.pickCardsRow}>
@@ -1262,7 +1294,9 @@ function LegacyHomeScreen() {
                       {isSelected && (
                         <View style={styles.pickSelectedTag}>
                           <Check size={11} color="#061814" />
-                          <Text style={styles.pickSelectedTagText}>Đã chọn</Text>
+                          <Text style={styles.pickSelectedTagText}>
+                            {pickLocale(locale, HOME_SCREEN_TEXT.selectedTag)}
+                          </Text>
                         </View>
                       )}
                     </TouchableOpacity>
@@ -1279,7 +1313,9 @@ function LegacyHomeScreen() {
                 activeOpacity={0.85}
               >
                 <Gift size={16} color="#061814" />
-                <Text style={styles.primaryModalBtnText}>Xác Nhận Nhận Thưởng</Text>
+                <Text style={styles.primaryModalBtnText}>
+                  {pickLocale(locale, HOME_SCREEN_TEXT.confirmClaimBtn)}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1288,7 +1324,9 @@ function LegacyHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="close-reward-modal-btn"
               >
-                <Text style={styles.secondaryModalBtnText}>Để sau</Text>
+                <Text style={styles.secondaryModalBtnText}>
+                  {pickLocale(locale, HOME_SCREEN_TEXT.laterBtn)}
+                </Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -1351,7 +1389,11 @@ function LegacyHomeScreen() {
                       setTimeout(() => scrollToPct(getItemCenterPct(target), true), 100);
                     }}
                   >
-                    <Text style={styles.primaryModalBtnText}>Xem Trong {inspectedItem.tag_vi}</Text>
+                    <Text style={styles.primaryModalBtnText}>
+                      {locale === "en"
+                        ? `View in ${inspectedItem.tag_vi}`
+                        : `Xem Trong ${inspectedItem.tag_vi}`}
+                    </Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
@@ -1361,7 +1403,9 @@ function LegacyHomeScreen() {
                       handleOpenRewardModal();
                     }}
                   >
-                    <Text style={styles.secondaryModalBtnText}>Mở khóa qua Nhận Quà (1/2) →</Text>
+                    <Text style={styles.secondaryModalBtnText}>
+                      {pickLocale(locale, HOME_SCREEN_TEXT.unlockViaGiftBtn)}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </ScrollView>
@@ -1381,9 +1425,11 @@ function LegacyHomeScreen() {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Đặt Lại Căn Nhà?</Text>
+            <Text style={styles.modalTitle}>
+              {pickLocale(locale, HOME_SCREEN_TEXT.resetHouseTitle)}
+            </Text>
             <Text style={styles.modalDesc}>
-              Thao tác này đưa toàn bộ nội thất về trạng thái trống ban đầu để nhận lại quà tân gia từ đầu.
+              {pickLocale(locale, HOME_SCREEN_TEXT.resetHouseDesc)}
             </Text>
             <TouchableOpacity
               style={[styles.primaryModalBtn, { backgroundColor: "#f87171" }]}
@@ -1391,7 +1437,9 @@ function LegacyHomeScreen() {
               accessibilityRole="button"
               accessibilityLabel="confirm-reset-home-btn"
             >
-              <Text style={styles.primaryModalBtnText}>Xác Nhận Đặt Lại</Text>
+              <Text style={styles.primaryModalBtnText}>
+                {pickLocale(locale, HOME_SCREEN_TEXT.confirmResetBtn)}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.secondaryModalBtn}
@@ -1399,7 +1447,9 @@ function LegacyHomeScreen() {
               accessibilityRole="button"
               accessibilityLabel="cancel-reset-home-btn"
             >
-              <Text style={styles.secondaryModalBtnText}>Hủy</Text>
+              <Text style={styles.secondaryModalBtnText}>
+                {pickLocale(locale, HOME_SCREEN_TEXT.cancelBtn)}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1414,7 +1464,18 @@ function LegacyHomeScreen() {
  * but do not route the player-facing menu through that runtime.
  */
 export default function HomeScreen() {
-  return <MyIslandScreen userId="player_hero_01" />;
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  if (authLoading && !forcedPreviewMode) {
+    return <SafeAreaView style={styles.safe} />;
+  }
+  const usePreview = forcedPreviewMode || (!isAuthenticated && isLoopbackHost);
+  return (
+    <HerbGardenScreen
+      gateway={usePreview ? mockGateway : herbGardenGateway}
+      previewMode={usePreview}
+      previewAdvance={usePreview ? { seconds: 30, onPress: mockGateway.advancePreviewGrowth } : undefined}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

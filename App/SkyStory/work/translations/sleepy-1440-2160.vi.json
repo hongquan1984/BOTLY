@@ -1,0 +1,486 @@
+{
+  "storySlug": "sleepy-journey-world-above",
+  "locale": "vi",
+  "range": {
+    "startInclusive": 1440,
+    "endExclusive": 2160
+  },
+  "segments": [
+    {
+      "id": 157,
+      "start": 1440.08,
+      "end": 1450.08,
+      "text": " And just then she heard a sound in the distance, a chew-chew sound.",
+      "vi": "Và đúng lúc ấy, cô nghe thấy từ xa vọng lại một âm thanh, tiếng xình xịch."
+    },
+    {
+      "id": 158,
+      "start": 1450.08,
+      "end": 1454.08,
+      "text": " She looked up.",
+      "vi": "Cô ngước nhìn lên."
+    },
+    {
+      "id": 159,
+      "start": 1454.08,
+      "end": 1466.08,
+      "text": " A steam train approached out of nowhere and steadily made its way towards Clementine.",
+      "vi": "Một đoàn tàu hơi nước xuất hiện từ hư không và chầm chậm tiến về phía Clementine."
+    },
+    {
+      "id": 160,
+      "start": 1466.08,
+      "end": 1481.08,
+      "text": " She blinked and when she opened her eyes, the world around her had morphed into a magnificent train station.",
+      "vi": "Cô chớp mắt, và khi mở mắt ra, thế giới quanh cô đã biến thành một nhà ga tráng lệ."
+    },
+    {
+      "id": 161,
+      "start": 1481.08,
+      "end": 1490.08,
+      "text": " Trains pulled into the station and left at an exponential speed.",
+      "vi": "Những chuyến tàu nối nhau vào ga rồi rời đi với tốc độ chóng mặt."
+    },
+    {
+      "id": 162,
+      "start": 1490.08,
+      "end": 1498.08,
+      "text": " But there were no ticket stands and no train attendants.",
+      "vi": "Nhưng ở đó không có quầy bán vé, cũng chẳng có nhân viên đường sắt."
+    },
+    {
+      "id": 163,
+      "start": 1498.08,
+      "end": 1511.08,
+      "text": " With a warm gust of wind, another train arrived, all steel and smoke, and then slowed to a halt.",
+      "vi": "Cùng một luồng gió ấm, một đoàn tàu khác xuất hiện, toàn thân bằng thép và phủ đầy khói, rồi chậm rãi dừng lại."
+    },
+    {
+      "id": 164,
+      "start": 1511.08,
+      "end": 1521.08,
+      "text": " It paused on the tracks in the clouds, proud in its polished grandeur.",
+      "vi": "Nó dừng trên đường ray giữa những đám mây, kiêu hãnh phô bày vẻ huy hoàng bóng loáng."
+    },
+    {
+      "id": 165,
+      "start": 1521.08,
+      "end": 1529.08,
+      "text": " A brown-haired boy stepped out of the train and smiled.",
+      "vi": "Một cậu bé tóc nâu bước xuống tàu và mỉm cười."
+    },
+    {
+      "id": 166,
+      "start": 1529.08,
+      "end": 1538.08,
+      "text": " He had bubblegum cheeks, white teeth and a slender frame.",
+      "vi": "Cậu có đôi má hồng như kẹo cao su, hàm răng trắng và thân hình mảnh mai."
+    },
+    {
+      "id": 167,
+      "start": 1538.08,
+      "end": 1550.08,
+      "text": " Clementine looked at the boy confused as he introduced himself as Timothy.",
+      "vi": "Clementine bối rối nhìn cậu bé khi cậu tự giới thiệu mình là Timothy."
+    },
+    {
+      "id": 168,
+      "start": 1550.08,
+      "end": 1557.08,
+      "text": " A multitude of questions bubbled up in Clementine's mind.",
+      "vi": "Vô vàn câu hỏi nổi lên trong tâm trí Clementine."
+    },
+    {
+      "id": 169,
+      "start": 1558.08,
+      "end": 1570.08,
+      "text": " Finally, the words she was searching for came to her and she asked him where they were.",
+      "vi": "Cuối cùng, cô tìm được lời muốn hỏi và hỏi cậu rằng họ đang ở đâu."
+    },
+    {
+      "id": 170,
+      "start": 1570.08,
+      "end": 1584.08,
+      "text": " Without hesitation, the boy told her, the wild above, and he reached out his hand towards Clementine.",
+      "vi": "Không chút do dự, cậu bé nói với cô: thế giới phía trên, rồi đưa tay về phía Clementine."
+    },
+    {
+      "id": 171,
+      "start": 1585.08,
+      "end": 1590.08,
+      "text": " The wild above thought Clementine.",
+      "vi": "Thế giới phía trên ư? Clementine thầm nghĩ."
+    },
+    {
+      "id": 172,
+      "start": 1590.08,
+      "end": 1598.08,
+      "text": " She dug into her back and pulled out the blue leather-bound book.",
+      "vi": "Cô thò tay vào ba lô và lấy ra cuốn sách bìa da màu xanh."
+    },
+    {
+      "id": 173,
+      "start": 1598.08,
+      "end": 1608.08,
+      "text": " And of course, the same words were written across the front of it.",
+      "vi": "Và tất nhiên, chính những từ ấy được viết trên bìa sách."
+    },
+    {
+      "id": 174,
+      "start": 1608.08,
+      "end": 1611.08,
+      "text": " Timothy chuckled.",
+      "vi": "Timothy khúc khích cười."
+    },
+    {
+      "id": 175,
+      "start": 1611.08,
+      "end": 1615.08,
+      "text": " I've been looking for that, he said.",
+      "vi": "Tôi đã tìm cuốn sách đó, cậu nói."
+    },
+    {
+      "id": 176,
+      "start": 1615.08,
+      "end": 1626.08,
+      "text": " He explained that a long time ago there was a bookshop owner who lived in the wild above.",
+      "vi": "Cậu giải thích rằng từ rất lâu trước đây, có một chủ hiệu sách từng sống ở thế giới phía trên."
+    },
+    {
+      "id": 177,
+      "start": 1626.08,
+      "end": 1637.08,
+      "text": " It was no secret that this man wanted to travel, and he was also known to collect old books he had found.",
+      "vi": "Không ai không biết người đàn ông ấy khao khát được đi đây đó, và ông còn nổi tiếng vì sưu tầm những cuốn sách cũ mình tìm thấy."
+    },
+    {
+      "id": 178,
+      "start": 1637.08,
+      "end": 1646.08,
+      "text": " And give them a new life by putting them on the shelves of his shop.",
+      "vi": "Rồi đem đến cho chúng một cuộc đời mới bằng cách xếp chúng lên những kệ sách trong cửa hiệu."
+    },
+    {
+      "id": 179,
+      "start": 1646.08,
+      "end": 1657.08,
+      "text": " Clementine had always suspected there was something unusual about Frederick, the bookshop keeper.",
+      "vi": "Clementine vẫn luôn nghi ngờ rằng Frederick, người chủ hiệu sách, có điều gì đó khác thường."
+    },
+    {
+      "id": 180,
+      "start": 1657.08,
+      "end": 1663.08,
+      "text": " Timothy's hand was still suspended in midair.",
+      "vi": "Bàn tay Timothy vẫn đưa ra giữa không trung."
+    },
+    {
+      "id": 181,
+      "start": 1663.08,
+      "end": 1672.08,
+      "text": " At last, Clementine's curiosity got the better of her.",
+      "vi": "Cuối cùng, sự tò mò đã thắng thế."
+    },
+    {
+      "id": 182,
+      "start": 1672.08,
+      "end": 1684.08,
+      "text": " With a deep breath and a smile, she took Timothy's hand and stepped into the train.",
+      "vi": "Hít một hơi thật sâu và mỉm cười, cô nắm lấy tay Timothy rồi bước lên tàu."
+    },
+    {
+      "id": 183,
+      "start": 1684.08,
+      "end": 1689.08,
+      "text": " And off they went.",
+      "vi": "Và thế là họ lên đường."
+    },
+    {
+      "id": 184,
+      "start": 1689.08,
+      "end": 1695.08,
+      "text": " Candyland is the next stop, said Timothy.",
+      "vi": "Điểm dừng tiếp theo là Xứ Kẹo, Timothy nói."
+    },
+    {
+      "id": 185,
+      "start": 1695.08,
+      "end": 1702.08,
+      "text": " Clementine nodded and looked around the carriage.",
+      "vi": "Clementine gật đầu và nhìn quanh toa tàu."
+    },
+    {
+      "id": 186,
+      "start": 1702.08,
+      "end": 1718.08,
+      "text": " The walls and floors were carpeted in blue, and all the mahogany, the table, the doors, and the frames around the windows were inlaid with gold.",
+      "vi": "Tường và sàn toa được trải thảm màu xanh, còn toàn bộ gỗ gụ—bàn, cửa và khung cửa sổ—đều được khảm vàng."
+    },
+    {
+      "id": 187,
+      "start": 1719.08,
+      "end": 1727.08,
+      "text": " The wood shone as though it had been freshly polished.",
+      "vi": "Gỗ sáng bóng như vừa được đánh bóng xong."
+    },
+    {
+      "id": 188,
+      "start": 1727.08,
+      "end": 1738.08,
+      "text": " Clementine sat on a seat that was so plush she was sure she would sink into it indefinitely.",
+      "vi": "Clementine ngồi xuống một chiếc ghế êm đến mức cô chắc rằng mình có thể lún vào đó mãi mãi."
+    },
+    {
+      "id": 189,
+      "start": 1738.08,
+      "end": 1753.08,
+      "text": " She sighed, closed her eyes for a moment, and took deep breaths in and out.",
+      "vi": "Cô thở dài, khép mắt một lát rồi hít vào, thở ra thật sâu."
+    },
+    {
+      "id": 190,
+      "start": 1753.08,
+      "end": 1762.08,
+      "text": " Outside her window, the air from the train blew the clouds upwards.",
+      "vi": "Bên ngoài cửa sổ, luồng không khí từ đoàn tàu thổi những đám mây bay lên."
+    },
+    {
+      "id": 191,
+      "start": 1762.08,
+      "end": 1772.08,
+      "text": " The only thing visible was a continuous stream of pink fog.",
+      "vi": "Thứ duy nhất có thể nhìn thấy là một dòng sương hồng liên miên."
+    },
+    {
+      "id": 192,
+      "start": 1772.08,
+      "end": 1778.08,
+      "text": " Clementine leaned closer to the window and looked up.",
+      "vi": "Clementine ghé sát cửa sổ hơn và ngước nhìn lên."
+    },
+    {
+      "id": 193,
+      "start": 1778.08,
+      "end": 1790.08,
+      "text": " She watched the pink clouds rise towards whatever existed above the world above.",
+      "vi": "Cô dõi theo những đám mây hồng bay về phía bất cứ điều gì đang tồn tại bên trên thế giới phía trên."
+    },
+    {
+      "id": 194,
+      "start": 1790.08,
+      "end": 1805.08,
+      "text": " The clouds seemingly unraveled into tufts, and then, at the very last moment, disappeared into nothing.",
+      "vi": "Những đám mây dường như tơi ra thành từng cụm nhỏ, rồi ngay khoảnh khắc cuối cùng biến mất vào hư không."
+    },
+    {
+      "id": 195,
+      "start": 1805.08,
+      "end": 1817.08,
+      "text": " Soon, Timothy and Clementine arrived at Candyland and stepped off the train.",
+      "vi": "Chẳng bao lâu sau, Timothy và Clementine đến Xứ Kẹo rồi bước xuống tàu."
+    },
+    {
+      "id": 196,
+      "start": 1817.08,
+      "end": 1825.08,
+      "text": " Children pushed each other on swings that were constructed from confectionery.",
+      "vi": "Bọn trẻ xô đẩy nhau trên những chiếc xích đu làm từ bánh kẹo."
+    },
+    {
+      "id": 197,
+      "start": 1825.08,
+      "end": 1836.08,
+      "text": " The swing seats were made of cookies and the chains attached to them were candy canes.",
+      "vi": "Mặt ghế xích đu làm bằng bánh quy, còn dây xích gắn với chúng là những cây kẹo gậy."
+    },
+    {
+      "id": 198,
+      "start": 1836.08,
+      "end": 1844.08,
+      "text": " Wanting to get a closer look, Clementine stepped towards the park.",
+      "vi": "Muốn nhìn gần hơn, Clementine bước về phía công viên."
+    },
+    {
+      "id": 199,
+      "start": 1844.08,
+      "end": 1855.08,
+      "text": " Her feet sank into a bed of something lush and soft, grass.",
+      "vi": "Chân cô lún vào một thảm cỏ xanh tốt, mềm mại."
+    },
+    {
+      "id": 200,
+      "start": 1855.08,
+      "end": 1866.08,
+      "text": " Timothy bent down and plucked a blade out of the soil and placed it in his mouth.",
+      "vi": "Timothy cúi xuống, ngắt một cọng cỏ khỏi đất rồi bỏ vào miệng."
+    },
+    {
+      "id": 201,
+      "start": 1866.08,
+      "end": 1873.08,
+      "text": " Clementine looked surprised, but Timothy chuckled.",
+      "vi": "Clementine ngạc nhiên nhìn cậu, nhưng Timothy khúc khích cười."
+    },
+    {
+      "id": 202,
+      "start": 1873.08,
+      "end": 1881.08,
+      "text": " He bent down once more and plucked another blade.",
+      "vi": "Cậu lại cúi xuống ngắt thêm một cọng nữa."
+    },
+    {
+      "id": 203,
+      "start": 1881.08,
+      "end": 1890.08,
+      "text": " Clementine wandered if in the world above, grass was some sort of delicacy.",
+      "vi": "Clementine tự hỏi liệu ở thế giới phía trên, cỏ có phải là một món ngon nào đó không."
+    },
+    {
+      "id": 204,
+      "start": 1890.08,
+      "end": 1901.08,
+      "text": " She placed the grass on her tongue and it dissolved into granules like sugar.",
+      "vi": "Cô đặt cọng cỏ lên lưỡi, và nó tan thành những hạt li ti như đường."
+    },
+    {
+      "id": 205,
+      "start": 1901.08,
+      "end": 1910.08,
+      "text": " Then she noticed that the flowers weren't flowers, but lollipops.",
+      "vi": "Rồi cô nhận ra những bông hoa chẳng phải là hoa, mà là những que kẹo mút."
+    },
+    {
+      "id": 206,
+      "start": 1910.08,
+      "end": 1922.08,
+      "text": " She pulled one out of the soil, which was not soil, but in fact chocolate cake.",
+      "vi": "Cô kéo một que ra khỏi đất—mà thật ra đó không phải đất, mà là bánh sô-cô-la."
+    },
+    {
+      "id": 207,
+      "start": 1922.08,
+      "end": 1928.08,
+      "text": " Timothy and Clementine wandered around the town.",
+      "vi": "Timothy và Clementine đi dạo quanh thị trấn."
+    },
+    {
+      "id": 208,
+      "start": 1928.08,
+      "end": 1941.08,
+      "text": " Clementine watched old women with brooms, shoe children away for breaking off pieces of their gingerbread houses and eating them.",
+      "vi": "Clementine nhìn những bà lão cầm chổi xua bọn trẻ đi vì chúng bẻ những mảnh nhà bánh gừng của họ để ăn."
+    },
+    {
+      "id": 209,
+      "start": 1941.08,
+      "end": 1956.08,
+      "text": " As a joke, Timothy approached one of the gingerbread houses and swiped his fingers along one of the neatly piped edges of frosting.",
+      "vi": "Để đùa vui, Timothy tiến đến một ngôi nhà bánh gừng và quệt ngón tay dọc theo một đường viền kem được bắt rất ngay ngắn."
+    },
+    {
+      "id": 210,
+      "start": 1956.08,
+      "end": 1973.08,
+      "text": " Clementine erupted into fits of giggles when a woman came out of the front door and swatted him away with her broom as if he were a pesky fly.",
+      "vi": "Clementine cười khúc khích không ngừng khi một người phụ nữ bước ra khỏi cửa trước và dùng chổi xua cậu đi như xua một con ruồi đáng ghét."
+    },
+    {
+      "id": 211,
+      "start": 1974.08,
+      "end": 1989.08,
+      "text": " Timothy simply licked the frosting clean off his fingers while the woman halfed and returned inside.",
+      "vi": "Timothy chỉ liếm sạch lớp kem trên các ngón tay, trong khi người phụ nữ hừ một tiếng rồi quay vào nhà."
+    },
+    {
+      "id": 212,
+      "start": 1989.08,
+      "end": 2003.08,
+      "text": " A little later, Timothy and Clementine arrived at the chocolate lagoon, which was located directly next to Shabbat Hill.",
+      "vi": "Một lúc sau, Timothy và Clementine đến đầm sô-cô-la, nằm ngay cạnh Đồi Shabbat."
+    },
+    {
+      "id": 213,
+      "start": 2003.08,
+      "end": 2016.08,
+      "text": " Shabbat Hill was exquisitely yellow and sparkled with the granules of sugar encrusted into it.",
+      "vi": "Đồi Shabbat vàng rực tuyệt đẹp, lấp lánh bởi những hạt đường kết thành lớp trên bề mặt."
+    },
+    {
+      "id": 214,
+      "start": 2016.08,
+      "end": 2031.08,
+      "text": " Some children tumbled down the hill while others sat near its space, dipping all sorts of things into the chocolate lagoon.",
+      "vi": "Một số đứa trẻ lăn nhào xuống đồi, còn những đứa khác ngồi gần chân đồi, nhúng đủ thứ vào đầm sô-cô-la."
+    },
+    {
+      "id": 215,
+      "start": 2031.08,
+      "end": 2040.08,
+      "text": " Timothy plucked two twigs with marshmallows off the chocolate tree nearby.",
+      "vi": "Timothy ngắt hai cành cây có kẹo dẻo ra khỏi cây sô-cô-la gần đó."
+    },
+    {
+      "id": 216,
+      "start": 2040.08,
+      "end": 2049.08,
+      "text": " Each detached from the tree with a satisfying snap.",
+      "vi": "Mỗi cành rời khỏi cây bằng một tiếng tách giòn tan thật vui tai."
+    },
+    {
+      "id": 217,
+      "start": 2049.08,
+      "end": 2061.08,
+      "text": " Clementine ate the last of her marshmallows and chewed on the chocolate twig it was attached to.",
+      "vi": "Clementine ăn nốt những viên kẹo dẻo rồi nhai cả cành sô-cô-la mà chúng từng gắn vào."
+    },
+    {
+      "id": 218,
+      "start": 2061.08,
+      "end": 2083.08,
+      "text": " She thought about what a wonderful place this was, where it was eternally warm but the chocolate didn't melt, where one could eat as many sweets as one wished and never feel sick.",
+      "vi": "Cô nghĩ nơi này thật tuyệt vời biết bao: ở đây trời ấm áp quanh năm nhưng sô-cô-la không tan chảy, ai muốn ăn bao nhiêu kẹo cũng được mà chẳng bao giờ thấy khó chịu."
+    },
+    {
+      "id": 219,
+      "start": 2083.08,
+      "end": 2100.08,
+      "text": " It was beyond wonderful, beyond tremendous, it was splendid and perhaps even beyond that.",
+      "vi": "Nó tuyệt vời hơn cả tuyệt vời, kỳ diệu hơn mọi điều kỳ diệu; thật lộng lẫy, có lẽ còn hơn thế nữa."
+    },
+    {
+      "id": 220,
+      "start": 2100.08,
+      "end": 2112.08,
+      "text": " At last, when it was time to leave, Timothy reached out his hand and Clementine took it.",
+      "vi": "Cuối cùng, khi đã đến lúc rời đi, Timothy đưa tay ra và Clementine nắm lấy tay cậu."
+    },
+    {
+      "id": 221,
+      "start": 2112.08,
+      "end": 2125.08,
+      "text": " Before stepping back onto the train, Timothy grabbed a fistful of cloud and took a large bite out of it.",
+      "vi": "Trước khi bước trở lại tàu, Timothy túm một nắm mây rồi cắn một miếng thật to."
+    },
+    {
+      "id": 222,
+      "start": 2125.08,
+      "end": 2135.08,
+      "text": " Clementine, now knowing better than to respond with confusion, simply copied him.",
+      "vi": "Giờ đã hiểu hơn, không còn ngơ ngác nữa, Clementine chỉ đơn giản bắt chước cậu."
+    },
+    {
+      "id": 223,
+      "start": 2135.08,
+      "end": 2150.08,
+      "text": " The fluff of the clouds disintegrated into strands of sugar in her mouth. It was candy floss.",
+      "vi": "Những sợi mây bông tan thành từng sợi đường trong miệng cô. Đó là kẹo bông."
+    },
+    {
+      "id": 224,
+      "start": 2150.08,
+      "end": 2162.08,
+      "text": " Clementine thought that if she lived in the wild above like Timothy, perhaps she wouldn't find it quite so exciting.",
+      "vi": "Clementine nghĩ rằng nếu sống ở thế giới phía trên như Timothy, có lẽ cô sẽ chẳng còn thấy nơi này thú vị đến thế nữa."
+    }
+  ]
+}

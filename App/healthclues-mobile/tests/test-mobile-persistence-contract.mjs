@@ -9,6 +9,12 @@ const onboarding = fs.readFileSync(new URL("../src/services/onboarding.ts", impo
 const herbal = fs.readFileSync(new URL("../src/modules/herbal/HerbalGardenModal.tsx", import.meta.url), "utf8");
 const roadmap = fs.readFileSync(new URL("../src/modules/roadmap/PostTourRoadmapModal.tsx", import.meta.url), "utf8");
 const layout = fs.readFileSync(new URL("../app/(game)/_layout.tsx", import.meta.url), "utf8");
+const villageTutorial = fs.readFileSync(new URL("../src/modules/mascot/VillageTutorialModal.tsx", import.meta.url), "utf8");
+const houseGift = fs.readFileSync(new URL("../src/modules/mascot/HouseGiftCelebration.tsx", import.meta.url), "utf8");
+const interactiveTour = fs.readFileSync(new URL("../src/modules/tour/InteractiveTourCard.tsx", import.meta.url), "utf8");
+const cinematicTour = fs.readFileSync(new URL("../src/modules/tour/VillageCinematicTourModal.tsx", import.meta.url), "utf8");
+const villageTourService = fs.readFileSync(new URL("../src/modules/tour/villageTourService.ts", import.meta.url), "utf8");
+const mascotHelper = fs.readFileSync(new URL("../src/modules/mascot/PermanentMascotHelper.tsx", import.meta.url), "utf8");
 const economy = fs.readFileSync(new URL("../src/modules/economy/economyStorage.ts", import.meta.url), "utf8");
 const auth = fs.readFileSync(new URL("../src/services/auth.ts", import.meta.url), "utf8");
 const adapter = fs.readFileSync(new URL("../Gametrinhtham/dataAdapter.ts", import.meta.url), "utf8");
@@ -38,5 +44,25 @@ assert.match(detective, /mobile-detective\/(campaign|solve)/);
 assert.match(route, /requireUser/);
 assert.match(route, /healthclues_profiles/);
 assert.match(route, /healthclues_xp_ledger/);
+const walletActions = route.slice(route.indexOf('if (action === "add_coins")'), route.indexOf('if (action !== "save_goals"'));
+assert.match(walletActions, /if \(action === "add_coins"\)\s*\{\s*return NextResponse\.json\([^\n]+status: 403/);
+assert.match(walletActions, /if \(action === "spend_coins"\)[\s\S]+userRpc<number \| null>\("healthclues_adjust_mobile_wallet_v1",\s*\{\s*p_user_id: auth\.id,\s*p_delta: -amount,/);
+
+// Tour transitions use local completion only. Detective solve owns its rewards.
+for (const source of [villageTutorial, houseGift, interactiveTour, cinematicTour, villageTourService, layout, mascotHelper]) {
+  assert.doesNotMatch(source, /\b(?:addCoins|add_coins)\b/);
+}
+for (const source of [villageTutorial, houseGift, interactiveTour]) {
+  assert.doesNotMatch(source, /\+\s*50\s*(?:Xu|(?:starter\s+)?(?:bonus\s+)?coins)\b/i);
+}
+assert.match(villageTutorial, /handleCompleteTutorial = async \(\) => \{[^}]+AsyncStorage\.setItem\(VILLAGE_TUTORIAL_COMPLETED_KEY, "true"\);\s*onFinish\(\);/);
+assert.match(interactiveTour, /currentStep === "detective_modal" \|\| currentStep === "detective"\) \{[^}]+completeVillageTour\(\);/);
+assert.match(interactiveTour, /handleSkip = \(\) => \{[^}]+completeVillageTour\(\);/);
+assert.match(layout, /setShowDetectiveModal\(false\);\s*if \(tourStep === "detective_modal"[^}]+completeVillageTour\(\);/);
+assert.match(mascotHelper, /startVillageTour\(\);/);
+assert.match(cinematicTour, /const handleComplete = \(\) => \{\s*setStepIndex\(0\);/);
+assert.match(houseGift, /handleContinue = \(\) => \{[^}]+onClose\(\);/);
+assert.match(houseGift, /1x 3D Chalet Haven.*1x Biệt thự Chalet 3D/);
+
 assert.match(worldRoute, /mobileJourneyGoals/);
 console.log("PASS mobile DB persistence contract");

@@ -1,0 +1,8 @@
+[
+  { "commandId": "cmd-plant-0001", "expectedRevision": 12, "type": "plant_seed", "payload": { "slotId": "slot-3", "seedId": "tia_to_seed" } },
+  { "commandId": "cmd-harvest-0001", "expectedRevision": 12, "type": "harvest", "payload": { "slotId": "slot-1" } },
+  { "commandId": "cmd-craft-0001", "expectedRevision": 13, "type": "craft_tea", "payload": { "herbId": "tia_to", "quantity": 1 } },
+  { "commandId": "cmd-sell-0001", "expectedRevision": 14, "type": "sell_tea", "payload": { "npcId": "npc-lan", "teaId": "tea_tia_to", "quantity": 1 } },
+  { "commandId": "cmd-buy-0001", "expectedRevision": 15, "type": "buy_seed", "payload": { "seedId": "que_seed", "quantity": 1 } },
+  { "commandId": "cmd-unlock-0001", "expectedRevision": 16, "type": "claim_unlock", "payload": { "contentId": "story-lan-01" } }
+]

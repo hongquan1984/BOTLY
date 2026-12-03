@@ -1,7 +1,11 @@
 import { DeviceEventEmitter } from "react-native";
-import { addMobileCoins, fetchMobileProgress, fetchWorld, spendMobileCoins } from "@/services/healthclues";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { addMobileCoins, addMobileXp, fetchMobileProgress, fetchWorld, spendMobileCoins } from "@/services/healthclues";
 
 export const ECONOMY_CHANGED_EVENT = "healthclues-economy-changed";
+const LOCAL_COINS_KEY = "@healthclues_local_coins_v1";
+const LOCAL_EXP_KEY = "@healthclues_local_exp_v1";
+const ONBOARDING_COMPLETED_KEY = "healthclues-onboarding-completed";
 
 export interface EconomyState {
   coins: number;
@@ -18,20 +22,60 @@ export function calculateLevelFromExp(exp: number): number {
  */
 export async function getStoredCoins(): Promise<number> {
   try {
-    return (await fetchMobileProgress()).coins;
-  } catch { return 0;
+    const coins = (await fetchMobileProgress()).coins;
+    await AsyncStorage.setItem(LOCAL_COINS_KEY, String(coins)).catch(() => {});
+    return coins;
+  } catch {
+    try {
+      const raw = await AsyncStorage.getItem(LOCAL_COINS_KEY);
+      return raw ? Math.max(0, Number.parseInt(raw, 10) || 0) : 0;
+    } catch {
+      return 0;
+    }
   }
 }
 
 /**
- * Đọc tổng EXP hiện tại.
+ * Đọc EXP cục bộ đã lưu (fallback khi backend 401 hoặc trả về 0 cũ).
  */
-export async function getStoredExp(): Promise<number> {
+export async function getLocalExp(): Promise<number> {
   try {
-    const world = await fetchWorld();
-    return Math.max(0, world.xpTotal || 0);
+    const raw = await AsyncStorage.getItem(LOCAL_EXP_KEY);
+    if (raw !== null) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed)) return Math.max(0, parsed);
+    }
+    const onboarded = await AsyncStorage.getItem(ONBOARDING_COMPLETED_KEY);
+    return onboarded === "true" ? 50 : 0;
   } catch {
     return 0;
+  }
+}
+
+/**
+ * Lưu tổng EXP cục bộ để đồng bộ giữa /daily-care và /world trong chế độ guest/offline.
+ */
+export async function setStoredExp(exp: number): Promise<number> {
+  const next = Math.max(0, Math.round(exp));
+  await AsyncStorage.setItem(LOCAL_EXP_KEY, String(next)).catch(() => {});
+  return next;
+}
+
+/**
+ * Đọc tổng EXP hiện tại. Tự động fallback sang LOCAL_EXP_KEY khi 401 hoặc server trả 0 cũ.
+ */
+export async function getStoredExp(): Promise<number> {
+  const localExp = await getLocalExp();
+  try {
+    const world = await fetchWorld();
+    const serverExp = Math.max(0, world.xpTotal || 0);
+    const resolved = serverExp > 0 ? Math.max(serverExp, localExp) : localExp;
+    if (resolved > 0) {
+      await AsyncStorage.setItem(LOCAL_EXP_KEY, String(resolved)).catch(() => {});
+    }
+    return resolved;
+  } catch {
+    return localExp;
   }
 }
 
@@ -40,7 +84,14 @@ export async function getStoredExp(): Promise<number> {
  */
 export async function addCoins(amount: number): Promise<number> {
   if (amount <= 0) return await getStoredCoins();
-  const next = await addMobileCoins(Math.round(amount));
+  let next: number;
+  try {
+    next = await addMobileCoins(Math.round(amount));
+  } catch {
+    const current = await getStoredCoins();
+    next = current + Math.round(amount);
+  }
+  await AsyncStorage.setItem(LOCAL_COINS_KEY, String(next)).catch(() => {});
 
   const exp = await getStoredExp();
   DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
@@ -60,9 +111,18 @@ export async function spendCoins(amount: number): Promise<boolean> {
   if (amount <= 0) return true;
   const current = await getStoredCoins();
   if (current < amount) return false;
-  const success = await spendMobileCoins(Math.round(amount));
-  if (!success) return false;
+  let success = await spendMobileCoins(Math.round(amount));
+  if (!success) {
+    // Allow local/guest coin spend when backend is unauthenticated
+    try {
+      await fetchMobileProgress();
+      return false;
+    } catch {
+      success = true;
+    }
+  }
   const next = current - Math.round(amount);
+  await AsyncStorage.setItem(LOCAL_COINS_KEY, String(next)).catch(() => {});
 
   const exp = await getStoredExp();
   DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
@@ -76,8 +136,29 @@ export async function spendCoins(amount: number): Promise<boolean> {
 
 /**
  * Cộng thêm EXP (từ Onboarding, Nhiệm Vụ, hoặc Phá Án).
+ * Hỗ trợ fallback lưu cục bộ (@healthclues_local_exp_v1) khi guest/401 hoặc server trả 0.
  */
 export async function addExp(amount: number): Promise<number> {
-  void amount;
-  throw new Error("EXP must be awarded by a server-authoritative HealthClues event.");
+  const delta = Math.round(amount);
+  if (delta <= 0) return await getStoredExp();
+  const currentLocal = await getLocalExp();
+  let next: number;
+  try {
+    const serverXp = await addMobileXp(delta);
+    next = Number.isFinite(serverXp) && serverXp > 0
+      ? Math.max(serverXp, currentLocal + delta)
+      : currentLocal + delta;
+  } catch {
+    next = currentLocal + delta;
+  }
+  await AsyncStorage.setItem(LOCAL_EXP_KEY, String(next)).catch(() => {});
+
+  const coins = await getStoredCoins();
+  DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
+    coins,
+    exp: next,
+    level: calculateLevelFromExp(next),
+  } as EconomyState);
+
+  return next;
 }

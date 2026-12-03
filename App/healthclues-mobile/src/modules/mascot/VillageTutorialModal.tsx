@@ -25,7 +25,7 @@ import {
 import { MascotSprout } from "./MascotSprout";
 import { HouseGiftCelebration } from "./HouseGiftCelebration";
 import { playDolphinChirp, playDolphinGiggle, playDolphinWhistle } from "../audio/dolphinAudio";
-import { addCoins } from "../economy/economyStorage";
+import { useLocale } from "@/localization";
 
 export const VILLAGE_TUTORIAL_COMPLETED_KEY = "healthclues-village-tutorial-v2-completed";
 
@@ -42,9 +42,12 @@ export function VillageTutorialModal({
   onNavigateTab,
   onOpenDetective,
 }: VillageTutorialModalProps) {
+  const { locale } = useLocale();
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [showHouseGift, setShowHouseGift] = useState(false);
-  const [userConcernText, setUserConcernText] = useState<string>("Sức khỏe tổng quát & giấc ngủ");
+  const [userConcernText, setUserConcernText] = useState<string>(
+    locale === "en" ? "General Wellness & Sleep" : "Sức khỏe tổng quát & giấc ngủ"
+  );
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(width - 28, 440);
 
@@ -58,7 +61,7 @@ export function VillageTutorialModal({
           if (p?.concernNote && p.concernNote.trim().length > 0) {
             setUserConcernText(p.concernNote.trim());
           } else if (p?.primaryConcernId) {
-            const map: Record<string, string> = {
+            const mapVi: Record<string, string> = {
               sleep: "Mất ngủ & Khó ngủ",
               weight: "Cân nặng & Vóc dáng",
               stress: "Tinh thần & Căng thẳng",
@@ -68,12 +71,25 @@ export function VillageTutorialModal({
               migraine: "Đau đầu & Đau nửa đầu",
               general: "Chăm sóc sức khỏe toàn diện",
             };
-            setUserConcernText(map[p.primaryConcernId] || "Chăm sóc sức khỏe");
+            const mapEn: Record<string, string> = {
+              sleep: "Insomnia & Sleep Quality",
+              weight: "Weight & Body Shape",
+              stress: "Mind & Stress Relief",
+              gout: "Gout & Uric Acid",
+              blood_pressure: "Blood Pressure & Heart Health",
+              digestion: "Digestion & Gut Health",
+              migraine: "Headache & Migraine",
+              general: "Whole-person Wellness",
+            };
+            const activeMap = locale === "en" ? mapEn : mapVi;
+            setUserConcernText(activeMap[p.primaryConcernId] || (locale === "en" ? "Health & Wellness" : "Chăm sóc sức khỏe"));
+            return;
           }
         } catch {}
       }
+      setUserConcernText(locale === "en" ? "General Wellness & Sleep" : "Sức khỏe tổng quát & giấc ngủ");
     });
-  }, [visible]);
+  }, [visible, locale]);
 
   const handleNext = () => {
     playDolphinChirp(0.35);
@@ -97,8 +113,6 @@ export function VillageTutorialModal({
   const handleCompleteTutorial = async () => {
     playDolphinWhistle(0.4);
     await AsyncStorage.setItem(VILLAGE_TUTORIAL_COMPLETED_KEY, "true");
-    // Thưởng 50 Xu tân thủ khi xem xong hướng dẫn
-    await addCoins(50);
     onFinish();
   };
 
@@ -138,17 +152,21 @@ export function VillageTutorialModal({
                 <View style={styles.stepContent}>
                   <View style={styles.badgeRow}>
                     <HeartPulse size={14} color="#34d399" />
-                    <Text style={styles.badgeText}>CHÀO MỪNG ĐẾN LÀNG SỐNG KHỎE</Text>
+                    <Text style={styles.badgeText}>
+                      {locale === "en" ? "WELCOME TO WELLNESS VILLAGE" : "CHÀO MỪNG ĐẾN LÀNG SỐNG KHỎE"}
+                    </Text>
                   </View>
-                  <Text style={styles.title}>Xin chào bạn thám hiểm!</Text>
+                  <Text style={styles.title}>
+                    {locale === "en" ? "Hello, Explorer!" : "Xin chào bạn thám hiểm!"}
+                  </Text>
                   <Text style={styles.bodyText}>
-                    Mình đã nhận được thông tin về vấn đề bạn đang quan tâm:{" "}
+                    {locale === "en" ? "I've received your primary focus: " : "Mình đã nhận được thông tin về vấn đề bạn đang quan tâm: "}
                     <Text style={styles.highlightText}>"{userConcernText}"</Text>.
                   </Text>
                   <Text style={styles.bodyText}>
-                    Mình đã chuẩn bị sẵn những thói quen sống khỏe phù hợp nhất để bạn bắt đầu
-                    rèn luyện ngay hôm nay! Giờ hãy để mình hướng dẫn bạn cách khám phá ngôi làng
-                    này nhé!
+                    {locale === "en"
+                      ? "I've prepared tailored healthy habits for you to start practicing today! Let me show you around the village."
+                      : "Mình đã chuẩn bị sẵn những thói quen sống khỏe phù hợp nhất để bạn bắt đầu rèn luyện ngay hôm nay! Giờ hãy để mình hướng dẫn bạn cách khám phá ngôi làng này nhé!"}
                   </Text>
                 </View>
               )}
@@ -157,20 +175,42 @@ export function VillageTutorialModal({
                 <View style={styles.stepContent}>
                   <View style={styles.badgeRow}>
                     <Scroll size={14} color="#fbbf24" />
-                    <Text style={styles.badgeText}>TAB HÀNH TRÌNH</Text>
+                    <Text style={styles.badgeText}>
+                      {locale === "en" ? "JOURNEY TAB" : "TAB HÀNH TRÌNH"}
+                    </Text>
                   </View>
-                  <Text style={styles.title}>Đồng hành & Lập mục tiêu</Text>
+                  <Text style={styles.title}>
+                    {locale === "en" ? "Companion & Goal Setting" : "Đồng hành & Lập mục tiêu"}
+                  </Text>
                   <Text style={styles.bodyText}>
-                    Tại <Text style={styles.highlightText}>Hành Trình</Text>: Mình sẽ luôn đồng
-                    hành cùng bạn trên con đường 7 ngày rèn luyện.
+                    {locale === "en" ? (
+                      <>
+                        In <Text style={styles.highlightText}>Journey</Text>: I will walk alongside you throughout your 7-day wellness path.
+                      </>
+                    ) : (
+                      <>
+                        Tại <Text style={styles.highlightText}>Hành Trình</Text>: Mình sẽ luôn đồng
+                        hành cùng bạn trên con đường 7 ngày rèn luyện.
+                      </>
+                    )}
                   </Text>
                   <View style={styles.featureBox}>
                     <Text style={styles.featureText}>
-                      • Bạn có thể tự lập và theo dõi các mục tiêu sống khỏe cho riêng mình.
+                      {locale === "en"
+                        ? "• Create and track your own personalized healthy goals."
+                        : "• Bạn có thể tự lập và theo dõi các mục tiêu sống khỏe cho riêng mình."}
                     </Text>
                     <Text style={styles.featureText}>
-                      • Hãy bấm dấu <Text style={styles.boldPlus}>➕ Thêm Thói Quen</Text> bất cứ
-                      lúc nào để bổ sung bài tập hoặc mẹo dinh dưỡng từ ngân hàng y học!
+                      {locale === "en" ? (
+                        <>
+                          • Tap <Text style={styles.boldPlus}>➕ Add Habit</Text> anytime to add exercises or nutrition tips from the medical bank!
+                        </>
+                      ) : (
+                        <>
+                          • Hãy bấm dấu <Text style={styles.boldPlus}>➕ Thêm Thói Quen</Text> bất cứ
+                          lúc nào để bổ sung bài tập hoặc mẹo dinh dưỡng từ ngân hàng y học!
+                        </>
+                      )}
                     </Text>
                   </View>
                 </View>
@@ -180,22 +220,50 @@ export function VillageTutorialModal({
                 <View style={styles.stepContent}>
                   <View style={styles.badgeRow}>
                     <CheckCircle2 size={14} color="#34d399" />
-                    <Text style={styles.badgeText}>TAB NHIỆM VỤ HÀNG NGÀY</Text>
+                    <Text style={styles.badgeText}>
+                      {locale === "en" ? "DAILY QUESTS TAB" : "TAB NHIỆM VỤ HÀNG NGÀY"}
+                    </Text>
                   </View>
-                  <Text style={styles.title}>Check-in nhận Xu & EXP</Text>
+                  <Text style={styles.title}>
+                    {locale === "en" ? "Check-in for Coins & EXP" : "Check-in nhận Xu & EXP"}
+                  </Text>
                   <Text style={styles.bodyText}>
-                    Tại <Text style={styles.highlightText}>Nhiệm Vụ</Text>: Bảng nhiệm vụ gỗ Alpine
-                    được cập nhật mỗi sáng.
+                    {locale === "en" ? (
+                      <>
+                        In <Text style={styles.highlightText}>Quests</Text>: Your Alpine wooden quest board refreshes every morning.
+                      </>
+                    ) : (
+                      <>
+                        Tại <Text style={styles.highlightText}>Nhiệm Vụ</Text>: Bảng nhiệm vụ gỗ Alpine
+                        được cập nhật mỗi sáng.
+                      </>
+                    )}
                   </Text>
                   <View style={styles.featureBox}>
                     <Text style={styles.featureText}>
-                      • Mỗi ngày sau khi thực hiện thói quen, bạn chỉ cần 1 chạm đóng{" "}
-                      <Text style={styles.highlightText}>Dấu Triện Mộc</Text> để check-in.
+                      {locale === "en" ? (
+                        <>
+                          • After completing each habit, just tap once to stamp the <Text style={styles.highlightText}>Wooden Seal</Text> and check in.
+                        </>
+                      ) : (
+                        <>
+                          • Mỗi ngày sau khi thực hiện thói quen, bạn chỉ cần 1 chạm đóng{" "}
+                          <Text style={styles.highlightText}>Dấu Triện Mộc</Text> để check-in.
+                        </>
+                      )}
                     </Text>
                     <Text style={styles.featureText}>
-                      • Bạn sẽ nhận ngay <Text style={styles.highlightCoins}>+35 đến +50 EXP</Text>{" "}
-                      để nâng cấp và <Text style={styles.highlightCoins}>Xu vàng (Coins 🪙)</Text>{" "}
-                      vào túi đồ!
+                      {locale === "en" ? (
+                        <>
+                          • Earn <Text style={styles.highlightCoins}>+35 to +50 EXP</Text> to level up and <Text style={styles.highlightCoins}>Gold Coins (🪙)</Text> for your bag!
+                        </>
+                      ) : (
+                        <>
+                          • Bạn sẽ nhận ngay <Text style={styles.highlightCoins}>+35 đến +50 EXP</Text>{" "}
+                          để nâng cấp và <Text style={styles.highlightCoins}>Xu vàng (Coins 🪙)</Text>{" "}
+                          vào túi đồ!
+                        </>
+                      )}
                     </Text>
                   </View>
                 </View>
@@ -205,14 +273,29 @@ export function VillageTutorialModal({
                 <View style={styles.stepContent}>
                   <View style={styles.badgeRow}>
                     <Home size={14} color="#f59e0b" />
-                    <Text style={styles.badgeText}>TAB NGÔI NHÀ 3D</Text>
-                  </View>
-                  <Text style={styles.title}>Tặng Căn Nhà Mới Của Bạn!</Text>
-                  <Text style={styles.bodyText}>
-                    Bạn biết không?{" "}
-                    <Text style={styles.highlightText}>
-                      Hoàn thành nhiệm vụ đầu tiên, bạn sẽ được tặng ngay 1 căn nhà!
+                    <Text style={styles.badgeText}>
+                      {locale === "en" ? "3D HOME TAB" : "TAB NGÔI NHÀ 3D"}
                     </Text>
+                  </View>
+                  <Text style={styles.title}>
+                    {locale === "en" ? "Your New Gifted Home!" : "Tặng Căn Nhà Mới Của Bạn!"}
+                  </Text>
+                  <Text style={styles.bodyText}>
+                    {locale === "en" ? (
+                      <>
+                        Guess what?{" "}
+                        <Text style={styles.highlightText}>
+                          Complete your first quest and receive a free home!
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        Bạn biết không?{" "}
+                        <Text style={styles.highlightText}>
+                          Hoàn thành nhiệm vụ đầu tiên, bạn sẽ được tặng ngay 1 căn nhà!
+                        </Text>
+                      </>
+                    )}
                   </Text>
                   <TouchableOpacity
                     style={styles.openHouseBtn}
@@ -220,11 +303,14 @@ export function VillageTutorialModal({
                     onPress={() => setShowHouseGift(true)}
                   >
                     <Home size={16} color="#042f2e" />
-                    <Text style={styles.openHouseBtnText}>Xem Căn Nhà Được Tặng 🏡</Text>
+                    <Text style={styles.openHouseBtnText}>
+                      {locale === "en" ? "Preview Gifted Home 🏡" : "Xem Căn Nhà Được Tặng 🏡"}
+                    </Text>
                   </TouchableOpacity>
                   <Text style={styles.bodyNote}>
-                    Căn nhà quá đẹp đúng không nào! Nhưng bên trong vẫn còn trống trải. Chúng ta cần
-                    làm nhiệm vụ và giải mã hồ sơ để có tiền sắm thêm nội thất sang trọng, ấm cúng nhé!
+                    {locale === "en"
+                      ? "The chalet looks lovely, doesn't it? Though it's still empty inside! Complete quests and solve cases to earn Coins for cozy, elegant furniture."
+                      : "Căn nhà quá đẹp đúng không nào! Nhưng bên trong vẫn còn trống trải. Chúng ta cần làm nhiệm vụ và giải mã hồ sơ để có tiền sắm thêm nội thất sang trọng, ấm cúng nhé!"}
                   </Text>
                 </View>
               )}
@@ -233,22 +319,46 @@ export function VillageTutorialModal({
                 <View style={styles.stepContent}>
                   <View style={styles.badgeRow}>
                     <Search size={14} color="#38bdf8" />
-                    <Text style={styles.badgeText}>GAME TRINH THÁM CƠ THỂ</Text>
+                    <Text style={styles.badgeText}>
+                      {locale === "en" ? "BODY DETECTIVE GAME" : "GAME TRINH THÁM CƠ THỂ"}
+                    </Text>
                   </View>
-                  <Text style={styles.title}>Bí Mật Của Ngôi Làng!</Text>
-                  <Text style={styles.bodyText}>
-                    Bạn biết không, ở ngôi làng này{" "}
-                    <Text style={styles.highlightRed}>không hề có bác sĩ!</Text>
+                  <Text style={styles.title}>
+                    {locale === "en" ? "The Village's Secret!" : "Bí Mật Của Ngôi Làng!"}
                   </Text>
                   <Text style={styles.bodyText}>
-                    Gần đây dân làng hay bị mất ngủ, những cơn đau nhức bí ẩn... Họ rất sẵn sàng{" "}
-                    <Text style={styles.highlightCoins}>trả tiền (Xu)</Text> cho bạn nếu bạn giúp họ
-                    vượt qua và khám phá ra các nguyên nhân bí ẩn đó!
+                    {locale === "en" ? (
+                      <>
+                        Did you know this village{" "}
+                        <Text style={styles.highlightRed}>has no doctor at all!</Text>
+                      </>
+                    ) : (
+                      <>
+                        Bạn biết không, ở ngôi làng này{" "}
+                        <Text style={styles.highlightRed}>không hề có bác sĩ!</Text>
+                      </>
+                    )}
+                  </Text>
+                  <Text style={styles.bodyText}>
+                    {locale === "en" ? (
+                      <>
+                        Lately, villagers have been suffering from insomnia and mysterious aches... They're eager to{" "}
+                        <Text style={styles.highlightCoins}>reward you with Coins</Text> if you uncover the hidden root causes!
+                      </>
+                    ) : (
+                      <>
+                        Gần đây dân làng hay bị mất ngủ, những cơn đau nhức bí ẩn... Họ rất sẵn sàng{" "}
+                        <Text style={styles.highlightCoins}>trả tiền (Xu)</Text> cho bạn nếu bạn giúp họ
+                        vượt qua và khám phá ra các nguyên nhân bí ẩn đó!
+                      </>
+                    )}
                   </Text>
                   <View style={styles.detectiveRewardBox}>
                     <Coins size={16} color="#fbbf24" />
                     <Text style={styles.detectiveRewardText}>
-                      Mỗi vụ án phá thành công: Nhận 50 - 150 Xu & Rương quà nội thất!
+                      {locale === "en"
+                        ? "Each solved case: Earn 50 - 150 Coins & Furniture Chest!"
+                        : "Mỗi vụ án phá thành công: Nhận 50 - 150 Xu & Rương quà nội thất!"}
                     </Text>
                   </View>
                 </View>
@@ -264,7 +374,9 @@ export function VillageTutorialModal({
                   activeOpacity={0.7}
                 >
                   <ArrowLeft size={15} color="#94a3b8" />
-                  <Text style={styles.btnSecondaryText}>Quay lại</Text>
+                  <Text style={styles.btnSecondaryText}>
+                    {locale === "en" ? "Back" : "Quay lại"}
+                  </Text>
                 </TouchableOpacity>
               ) : (
                 <View style={{ width: 80 }} />
@@ -276,7 +388,13 @@ export function VillageTutorialModal({
                 activeOpacity={0.85}
               >
                 <Text style={styles.btnPrimaryText}>
-                  {step === 5 ? "KHÁM PHÁ NGAY (+50 XU)" : "Tiếp theo"}
+                  {step === 5
+                    ? locale === "en"
+                      ? "EXPLORE NOW"
+                      : "KHÁM PHÁ NGAY"
+                    : locale === "en"
+                    ? "Next"
+                    : "Tiếp theo"}
                 </Text>
                 <ArrowRight size={15} color="#042f2e" />
               </TouchableOpacity>

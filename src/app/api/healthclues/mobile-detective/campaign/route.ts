@@ -8,10 +8,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const auth = await requireUser(request);
   if (isApiError(auth)) return auth.response;
+  const authorization = request.headers.get('authorization')!;
   try {
     const [campaign, progress] = await Promise.all([
-      loadDetectiveCampaignFromDb(),
-      loadDetectiveProgressFromDb(auth.id),
+      loadDetectiveCampaignFromDb(authorization),
+      loadDetectiveProgressFromDb(auth.id, authorization),
     ]);
     return NextResponse.json({ ...campaign, progress, totalSolved: progress.filter((item) => item.status === 'solved').length }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {

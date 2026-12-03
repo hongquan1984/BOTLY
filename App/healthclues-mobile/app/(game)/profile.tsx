@@ -8,6 +8,7 @@ import {
   Image,
   Modal,
   DeviceEventEmitter,
+  TextInput,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -25,9 +26,19 @@ import {
   Trees,
   Mountain,
   Moon,
+  RotateCcw,
+  UserCheck,
 } from "lucide-react-native";
 import { colors, fonts, typography, spacing, radius } from "@/theme";
 import { t, getLocale, setLocale, useLocale, Locale } from "@/localization";
+import { PROFILE_TEXT, PROFILE_LUMI_TEXT, pickLocale } from "@/localization/worldAndScreens";
+import {
+  getLumiDisplayName,
+  resetLumiMemory,
+  sanitizeNickname,
+  updateLumiNickname,
+  LUMI_MEMORY_UPDATED_EVENT,
+} from "@/services/lumiMemory";
 import { TopHud } from "@/components/common/TopHud";
 import { useAuth } from "@/hooks/useAuth";
 import { useWorld } from "@/hooks/useWorld";
@@ -54,10 +65,10 @@ import {
 import { IntroStoryPlayer } from "@/modules/story/IntroStoryPlayer";
 
 const TIME_PRESETS = ["07:30", "12:30", "20:30", "21:30"] as const;
-const FREQUENCY_OPTIONS: { key: ReminderFrequency; label: string }[] = [
-  { key: "daily", label: "Hằng ngày" },
-  { key: "weekdays", label: "Thứ 2–6" },
-  { key: "weekly", label: "Hằng tuần" },
+const FREQUENCY_OPTIONS: { key: ReminderFrequency; labelVi: string; labelEn: string }[] = [
+  { key: "daily", labelVi: "Hằng ngày", labelEn: "Daily" },
+  { key: "weekdays", labelVi: "Thứ 2–6", labelEn: "Mon – Fri" },
+  { key: "weekly", labelVi: "Hằng tuần", labelEn: "Weekly" },
 ];
 
 export default function ProfileScreen() {
@@ -80,9 +91,21 @@ export default function ProfileScreen() {
   const [audioSettings, setAudioSettings] = useState<GameAudioSettings>(DEFAULT_AUDIO_SETTINGS);
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [showStoryModal, setShowStoryModal] = useState(false);
+  const [lumiNickname, setLumiNickname] = useState("");
+  const [savingNickname, setSavingNickname] = useState(false);
+  const [resetLumiModalOpen, setResetLumiModalOpen] = useState(false);
+  const [resettingLumi, setResettingLumi] = useState(false);
 
   useEffect(() => {
     let active = true;
+    getLumiDisplayName().then((name) => {
+      if (active && name) setLumiNickname(name);
+    });
+    const lumiSub = DeviceEventEmitter.addListener(LUMI_MEMORY_UPDATED_EVENT, () => {
+      getLumiDisplayName().then((name) => {
+        if (active) setLumiNickname(name || "");
+      });
+    });
     loadReminderPreferences(world?.timezone).then((loaded) => {
       if (!active) return;
       setReminderPref(loaded);
@@ -99,6 +122,7 @@ export default function ProfileScreen() {
     return () => {
       active = false;
       audioSub.remove();
+      lumiSub.remove();
     };
   }, [world?.timezone]);
 
@@ -139,11 +163,38 @@ export default function ProfileScreen() {
     setTimeout(() => setStatusNotice(null), 3500);
   };
 
+  const handleSaveLumiNickname = async () => {
+    const clean = sanitizeNickname(lumiNickname);
+    if (!clean) {
+      showTempNotice(pickLocale(locale, PROFILE_LUMI_TEXT.nicknameInvalidNotice));
+      return;
+    }
+    setSavingNickname(true);
+    try {
+      const res = await updateLumiNickname(clean);
+      setLumiNickname(res.displayName);
+      showTempNotice(PROFILE_LUMI_TEXT.nicknameSavedNotice(res.displayName, locale));
+    } finally {
+      setSavingNickname(false);
+    }
+  };
+
+  const handleConfirmResetLumiMemory = async () => {
+    setResettingLumi(true);
+    try {
+      await resetLumiMemory();
+      setResetLumiModalOpen(false);
+      showTempNotice(pickLocale(locale, PROFILE_LUMI_TEXT.resetMemoryDoneNotice));
+    } finally {
+      setResettingLumi(false);
+    }
+  };
+
   const handleToggleLang = (lang: Locale) => {
     setLocale(lang);
     setCurrentLang(lang);
     showTempNotice(
-      lang === "en" ? "Switched UI navigation to English." : "Đã chuyển ngôn ngữ giao diện sang Tiếng Việt."
+      lang === "en" ? "Switched language to English." : "Đã chuyển ngôn ngữ sang Tiếng Việt."
     );
   };
 
@@ -182,12 +233,12 @@ export default function ProfileScreen() {
       setReminderPref(preference);
       setReminderModalOpen(false);
       if (!preference.enabled) {
-        showTempNotice("Đã tắt lịch nhắc nhở hằng ngày.");
+        showTempNotice(pickLocale(locale, PROFILE_TEXT.reminderOff));
       } else if (preference.permissionStatus === "denied") {
-        showTempNotice(`Đã lưu khung giờ ${preference.localSendTime}, vui lòng cấp quyền thông báo trong cài đặt thiết bị.`);
+        showTempNotice(PROFILE_TEXT.reminderSavedNoPerm(preference.localSendTime, locale));
       } else {
         showTempNotice(
-          `Đã lưu nhắc nhở sống khỏe lúc ${preference.localSendTime}${syncedBackend ? " (đã đồng bộ)" : ""}.`
+          PROFILE_TEXT.reminderSavedSynced(preference.localSendTime, syncedBackend, locale)
         );
       }
     } finally {
@@ -210,7 +261,7 @@ export default function ProfileScreen() {
     await logout();
     router.replace("/(auth)/login");
     if (mode === "delete") {
-      setStatusNotice("Yêu cầu xóa tài khoản đang được xử lý theo quy định bảo mật.");
+      setStatusNotice(pickLocale(locale, PROFILE_TEXT.deleteAccountNotice));
     }
   };
 
@@ -428,6 +479,64 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Lumi Companion Settings (Nickname & Memory Reset) */}
+        <View style={styles.settingsGroup}>
+          <Text style={styles.groupTitle}>
+            {pickLocale(locale, PROFILE_LUMI_TEXT.lumiSectionTitle)}
+          </Text>
+
+          <View style={styles.lumiNicknameCard}>
+            <View style={styles.settingLeft}>
+              <UserCheck size={18} color={colors.emeraldLight} />
+              <Text style={styles.settingLabel}>
+                {pickLocale(locale, PROFILE_LUMI_TEXT.nicknameLabel)}
+              </Text>
+            </View>
+            <View style={styles.lumiNicknameRow}>
+              <TextInput
+                style={styles.lumiNicknameInput}
+                value={lumiNickname}
+                onChangeText={setLumiNickname}
+                placeholder={pickLocale(locale, PROFILE_LUMI_TEXT.nicknamePlaceholder)}
+                placeholderTextColor={colors.textMuted}
+                maxLength={30}
+                accessibilityLabel="profile-lumi-nickname-input"
+              />
+              <TouchableOpacity
+                style={[styles.lumiSaveBtn, savingNickname && { opacity: 0.65 }]}
+                onPress={handleSaveLumiNickname}
+                disabled={savingNickname}
+                accessibilityRole="button"
+                accessibilityLabel="profile-lumi-save-nickname-btn"
+              >
+                <Text style={styles.lumiSaveBtnText}>
+                  {pickLocale(locale, PROFILE_LUMI_TEXT.saveNicknameBtn)}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => setResetLumiModalOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="profile-reset-lumi-memory-btn"
+            activeOpacity={0.75}
+          >
+            <View style={[styles.settingLeft, { flex: 1, marginRight: spacing.sm }]}>
+              <RotateCcw size={18} color={colors.goldLight} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>
+                  {pickLocale(locale, PROFILE_LUMI_TEXT.resetMemoryBtn)}
+                </Text>
+                <Text style={styles.settingHint}>
+                  {pickLocale(locale, PROFILE_LUMI_TEXT.resetMemoryDesc)}
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        </View>
+
         {/* Account Actions */}
         <View style={styles.settingsGroup}>
           <Text style={styles.groupTitle}>
@@ -471,11 +580,48 @@ export default function ProfileScreen() {
         )}
       </ScrollView>
 
+      {/* Reset Lumi Memory Confirmation Modal */}
+      <Modal
+        visible={resetLumiModalOpen}
+        transparent
+        animationType="none"
+        onRequestClose={() => setResetLumiModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard} accessibilityLabel="reset-lumi-confirm-modal">
+            <Text style={styles.modalTitle}>
+              {pickLocale(locale, PROFILE_LUMI_TEXT.resetConfirmTitle)}
+            </Text>
+            <Text style={styles.modalDesc}>
+              {pickLocale(locale, PROFILE_LUMI_TEXT.resetConfirmBody)}
+            </Text>
+            <TouchableOpacity
+              style={[styles.modalConfirmBtn, { backgroundColor: colors.gold }, resettingLumi && { opacity: 0.65 }]}
+              accessibilityRole="button"
+              accessibilityLabel="confirm-reset-lumi-memory-btn"
+              disabled={resettingLumi}
+              onPress={handleConfirmResetLumiMemory}
+            >
+              <Text style={[styles.modalConfirmBtnText, { color: "#042f2e" }]}>
+                {strings.common.confirm}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              accessibilityRole="button"
+              onPress={() => setResetLumiModalOpen(false)}
+            >
+              <Text style={styles.modalCancelBtnText}>{strings.common.cancel}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Cross-platform Logout / Delete Confirmation Modal (works reliably on Web + iOS + Android) */}
       <Modal
         visible={!!confirmModal}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setConfirmModal(null)}
       >
         <View style={styles.modalBackdrop}>
@@ -514,7 +660,7 @@ export default function ProfileScreen() {
       <Modal
         visible={reminderModalOpen}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setReminderModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
@@ -625,7 +771,7 @@ export default function ProfileScreen() {
                   accessibilityLabel="reminder-time-minus"
                   onPress={() => shiftDraftMinutes(-30)}
                 >
-                  <Text style={styles.stepBtnText}>-30p</Text>
+                  <Text style={styles.stepBtnText}>{locale === "en" ? "-30m" : "-30p"}</Text>
                 </TouchableOpacity>
                 <View style={styles.timeDisplayBox}>
                   <Text
@@ -641,7 +787,7 @@ export default function ProfileScreen() {
                   accessibilityLabel="reminder-time-plus"
                   onPress={() => shiftDraftMinutes(30)}
                 >
-                  <Text style={styles.stepBtnText}>+30p</Text>
+                  <Text style={styles.stepBtnText}>{locale === "en" ? "+30m" : "+30p"}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -735,7 +881,7 @@ export default function ProfileScreen() {
       <Modal
         visible={audioModalOpen}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setAudioModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
@@ -900,7 +1046,7 @@ export default function ProfileScreen() {
                 accessibilityLabel="close-audio-modal-btn"
                 onPress={() => setAudioModalOpen(false)}
               >
-                <Text style={styles.modalConfirmBtnText}>Xong</Text>
+                <Text style={styles.modalConfirmBtnText}>{locale === "en" ? "Done" : "Xong"}</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -910,7 +1056,7 @@ export default function ProfileScreen() {
       {/* Master Opening Story Replay Modal */}
       <Modal
         visible={showStoryModal}
-        animationType="fade"
+        animationType="none"
         transparent={false}
         onRequestClose={() => setShowStoryModal(false)}
       >
@@ -931,7 +1077,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    paddingBottom: spacing.xxxl,
+    paddingBottom: 120,
   },
   profileCard: {
     flexDirection: "row",
@@ -1373,5 +1519,43 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textSecondary,
     marginTop: 1,
+  },
+  lumiNicknameCard: {
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
+  lumiNicknameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  lumiNicknameInput: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    color: colors.textPrimary,
+    fontFamily: fonts.ui,
+    fontSize: 13.5,
+  },
+  lumiSaveBtn: {
+    backgroundColor: colors.emerald,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+  },
+  lumiSaveBtnText: {
+    color: "#ffffff",
+    fontFamily: fonts.uiBold,
+    fontSize: 13,
+    fontWeight: "700",
   },
 });

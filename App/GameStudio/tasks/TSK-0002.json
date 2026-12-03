@@ -1,0 +1,34 @@
+{
+  "id": "TSK-0002",
+  "parentId": "TSK-0001",
+  "title": "Điều tra, Sổ và phục hồi lượt giải",
+  "type": "bug",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "game-logic",
+  "skills": ["gameplay-implementation", "authenticated-e2e"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:02:40.621Z",
+  "updatedAt": "2026-11-25T02:20:00.000Z",
+  "dependencies": [
+    "TSK-0003 authenticated solve and owner readback for final puzzle persistence verification"
+  ],
+  "writeScope": [
+    "healthclues-mobile/Gametrinhtham/MobileDetectiveGame.tsx"
+  ],
+  "acceptanceCriteria": [
+    "Quay từ Sổ và Medical Guide giữ cảnh, manh mối và puzzle",
+    "Case 001 và 002 đi qua puzzle trước kết luận; đáp án thực sống qua Sổ/Sổ Tay và có trong owner readback sau solve",
+    "Đổi lựa chọn buộc đánh giá lại",
+    "Lỗi solve giữ trạng thái và cho phép retry; UI chỉ dùng tiến trình và thưởng server"
+  ],
+  "verification": [
+    "Mobile TypeScript",
+    "Detective contract",
+    "QA chức năng trên bản ứng viên"
+  ],
+  "changedFiles": ["healthclues-mobile/Gametrinhtham/MobileDetectiveGame.tsx"],
+  "blockers": [],
+  "reports": ["reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0002-0004-0007-2026-11-24-qa-review.md", "reports/TSK-0002-2026-11-24-puzzle-rework.md", "reports/TSK-0002-0003-2026-11-24-qa-retest.md", "reports/TSK-0002-0003-2026-11-24-tech-lead-rework-review.md", "reports/TSK-0002-0003-2026-11-24-qa-integrated-gate.md", "reports/TSK-0006-2026-11-25-qa-integrated-rework-v2.md"]
+}

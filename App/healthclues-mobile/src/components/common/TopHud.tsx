@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import {
   View,
   Text,
@@ -9,6 +10,7 @@ import {
 } from "react-native";
 import { Sparkles, Key, Gem, Volume2, VolumeX, Coins } from "lucide-react-native";
 import { colors, fonts, spacing, radius } from "@/theme";
+import { GardenNotificationBell } from "@/components/common/GardenNotificationBell";
 import { useEconomy } from "@/modules/economy/useEconomy";
 import {
   AUDIO_STATE_EVENT,
@@ -27,6 +29,7 @@ interface TopHudProps {
   fragments?: number;
   onlineCount?: number;
   regionTitle?: string;
+  onGardenNotificationPress?: () => void;
 }
 
 export function TopHud({
@@ -35,8 +38,10 @@ export function TopHud({
   keys = 0,
   fragments = 0,
   onlineCount = 1,
+  onGardenNotificationPress,
 }: TopHudProps) {
   const { height } = useWindowDimensions();
+  const router = useRouter();
   const isShort = height < 520;
   const [audio, setAudio] = useState<GameAudioSettings>(DEFAULT_AUDIO_SETTINGS);
   const { coins } = useEconomy();
@@ -105,6 +110,8 @@ export function TopHud({
             <Text style={styles.currencyText}>{fragments}</Text>
           </View>
         )}
+
+        <GardenNotificationBell onPress={onGardenNotificationPress ?? (() => router.push("/(game)/home"))} />
 
         <TouchableOpacity
           style={[styles.soundBadge, !isSoundOff && styles.soundBadgeActive]}

@@ -264,3 +264,37 @@ Saved Plan snapshots in the existing HealthClues profile JSON may carry an optio
 
 `public.healthclues_mobile_toolkit_items` stores the authenticated mobile library selections for `herb`, `sound` and `breath` items. The composite primary key `(user_id, item_type, item_id)` makes save idempotent and prevents duplicates. The mobile API route uses server-side authentication and service-role access with an explicit `user_id` filter; the client does not receive database credentials and does not persist toolkit items in device storage.
 
+## Mobile Detective progress and rewards — TSK-0003
+
+`healthclues_detective_player_progress` is keyed by owner and case. Campaign reads use the verified owner's bearer and RLS. The progress response reads `selected_conclusion_ids`, `wrong_conclusion_attempts` and `puzzle_states` from dedicated columns, with compatibility for older rows whose solution state was stored in `board_connections`.
+
+The mobile solve route calls `healthclues_solve_detective_case_v1` with the server role after authentication. The solve migration restricts RPC execution and progress writes to the server, serializes completion per owner, and records the first-clear XP ledger entry, Xu balance update and solved state in one transaction. `mobile-progress` checks the profile revision before writing a profile snapshot so a conflicting update cannot overwrite the solve wallet credit. Test deployment is limited to the isolated local Supabase instance.
+
+### TSK-0007 — Separate mobile wallet
+
+The dedicated `healthclues_mobile_wallets` row uses the verified Auth account ID as its key. The migration copies existing numeric `profile.mobileCoins` balances only when an owner has no wallet row. Game balance reads and writes use the wallet instead of the consent-bearing profile. A service-only RPC creates a wallet on first credit and updates balances atomically. Detective solve calls that RPC in the same transaction as XP and case completion. Goal/check-in writes still use profile revision checks. HealthClues purge removes the wallet for the request owner.
+
+
+The canonical campaign schema migration precedes the asset and solve-state migrations. Published case payloads supply the clue IDs, conclusion IDs and coin reward. A first clear saves its Xu amount in nullable `coins_awarded` and credits the existing mobile wallet. A missing wallet aborts the solve and XP insert. Rows predating the Xu column retain a null historical award.
+
+### Detective data retention — TSK-0003 P1
+
+Migration `20261124160000` makes the purge worker acquire the detective solve lock for the request owner before deleting progress and XP. The existing completion trigger deletes the dedicated wallet as the request is anonymized. These writes commit together and the verified Auth account is retained.
+
+Migration `20261124170000` adds a shared advisory lock for solve and an exclusive advisory lock for purge, both scoped to the same owner. A solve that arrives during purge is rejected before it can write. Purge waits for solves that started first and then deletes their committed progress and rewards.
+
+### 2026-11-28 — Nongtrai herb catalog DB boundary
+
+The Nongtrai catalog is represented by the reviewer-gated `healthclues_herb_catalog` table in migration `20261128120000_healthclues_herb_catalog.sql`. It stores the seed/game fields together with scientific name, habitat, traditional-use wording, active compounds, safety copy, citation URL, review state and publish gate. The read endpoint `/api/healthclues/herb-catalog` returns only `published=true` and `review_state='approved'` rows. Player inventory, unlock state, Xu/EXP and garden commands remain separate authenticated server projections; the standalone preview continues to use its fixture until the full garden adapter is integrated.
+
+### SkyStory — proposed schema, 2026-11-28
+
+The additive preferences RPC serves owner-scoped welcome state and uses CAS. It shares the purge advisory lock. The audit trigger stamps actual DB purge time so a received-before-purge PATCH cannot recreate preferences after purge.
+
+The additive progress rework stores a nullable 32-byte server-computed last-write fingerprint. The service-only write RPC rejects reuse of the latest write ID with changed position, event, or base revision. Legacy rows without a fingerprint can advance with a new write ID and the current revision. The migration passed rollback-only verification in Owner Demo.
+
+Source migrations `20261128140000`, `20261128141000`, and `20261128142000` add publication-filtered catalog views, versioned chapter timelines, locale-keyed media, private progress/preferences, and service-only progress RPCs. The isolated Owner Demo dry-run verified owner-scoped CAS, readback and purge with two existing QA Auth owners. The service reads `active_catalogs` and uses RPCs for progress. Direct table access stays closed. The purge worker erases progress/preferences and rotates the write generation in the same transaction. Staging delivery, ticket expiry/session policy and authenticated cross-device readback remain unverified. [SkyStory DB evidence](GameStudio/reports/TSK-0011-2026-11-28-db-data.md)
+
+### 2026-12-01 — Thiên Cơ Các (TSK-0012) DB schema, RLS & atomic wallet RPCs
+
+Migration `20261130120000_healthclues_oracle_thien_co_cac.sql` adds `public.healthclues_oracle_profiles`, `public.healthclues_oracle_daily_cache`, and `public.healthclues_oracle_consultations` with `owner_access` RLS (`auth.uid() = user_id` and `public.healthclues_account_access_enabled_v1()`) and revokes `public`/`anon` privileges. Wallet mutations run strictly server-side through `service_role`-only RPCs `healthclues_claim_oracle_daily_v1` (`+20 Xu`, idempotent once per `local_date`) and `healthclues_spend_oracle_ask_v1` (`-30 Xu`, unique `(user_id, request_id)` idempotency + `409` insufficient balance guard), and `healthclues_purge_due_data_deletions_v1` erases all three Oracle tables under the shared purge lock.

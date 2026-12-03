@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { DeviceEventEmitter } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const WORLD_STATE_EVENT = "healthclues-world-state-changed";
+const LOCAL_GOALS_KEY = "@healthclues_local_goals_v1";
 import {
   fetchWorld,
   submitDailyCheckin,
@@ -11,7 +13,17 @@ import {
   WorldApiResponse,
   CheckinPayload,
   CheckinResult,
+  MobileCheckinEntry,
+  MobileCheckinMood,
 } from "../services/healthclues";
+import {
+  ECONOMY_CHANGED_EVENT,
+  addExp as persistAddExp,
+  calculateLevelFromExp,
+  getLocalExp,
+  getStoredCoins,
+  setStoredExp,
+} from "../modules/economy/economyStorage";
 
 export interface MobileWellnessGoal {
   id: string;
@@ -120,6 +132,24 @@ export function getLocalizedGoal(goal: MobileWellnessGoal, locale: string = "vi"
   };
 }
 
+export function deduplicateGoals(rawGoals: MobileWellnessGoal[]): MobileWellnessGoal[] {
+  const seenTitles = new Set<string>();
+  const seenIds = new Set<string>();
+  const result: MobileWellnessGoal[] = [];
+
+  for (const g of rawGoals) {
+    const normTitle = g.title.trim().toLowerCase();
+    const id = g.id;
+    if (seenTitles.has(normTitle) || (id && seenIds.has(id))) {
+      continue;
+    }
+    seenTitles.add(normTitle);
+    if (id) seenIds.add(id);
+    result.push(g);
+  }
+  return result;
+}
+
 export function calculateStars(done: number, total: number): number {
   if (total <= 0) return 0;
   if (done === total) return 5;
@@ -138,13 +168,18 @@ export function useWorld(isAuthenticated: boolean) {
     statuses: Record<string, "done" | "not_yet" | "skipped">;
     stars: number;
     note: string;
+    mood?: MobileCheckinMood | null;
+    restDay?: boolean;
     submitted: boolean;
   }>({
     statuses: {},
     stars: 0,
     note: "",
+    mood: null,
+    restDay: false,
     submitted: false,
   });
+  const [checkinHistory, setCheckinHistory] = useState<MobileCheckinEntry[]>([]);
 
   const getTodayStr = () => {
     return new Intl.DateTimeFormat("en-CA", {
@@ -160,14 +195,62 @@ export function useWorld(isAuthenticated: boolean) {
     else setLoading(true);
     setError(null);
 
+    const localExp = await getLocalExp();
+
     try {
       const [result, progress] = await Promise.all([fetchWorld(), fetchMobileProgress()]);
       setData(result);
-      setXpTotal(Math.max(0, result.xpTotal || 0));
+      const serverXp = Math.max(0, result.xpTotal || 0);
+      const resolvedXp = serverXp > 0 ? Math.max(serverXp, localExp) : localExp;
+      if (resolvedXp > 0 || serverXp > 0) {
+        setXpTotal(resolvedXp);
+        await setStoredExp(resolvedXp);
+      }
       const serverGoals = progress.goals.length ? progress.goals : result.wellnessPlan?.goals;
-      setGoals(serverGoals?.length ? serverGoals as MobileWellnessGoal[] : CANONICAL_STARTER_HABITS);
-      setTodayCheckin(progress.todayCheckin ?? { statuses: {}, stars: 0, note: "", submitted: false });
+      const raw = serverGoals?.length ? (serverGoals as MobileWellnessGoal[]) : CANONICAL_STARTER_HABITS;
+      const cleanGoals = deduplicateGoals(raw);
+      setGoals(cleanGoals);
+      if (cleanGoals.length < raw.length) {
+        // Automatically persist deduplicated goals to backend
+        void saveMobileGoals(cleanGoals);
+      }
+      setTodayCheckin(progress.todayCheckin ?? { statuses: {}, stars: 0, note: "", mood: null, restDay: false, submitted: false });
+      const list = Array.isArray(progress.checkins)
+        ? progress.checkins
+        : progress.todayCheckin
+          ? [progress.todayCheckin]
+          : [];
+      setCheckinHistory(list);
     } catch (err: any) {
+      if (localExp > 0) {
+        setXpTotal(localExp);
+      }
+      try {
+        const localGoalsRaw = await AsyncStorage.getItem(LOCAL_GOALS_KEY);
+        if (localGoalsRaw) {
+          const parsedGoals = JSON.parse(localGoalsRaw) as MobileWellnessGoal[];
+          if (Array.isArray(parsedGoals) && parsedGoals.length > 0) {
+            setGoals(deduplicateGoals(parsedGoals));
+          }
+        }
+      } catch {}
+      try {
+        const today = getTodayStr();
+        const cachedRaw = await AsyncStorage.getItem(`healthclues-today-checkin-${today}`);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as MobileCheckinEntry;
+          if (cached?.localDate === today && cached.submitted) {
+            setTodayCheckin({
+              statuses: cached.statuses ?? {},
+              stars: cached.stars ?? 0,
+              note: cached.note ?? "",
+              mood: cached.mood ?? null,
+              restDay: cached.restDay ?? false,
+              submitted: true,
+            });
+          }
+        }
+      } catch {}
       // Offline / demo resilient fallback - do not surface scary session expired errors to the UI
       if (err.message && !err.message.includes("session is invalid")) {
         setError(err.message);
@@ -186,10 +269,45 @@ export function useWorld(isAuthenticated: boolean) {
     const sub = DeviceEventEmitter.addListener(WORLD_STATE_EVENT, () => {
       loadWorld(true);
     });
-    return () => sub.remove();
+    const ecoSub = DeviceEventEmitter.addListener(
+      ECONOMY_CHANGED_EVENT,
+      (next: { exp?: number }) => {
+        if (typeof next?.exp === "number" && Number.isFinite(next.exp)) {
+          setXpTotal(Math.max(0, next.exp));
+        }
+      }
+    );
+    return () => {
+      sub.remove();
+      ecoSub.remove();
+    };
   }, [loadWorld]);
 
   const addHabit = async (newHabit: Omit<MobileWellnessGoal, "id" | "status"> & { id?: string }): Promise<MobileWellnessGoal> => {
+    const targetTitle = newHabit.title.trim().toLowerCase();
+    const targetId = newHabit.id;
+
+    // Check if habit already exists in goals
+    const existingIndex = goals.findIndex(
+      (g) => (targetId && g.id === targetId) || g.title.trim().toLowerCase() === targetTitle
+    );
+
+    if (existingIndex !== -1) {
+      const existing = goals[existingIndex];
+      // If it was saved_for_later/archived, reactivate it!
+      if (existing.status !== "active") {
+        const reactivated: MobileWellnessGoal = { ...existing, status: "active" };
+        const updated = [...goals];
+        updated[existingIndex] = reactivated;
+        await saveMobileGoals(updated);
+        setGoals(updated);
+        DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+        return reactivated;
+      }
+      // Already active in Journey: return existing without creating duplicates
+      return existing;
+    }
+
     const habitToAdd: MobileWellnessGoal = {
       id: newHabit.id || `custom-habit-${Date.now()}`,
       title: newHabit.title,
@@ -203,33 +321,37 @@ export function useWorld(isAuthenticated: boolean) {
       evidence: newHabit.evidence || "Tự tạo bởi Người Dùng",
     };
 
-    const updatedGoals = [...goals, habitToAdd];
-    await saveMobileGoals(updatedGoals);
+    const updatedGoals = deduplicateGoals([...goals, habitToAdd]);
+    await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+    await saveMobileGoals(updatedGoals).catch(() => {});
 
     return habitToAdd;
   };
 
   const removeHabit = async (habitId: string) => {
     const updatedGoals = goals.filter(g => g.id !== habitId);
-    await saveMobileGoals(updatedGoals);
+    await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+    await saveMobileGoals(updatedGoals).catch(() => {});
   };
 
   const toggleGoalStatus = async (habitId: string, nextStatus: "active" | "saved_for_later") => {
     const updatedGoals = goals.map(g =>
       g.id === habitId ? { ...g, status: nextStatus } : g
     );
-    await saveMobileGoals(updatedGoals);
+    await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+    await saveMobileGoals(updatedGoals).catch(() => {});
   };
 
   const submitHabitCheckin = async (
     statuses: Record<string, "done" | "not_yet" | "skipped">,
-    note?: string
+    note?: string,
+    options?: { mood?: MobileCheckinMood | null; restDay?: boolean }
   ): Promise<{ stars: number; expAwarded: number; newTotalExp: number; alreadySubmitted: boolean }> => {
     const activeGoals = goals.filter(g => g.status === "active" || !g.status);
     let doneCount = 0;
@@ -244,22 +366,96 @@ export function useWorld(isAuthenticated: boolean) {
     const alreadySubmitted = !!todayCheckin.submitted;
     const stars = calculateStars(doneCount, activeGoals.length);
     const expAwarded = alreadySubmitted ? 0 : earnedSum;
-    const checkinRecord = {
+    const today = getTodayStr();
+    const mood = options?.mood !== undefined ? options.mood : (todayCheckin.mood ?? null);
+    const restDay = options?.restDay !== undefined ? options.restDay : (todayCheckin.restDay ?? false);
+    const checkinRecord: MobileCheckinEntry = {
+      localDate: today,
       statuses,
       stars,
-      note: note || "",
+      note: note ?? "",
+      mood,
+      restDay,
       submitted: true,
       timestamp: new Date().toISOString(),
     };
 
-    const today = getTodayStr();
-    const saved = await saveMobileCheckin({ localDate: today, statuses, stars, note });
-
     setTodayCheckin(checkinRecord);
-    setXpTotal(saved.xpTotal);
-    DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+    setCheckinHistory(prev => [...prev.filter(item => item.localDate !== today), checkinRecord].slice(-30));
+    const currentBaseXp = Math.max(xpTotal || 0, await getLocalExp());
+    const newXp = currentBaseXp + expAwarded;
+    setXpTotal(newXp);
+    await setStoredExp(newXp);
 
-    return { stars, expAwarded, newTotalExp: saved.xpTotal, alreadySubmitted };
+    const cachedCoins = await getStoredCoins().catch(() => 0);
+    DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
+      coins: cachedCoins,
+      exp: newXp,
+      level: calculateLevelFromExp(newXp),
+    });
+
+    // Persist to local storage for instant offline & crash resilience
+    try {
+      await AsyncStorage.setItem(`healthclues-today-checkin-${today}`, JSON.stringify(checkinRecord));
+    } catch {}
+
+    // Save to backend with optimistic conflict retry
+    let finalXp = newXp;
+    try {
+      let saved: { checkin: any; xpTotal: number } | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          saved = await saveMobileCheckin({ localDate: today, statuses, stars, note, mood, restDay });
+          break;
+        } catch (postErr: any) {
+          if (attempt === 0 && (postErr?.message?.includes("changed") || postErr?.message?.includes("409"))) {
+            // Optimistic concurrency conflict - wait briefly and retry
+            await new Promise(r => setTimeout(r, 250));
+            continue;
+          }
+          throw postErr;
+        }
+      }
+      if (typeof saved?.xpTotal === "number" && saved.xpTotal > 0) {
+        finalXp = Math.max(newXp, saved.xpTotal);
+        setXpTotal(finalXp);
+        await setStoredExp(finalXp);
+        DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
+          coins: cachedCoins,
+          exp: finalXp,
+          level: calculateLevelFromExp(finalXp),
+        });
+      }
+    } catch (saveErr) {
+      console.warn("Backend save checkin non-critical fallback:", saveErr);
+    }
+
+    DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+    return { stars, expAwarded, newTotalExp: finalXp, alreadySubmitted };
+  };
+
+  const activateRestDay = async (targetDate?: string): Promise<void> => {
+    const localDate = targetDate || getTodayStr();
+    const existing = checkinHistory.find(c => c.localDate === localDate);
+    const statuses = existing?.statuses ?? {};
+    const record: MobileCheckinEntry = {
+      localDate,
+      statuses,
+      stars: existing?.stars ?? 0,
+      note: existing?.note ?? "",
+      mood: existing?.mood ?? null,
+      restDay: true,
+      submitted: true,
+      timestamp: new Date().toISOString(),
+    };
+    if (localDate === getTodayStr()) {
+      setTodayCheckin(record);
+    }
+    setCheckinHistory(prev => [...prev.filter(item => item.localDate !== localDate), record].slice(-30));
+    try {
+      await saveMobileCheckin({ localDate, statuses, stars: record.stars, note: record.note, mood: record.mood ?? null, restDay: true });
+    } catch {}
+    DeviceEventEmitter.emit(WORLD_STATE_EVENT);
   };
 
   const checkin = async (
@@ -291,6 +487,26 @@ export function useWorld(isAuthenticated: boolean) {
     return res;
   };
 
+  const awardExp = async (amount: number): Promise<number> => {
+    const delta = Math.max(0, Math.round(amount));
+    if (delta <= 0) return xpTotal;
+    const baseExp = Math.max(xpTotal || 0, await getLocalExp());
+    const optimistic = baseExp + delta;
+    setXpTotal(optimistic);
+    try {
+      const nextExp = await persistAddExp(delta);
+      const resolved = Math.max(optimistic, nextExp);
+      setXpTotal(resolved);
+      await setStoredExp(resolved);
+      DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+      return resolved;
+    } catch {
+      await setStoredExp(optimistic);
+      DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+      return optimistic;
+    }
+  };
+
   return {
     worldData: data,
     world: data?.world ?? null,
@@ -307,10 +523,13 @@ export function useWorld(isAuthenticated: boolean) {
     refreshing,
     error,
     todayCheckin,
+    checkinHistory,
     addHabit,
     removeHabit,
     toggleGoalStatus,
     submitHabitCheckin,
+    activateRestDay,
+    awardExp,
     refreshWorld: () => loadWorld(true),
     checkin,
   };

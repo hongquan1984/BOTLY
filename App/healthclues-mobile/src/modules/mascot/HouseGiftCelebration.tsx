@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
-import { Sparkles, Key, Home, Coins, ArrowRight } from "lucide-react-native";
+import { Sparkles, Key, Home, ArrowRight } from "lucide-react-native";
 import { playDolphinChirp, playDolphinWhistle } from "../audio/dolphinAudio";
 import { useLocale } from "@/localization";
 
@@ -105,10 +105,6 @@ export function HouseGiftCelebration({
             <View style={styles.rewardItem}>
               <Home size={15} color="#34d399" />
               <Text style={styles.rewardText}>{locale === "en" ? "1x 3D Chalet Haven" : "1x Biệt thự Chalet 3D"}</Text>
-            </View>
-            <View style={styles.rewardItem}>
-              <Coins size={15} color="#fbbf24" />
-              <Text style={styles.rewardText}>{locale === "en" ? "+50 Starter Coins" : "+50 Xu Tân Thủ"}</Text>
             </View>
           </View>
 

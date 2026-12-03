@@ -1,0 +1,33 @@
+{
+  "id": "TSK-0005",
+  "parentId": "TSK-0001",
+  "title": "Xoay màn hình và bố cục điều tra",
+  "type": "bug",
+  "priority": "P1",
+  "status": "Blocked",
+  "owner": "ui-ux",
+  "skills": ["visual-device-qa"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:02:40.621Z",
+  "updatedAt": "2026-11-25T02:30:00.000Z",
+  "dependencies": [
+    "TSK-0002 owns gameplay component edits"
+  ],
+  "writeScope": [
+    "healthclues-mobile/app.json",
+    "healthclues-mobile/app/_layout.tsx",
+    "healthclues-mobile/src/modules/detective/DetectiveWebViewModal.tsx"
+  ],
+  "acceptanceCriteria": [
+    "Điều tra hoạt động dọc và ngang, vùng chạm và panel dùng được",
+    "Giới hạn thay đổi orientation ngoài điều tra khi khả thi"
+  ],
+  "verification": [
+    "Expo config",
+    "390×844 and 844×390 web + native device"
+  ],
+  "changedFiles": ["healthclues-mobile/app.json","healthclues-mobile/app/_layout.tsx","healthclues-mobile/src/modules/detective/DetectiveWebViewModal.tsx"],
+  "blockers": ["No native SDK, ADB, emulator or attached physical device on the verification host (where adb & where emulator & where xcrun exit 1)"],
+  "reports": ["reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0001-TSK-0006-2026-11-25-integrated-qa-audit.md"]
+}

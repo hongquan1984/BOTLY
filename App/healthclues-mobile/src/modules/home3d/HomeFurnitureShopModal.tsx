@@ -70,13 +70,17 @@ export function HomeFurnitureShopModal({
   const handleBuy = async (item: FurnitureShopItem) => {
     if (unlockedItemIds.includes(item.id)) return;
     if (coins < item.priceCoins) {
-      setPurchaseMsg(`Bạn còn thiếu ${item.priceCoins - coins} Xu để mua món này!`);
+      setPurchaseMsg(
+        locale === "en"
+          ? `You need ${item.priceCoins - coins} more Coins to buy this item!`
+          : `Bạn còn thiếu ${item.priceCoins - coins} Xu để mua món này!`
+      );
       return;
     }
 
     const success = await spendCoins(item.priceCoins);
     if (!success) {
-      setPurchaseMsg("Không đủ số dư Xu!");
+      setPurchaseMsg(locale === "en" ? "Insufficient Coin balance!" : "Không đủ số dư Xu!");
       return;
     }
 
@@ -92,7 +96,10 @@ export function HomeFurnitureShopModal({
       await AsyncStorage.setItem(HOME_STATE_KEY, JSON.stringify(parsed));
     } catch {}
 
-    setPurchaseMsg(`Đã mua thành công: ${item.nameVi}!`);
+    const itemName = locale === "en" ? item.nameEn : item.nameVi;
+    setPurchaseMsg(
+      locale === "en" ? `Successfully purchased: ${itemName}!` : `Đã mua thành công: ${itemName}!`
+    );
     onItemPurchased?.(item.id);
   };
 
@@ -225,19 +232,19 @@ export function HomeFurnitureShopModal({
 
                   <View style={styles.itemInfo}>
                     <View style={styles.itemNameRow}>
-                      <Text style={styles.itemName}>{item.nameVi}</Text>
+                      <Text style={styles.itemName}>{locale === "en" ? item.nameEn : item.nameVi}</Text>
                       <View style={styles.roomTag}>
-                        <Text style={styles.roomTagText}>{item.roomLabel}</Text>
+                        <Text style={styles.roomTagText}>{locale === "en" ? item.roomLabelEn : item.roomLabel}</Text>
                       </View>
                     </View>
-                    <Text style={styles.itemDesc}>{item.descVi}</Text>
+                    <Text style={styles.itemDesc}>{locale === "en" ? item.descEn : item.descVi}</Text>
                   </View>
 
                   <View style={styles.itemAction}>
                     {isUnlocked ? (
                       <View style={styles.unlockedBadge}>
                         <Check size={13} color="#34d399" />
-                        <Text style={styles.unlockedText}>Đã có</Text>
+                        <Text style={styles.unlockedText}>{locale === "en" ? "Owned" : "Đã có"}</Text>
                       </View>
                     ) : (
                       <TouchableOpacity
@@ -256,7 +263,13 @@ export function HomeFurnitureShopModal({
                             !canAfford && styles.buyBtnTextDisabled,
                           ]}
                         >
-                          {item.priceCoins === 0 ? "Miễn Phí" : `${item.priceCoins} Xu`}
+                          {item.priceCoins === 0
+                            ? locale === "en"
+                              ? "Free"
+                              : "Miễn Phí"
+                            : locale === "en"
+                            ? `${item.priceCoins} Coins`
+                            : `${item.priceCoins} Xu`}
                         </Text>
                       </TouchableOpacity>
                     )}

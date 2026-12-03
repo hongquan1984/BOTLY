@@ -62,6 +62,7 @@
    - Tapping "Bắt đầu khám phá" smoothly transitions the camera to **Cận Cảnh (`close`)** behind the adventurer character.
    - The top toolbar cleanly unhides with `[ 3D Làng Nổi ]`, `[ Toàn Cảnh ]`, `[ 🔍 Giải Mã ]`, `[ 8 Vùng ]`, and `[ ✨ Tour ]`.
    - Tapping `[ 🔍 Giải Mã ]` opens the Detective modal for solving health investigation dossiers.
+   - Tapping `Tour` opens the cinematic tour at its first stop each time, including after completing it in the same World session.
 
 ---
 
@@ -143,10 +144,10 @@
    - *Step 2C (Journey):* Tab `Nhiệm Vụ` at bottom bar spotlighted + `▼`.
    - *Step 3A (Daily Care):* Dimmed background, 1-tap seal check-in spotlighted + `ĐÓNG DẤU NHẬN XU`.
    - *Step 3B (Daily Care):* Tab `Ngôi Nhà` spotlighted + `▼`.
-   - *Step 4A (Home):* Golden Key celebration modal unlocks 3D Chalet + 50 initial Coins.
+   - *Step 4A (Home):* Golden Key celebration modal welcomes the player to the 3D Chalet. This step grants zero Xu.
    - *Step 4B (Home):* Dimmed background, 3D Chalet stage spotlighted + `BIỆT THỰ GỖ 3D CHALET`. Mầm Nhỏ explains empty chalet needs furnishings from daily quests and detective cases.
    - *Step 4C (World):* Floating `Phá Án` button spotlighted + `PHÁ ÁN KIẾM XU`. Introduces lore of doctorless village and medical mysteries.
-   - *Step 5 (Detective):* Opens full-screen `gametrinhtham` WebView modal. Tapping `← Về Làng` completes the tour and awards +50 Xu.
+   - *Step 5 (Detective):* Opens the full-screen Detective Office. Tapping `← Về Làng` completes the tour and grants zero Xu. The first valid solve of each case is a separate server-verified reward event.
 3. **Permanent Mascot Lifecycle & Drawer Flow (`PermanentMascotHelper.tsx`):**
    - `PermanentMascotHelper` is strictly unmounted during active tour steps (`{!tourStep && <PermanentMascotHelper />}`), preventing any overlap.
    - Upon tour completion or skip, the mascot button mounts at `bottom: 74, left: 14` with gentle breathing pulse.
@@ -163,7 +164,7 @@
    - *Step 2 (Journey):* Player taps glowing `Hành Trình` -> Mầm Nhỏ card explains habit tracking, streak milestones, and custom habit creation via ➕. Tab `Nhiệm Vụ` glows.
    - *Step 3 (Daily Care):* Player taps glowing `Nhiệm Vụ` -> Mầm Nhỏ card explains 1-tap seal check-in for daily EXP and Xu coins. Tab `Ngôi Nhà` glows.
    - *Step 4 (Home 3D):* Player taps glowing `Ngôi Nhà` -> Golden Key celebration modal unlocks the 3D Chalet! Mầm Nhỏ explains the empty chalet needs furnishings from daily quests, and introduces village lore: no doctors in village, mysterious ailments, villagers pay Xu for medical detectives. Floating `Phá Án` button glows.
-   - *Step 5 (Detective):* Player taps glowing `Phá Án` -> Opens the full-screen `DetectiveWebViewModal`. Awards +50 Xu completion bonus and concludes the tour.
+   - *Step 5 (Detective):* Player taps glowing `Phá Án` to open the full-screen `DetectiveWebViewModal`. Returning from the office concludes the tour and grants zero Xu.
 3. **Permanent Bottom-Left Mascot Helper Drawer Flow (`PermanentMascotHelper.tsx`):**
    - After the tour, a permanent mascot icon remains pinned at `bottom: 74, left: 14` with a breathing pulse and "Mầm Nhỏ 🌱" label.
    - Tapping it opens a bottom-sheet helper drawer offering screen-specific guidance, health tips, 3D house advice, detective shortcuts, and tour replay.
@@ -1406,3 +1407,37 @@ Verified player path: World → Giải Mã → Hồ Sơ → Bắt đầu điều
 ### Mobile detective authenticated resume — 2026-11-24
 
 Campaign load and solve submit require the stored Supabase bearer session. Starting an investigation moves from briefing to scene; conclusion selections, wrong attempts and puzzle answers are submitted with the solve request and restored from account progress on reload.
+
+After collecting all clues, the scene and notebook open the deduction workbench for cases with authored puzzles, including Cases 001 and 002. Players fill each challenge before proceeding to the conclusion board. Opening the Clue Journal or Medical Guide from the workbench and returning keeps the current answers, including timeline order. Cases without puzzles open the conclusion board directly.
+
+For TSK-0001 Rework, close the Sổ Manh Mối or Sổ Tay Y Khoa to return to the current investigation with its clues and puzzle state. Editing a checked conclusion requires another check. A failed save keeps the conclusion open for retry. A successful solve shows the server result, then campaign progress can be opened from another device using the same account. Login uses the real Supabase flow on every platform.
+## 2026-11-28 — Mobile Home Garden routing
+
+- In the main Expo mobile app, the Home tab opens the authenticated player herb garden (`HerbGardenScreen`). The Island/MyIsland screen is not part of this Home entry point.
+- The World 2.5D landmark formerly shown as “Về làng” is shown as “Khu vườn” and routes to Home. Existing detective, toolkit and other tab flows remain unchanged.
+
+
+## 2026-11-28 — TSK-0011 SkyStory candidate
+
+Flagged World 2.5D Knowledge opens a chooser for Sky Stories or Body Science. Back restores the existing World context. Other Knowledge entry points retain their existing behavior. [Evidence](SkyStory/MOBILE_FRONTEND_CHECKPOINT.md)
+## 2026-11-30 — Local preview password recovery
+
+- Từ màn hình đăng nhập của preview 8081, **Quên mật khẩu?** gửi recovery qua local Supabase Auth và email được kiểm tra trong Mailpit.
+- Link recovery của preview phải quay về `http://127.0.0.1:8081/login`; link cũ trỏ cổng 3000 hoặc đã hết hạn không dùng lại.
+
+## 2026-11-30 — World-first entry and garden-ready alert flow
+
+- After local authentication, guest entry, or onboarding completion, the game opens **Thế Giới** (`/(game)/world`). The player can explicitly open **Khu Vườn** from the World navigation; Garden is no longer the implicit entry route.
+- While Garden is mounted, the existing polling gateway detects a slot becoming ready. Each `slotId + plantedAt` transition is persisted once to the local in-app notification store. The World/Garden HUD shows a bell with an unread badge; opening the bell marks alerts read and takes the player to Garden. This is not OS push delivery.
+- During a breathing exercise, the player hears a soft phase cue for inhale/hold/exhale when sound and SFX are enabled, plus a soft chime at the end of each cycle. The visual phase/timer remains the source of truth.
+
+
+## 2026-12-01 — Thiền Đường · vào và rời detail
+
+World → Thiền Đường → danh sách → chọn bài → detail. Khi vào detail, nhạc nền và âm cảnh World được tạm ngưng. Bấm Back để về danh sách, hoặc Đóng để về World. Cả hai dừng buổi luyện và âm chuông đang phát; nhạc nền trở lại nếu đã phát trước đó và cài đặt âm thanh hiện hành cho phép.
+
+## 2026-12-01 — Thiên Cơ Các (Oracle Pavilion) flow (TSK-0012)
+
+- Player taps `oracle-daily-reminder-pill` on World 2.5D or `daily-care-oracle-card` on Daily Care → opens `ThienCoCacModal` (`GET /api/healthclues/oracle`).
+- First-time player enters birth name/date/time/gender and taps **Khai Mở Bản Mệnh** (`POST /api/healthclues/oracle` action `unlock`) → fullscreen divination video transitions to 26%/74% Natal Chart drawer → claims `+20 Xu` daily reward (`claim_daily`) on transition to Daily Fortune tab.
+- Returning player switches to Consultation (`Thỉnh An Tiên Sinh`), picks a topic or enters a question, spends `30 Xu` (`POST /api/healthclues/oracle/ask` with idempotent `requestId`), watches the fullscreen-to-drawer reveal, and reads the 3-section Bát Tự reading. State persists across reloads in Supabase.

@@ -1,0 +1,51 @@
+{
+  "studioId": "game-studio-mobile",
+  "name": "GameStudio Mobile App",
+  "sourceWorkspace": "D:\\botly\\App",
+  "primaryMobileApp": "D:\\botly\\App\\healthclues-mobile",
+  "controlTower": "Codex main chat",
+  "taskBoard": "BOARD.md",
+  "defaultTaskState": "Backlog",
+  "taskStates": [
+    "Backlog",
+    "Planned",
+    "In Progress",
+    "Review",
+    "QA",
+    "Rework",
+    "Ready Release",
+    "Done",
+    "Blocked",
+    "Cancelled"
+  ],
+  "priorityLevels": ["P0", "P1", "P2", "P3"],
+  "agents": [
+    {"id":"pm-mobile","role":"PM Mobile","lane":"management","canWrite":["tasks","reports","BOARD.md"],"reportsTo":"control-tower"},
+    {"id":"product-game-design","role":"Product and Game Design","lane":"product","canWrite":["product specs","task acceptance"],"reportsTo":"pm-mobile"},
+    {"id":"tech-lead","role":"Tech Lead and Architect","lane":"technical","canWrite":["architecture","integration review"],"reportsTo":"pm-mobile"},
+    {"id":"ui-ux","role":"UI/UX and Design System","lane":"implementation","canWrite":["assigned UI scope"],"reportsTo":"tech-lead"},
+    {"id":"mobile-frontend","role":"Mobile Frontend","lane":"implementation","canWrite":["assigned mobile UI scope"],"reportsTo":"tech-lead"},
+    {"id":"game-logic","role":"Game Logic","lane":"implementation","canWrite":["assigned gameplay scope"],"reportsTo":"tech-lead"},
+    {"id":"backend-api","role":"Backend and API","lane":"implementation","canWrite":["assigned API scope"],"reportsTo":"tech-lead"},
+    {"id":"db-data","role":"DB and Data","lane":"implementation","canWrite":["assigned schema and migration scope"],"reportsTo":"tech-lead"},
+    {"id":"auth-security","role":"Auth and Security","lane":"implementation","canWrite":["assigned auth and security scope"],"reportsTo":"tech-lead"},
+    {"id":"qa-manager","role":"QA Manager","lane":"verification","canWrite":["reports","test evidence"],"reportsTo":"control-tower"},
+    {"id":"qa-functional","role":"Functional QA","lane":"verification","canWrite":["test evidence"],"reportsTo":"qa-manager"},
+    {"id":"qa-visual-device","role":"Visual and Device QA","lane":"verification","canWrite":["test evidence"],"reportsTo":"qa-manager"},
+    {"id":"qa-api-data","role":"API and Data QA","lane":"verification","canWrite":["test evidence"],"reportsTo":"qa-manager"},
+    {"id":"release-engineer","role":"Release Engineer","lane":"release","canWrite":["release evidence"],"reportsTo":"control-tower"}
+  ],
+  "releaseGates": [
+    "requirements-accepted",
+    "implementation-reviewed",
+    "typecheck-and-lint",
+    "unit-and-contract-tests",
+    "authenticated-runtime-test",
+    "db-persistence-and-cross-device-test",
+    "mobile-portrait-and-landscape-test",
+    "security-and-secret-scan",
+    "fresh-build-or-export",
+    "qa-manager-pass",
+    "release-engineer-pass"
+  ]
+}

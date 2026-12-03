@@ -17,7 +17,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   Sparkles,
   MapPin,
@@ -50,9 +50,18 @@ import {
   Search,
 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-const safeHaptics = Platform.OS === "web" ? { impactAsync: async (_style: Haptics.ImpactFeedbackStyle) => undefined } : Haptics;
+import { playBreathCue } from "@/services/gameAudio";
+const safeHaptics =
+  Platform.OS === "web"
+    ? {
+        impactAsync: async (_style: Haptics.ImpactFeedbackStyle) => undefined,
+        notificationAsync: async (_type: Haptics.NotificationFeedbackType) => undefined,
+      }
+    : Haptics;
 import { colors, fonts, typography, spacing, radius } from "@/theme";
 import { t, useLocale } from "@/localization";
+import { SkyStoryHost } from "@/modules/skystory/SkyStoryHost";
+import { WORLD_SCREEN_TEXT, pickLocale } from "@/localization/worldAndScreens";
 import { TopHud } from "@/components/common/TopHud";
 import { ExpGain } from "@/components/game/ExpGain";
 import { RewardReveal } from "@/components/game/RewardReveal";
@@ -76,7 +85,11 @@ import {
   POST_TOUR_ROADMAP_REVIEWED_KEY,
 } from "@/modules/roadmap/PostTourRoadmapModal";
 import { DetectiveWebViewModal } from "@/modules/detective/DetectiveWebViewModal";
+import { World25DCanvas } from "@/modules/world25d/World25DCanvas";
+import { ThienCoCacModal } from "@/modules/oracle/ThienCoCacModal";
 import { getCurrentTourStep, TOUR_CHANGE_EVENT } from "@/modules/tour/villageTourService";
+import { completeFirstLoop, useFirstLoopStep } from "@/modules/tour/firstLoopService";
+import { useEconomy } from "@/modules/economy/useEconomy";
 import {
   AUTHORED_PATHS,
   snapToWalkableRoad,
@@ -713,13 +726,19 @@ const WorldLandmarksLayer = React.memo(function WorldLandmarksLayer({
 interface NeighborHouse {
   id: string;
   ownerName: string;
+  ownerNameEn?: string;
   role: string;
+  roleEn?: string;
   avatarKey: "chibi-anna" | "chibi-leo" | "chibi-mia" | "chibi-ben" | "chibi-lily";
   houseName: string;
+  houseNameEn?: string;
   houseStyle: string;
+  houseStyleEn?: string;
   streakDays: number;
   habits: string[];
+  habitsEn?: string[];
   welcomeQuote: string;
+  welcomeQuoteEn?: string;
   isSelf?: boolean;
 }
 
@@ -727,69 +746,101 @@ const NEIGHBORHOOD_HOUSES: NeighborHouse[] = [
   {
     id: "house-player",
     ownerName: "Bạn (Lãng Khách)",
+    ownerNameEn: "You (Adventurer)",
     role: "Chủ Nhân Tổ Ấm",
+    roleEn: "Home Owner",
     avatarKey: "chibi-leo",
     houseName: "Chalet Gỗ Ấm Áp Của Bạn",
+    houseNameEn: "Your Warm Wooden Chalet",
     houseStyle: "Chalet Phong Cách Bắc Âu · Cấp 2",
+    houseStyleEn: "Nordic Style Chalet · Lv. 2",
     streakDays: 7,
     habits: ["Uống đủ 2L nước", "Bài tập thở 4-7-8", "Ngủ trước 23h"],
+    habitsEn: ["Drink 2L water", "4-7-8 breathing", "Sleep before 11 PM"],
     welcomeQuote: "Tổ ấm bình yên của riêng bạn. Sẵn sàng nghỉ ngơi và nhận quà tặng ngày!",
+    welcomeQuoteEn: "Your own peaceful sanctuary. Ready to rest and claim daily gifts!",
     isSelf: true,
   },
   {
     id: "house-maianh",
     ownerName: "Mai Anh",
     role: "Thảo Dược Viên",
+    roleEn: "Herbalist",
     avatarKey: "chibi-anna",
     houseName: "Biệt Thự Vườn Hoa Hồng Leo",
+    houseNameEn: "Climbing Rose Garden Villa",
     houseStyle: "Nhà Vườn Hoa & Trà Thảo Mộc",
+    houseStyleEn: "Flower Garden & Herbal Tea House",
     streakDays: 14,
     habits: ["Trà cúc La Mã ấm", "Dạo bộ 20 phút sau tối"],
+    habitsEn: ["Warm chamomile tea", "20-min evening walk"],
     welcomeQuote: "Chào bạn! Mình vừa pha một bình trà cúc ấm nóng và cắm hoa tươi đón bạn ghé thăm ✨",
+    welcomeQuoteEn: "Hi there! I just brewed warm chamomile tea and arranged fresh flowers for your visit ✨",
   },
   {
     id: "house-minhtuan",
     ownerName: "Minh Tuấn",
     role: "Kiện Tướng Vận Động",
+    roleEn: "Fitness Champion",
     avatarKey: "chibi-ben",
     houseName: "Chalet Gỗ Ven Suối Nguồn",
+    houseNameEn: "Stream-Side Wooden Chalet",
     houseStyle: "Kiến Trúc Sinh Thái Ven Hồ",
+    houseStyleEn: "Lakeside Eco Architecture",
     streakDays: 21,
     habits: ["10,000 bước đi bộ", "Kéo giãn cơ buổi sáng"],
+    habitsEn: ["10,000 daily steps", "Morning stretching"],
     welcomeQuote: "Chào người anh em! Suối nguồn buổi sáng rất sảng khoái, cùng nhau giữ vững kỷ luật nhé! 🏃",
+    welcomeQuoteEn: "Hey friend! The morning stream is so refreshing—let's keep up our streak together! 🏃",
   },
   {
     id: "house-bacsi",
     ownerName: "Bác Sĩ Hoàng",
+    ownerNameEn: "Dr. Hoang",
     role: "Cố Vấn Sức Khỏe Làng",
+    roleEn: "Village Health Advisor",
     avatarKey: "chibi-ben",
     houseName: "Nhà Gỗ Vườn Dược Liệu",
+    houseNameEn: "Medicinal Herb Garden Cabin",
     houseStyle: "Trạm Sức Khỏe & Vườn Thảo Mộc",
+    houseStyleEn: "Wellness Station & Herb Garden",
     streakDays: 30,
     habits: ["Dinh dưỡng ít purine", "Theo dõi giấc ngủ sâu"],
+    habitsEn: ["Low-purine nutrition", "Deep sleep tracking"],
     welcomeQuote: "Chào lãng khách! Hãy giữ tinh thần thư thái và thói quen sinh hoạt điều độ mỗi ngày 🩺",
+    welcomeQuoteEn: "Greetings traveler! Keep a calm mind and steady daily wellness habits 🩺",
   },
   {
     id: "house-leolucas",
     ownerName: "Leo & Lucas",
     role: "Nhà Nghiên Cứu",
+    roleEn: "Researchers",
     avatarKey: "chibi-leo",
     houseName: "Gác Lửng Kính Thiên Văn",
+    houseNameEn: "Observatory Loft",
     houseStyle: "Thư Viện Tri Thức & Kính Thiên Văn",
+    houseStyleEn: "Knowledge Library & Telescope",
     streakDays: 12,
     habits: ["Đọc sách 30 phút", "Không màn hình trước ngủ"],
+    habitsEn: ["Read 30 mins", "Screen-free before bed"],
     welcomeQuote: "Chào bạn! Tầng gác mái của tụi mình có kính viễn vọng ngắm bầu trời sao rất đẹp 🔭",
+    welcomeQuoteEn: "Hi! Our attic has a telescope with a great view of the starry sky 🔭",
   },
   {
     id: "house-annalily",
     ownerName: "Anna & Lily",
     role: "Hướng Dẫn Viên Thiền",
+    roleEn: "Meditation Guides",
     avatarKey: "chibi-lily",
     houseName: "Bungalow Vườn Thiền Yên Bình",
+    houseNameEn: "Peaceful Zen Garden Bungalow",
     houseStyle: "Bungalow Tre & Chuông Gió",
+    houseStyleEn: "Bamboo Bungalow & Wind Chimes",
     streakDays: 18,
     habits: ["Thở 4-7-8 trước ngủ", "Yoga nhẹ nhàng"],
+    habitsEn: ["4-7-8 breathing before bed", "Gentle yoga"],
     welcomeQuote: "Thả lỏng đôi vai, nhắm mắt và hít thở thật sâu cùng chúng mình nào 🌸",
+    welcomeQuoteEn: "Relax your shoulders, close your eyes, and take a deep breath with us 🌸",
   },
 ];
 
@@ -803,6 +854,7 @@ export default function WorldScreen() {
     xpTotal,
     currencies,
     checkin,
+    awardExp,
     refreshWorld,
     loading: worldLoading,
   } = useWorld(isAuthenticated);
@@ -810,17 +862,26 @@ export default function WorldScreen() {
   const [visitedHouses, setVisitedHouses] = useState<Record<string, boolean>>({});
 
   const handleSendNeighborHeart = useCallback((house: NeighborHouse) => {
+    const owner = locale === "en" && house.ownerNameEn ? house.ownerNameEn : house.ownerName;
     if (visitedHouses[house.id]) {
-      setActionSuccessMsg(`Bạn đã gửi lời chúc hôm nay tới ${house.ownerName} rồi!`);
+      setActionSuccessMsg(
+        locale === "en"
+          ? `You already sent warm wishes to ${owner} today!`
+          : `Bạn đã gửi lời chúc hôm nay tới ${owner} rồi!`
+      );
       return;
     }
     setVisitedHouses((prev) => ({ ...prev, [house.id]: true }));
     setExpGain({ visible: true, amount: 5 });
-    setActionSuccessMsg(`Đã ghé thăm và gửi tim ấm áp tới ${house.ownerName} (+5 EXP)!`);
+    setActionSuccessMsg(
+      locale === "en"
+        ? `Visited and sent a warm heart to ${owner} (+5 EXP)!`
+        : `Đã ghé thăm và gửi tim ấm áp tới ${owner} (+5 EXP)!`
+    );
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {}
-  }, [visitedHouses]);
+  }, [visitedHouses, locale]);
 
   const [mode, setMode] = useState<RegionMode>("exploration");
   const [worldViewMode, setWorldViewMode] = useState<"3d" | "2d">("3d");
@@ -832,9 +893,25 @@ export default function WorldScreen() {
   const [showHerbalGarden, setShowHerbalGarden] = useState(false);
   const [showSoundGarden, setShowSoundGarden] = useState(false);
   const [showZenBreath, setShowZenBreath] = useState(false);
+  const [showOracleModal, setShowOracleModal] = useState(false);
   const [showBodyScienceLibrary, setShowBodyScienceLibrary] = useState(false);
+  const [showSkyStory, setShowSkyStory] = useState(false);
+  useFocusEffect(useCallback(() => () => setShowSkyStory(false), []));
   const [showRoadmapSuggestions, setShowRoadmapSuggestions] = useState(false);
   const [activeTourStep, setActiveTourStep] = useState(getCurrentTourStep());
+  const firstLoopStep = useFirstLoopStep();
+  const { spendCoins } = useEconomy();
+  const { open: openParam } = useLocalSearchParams<{ open?: string }>();
+
+  useEffect(() => {
+    if (openParam === "breath") {
+      setShowZenBreath(true);
+    } else if (openParam === "skystory") {
+      setShowSkyStory(true);
+    } else if (openParam === "oracle") {
+      setShowOracleModal(true);
+    }
+  }, [openParam]);
 
   const isDetectiveHighlighted =
     showCinematicTour &&
@@ -849,9 +926,12 @@ export default function WorldScreen() {
         setShowCinematicTour(true);
         setCamera3DView("overview");
       } else {
-        // If tour is completed, check if roadmap was reviewed
-        AsyncStorage.getItem(POST_TOUR_ROADMAP_REVIEWED_KEY).then((reviewed) => {
-          if (!reviewed) {
+        // If tour is completed and 6-step spotlight tour + Vòng 1 are done, check if roadmap was reviewed
+        Promise.all([
+          AsyncStorage.getItem(POST_TOUR_ROADMAP_REVIEWED_KEY),
+          AsyncStorage.getItem("healthclues-first-loop-v1"),
+        ]).then(([reviewed, firstLoop]) => {
+          if (!reviewed && !getCurrentTourStep() && firstLoop === "done") {
             setShowRoadmapSuggestions(true);
           }
         });
@@ -861,6 +941,11 @@ export default function WorldScreen() {
 
   useEffect(() => {
     const tourSub = DeviceEventEmitter.addListener(TOUR_CHANGE_EVENT, setActiveTourStep);
+    const replayTourSub = DeviceEventEmitter.addListener("REPLAY_VILLAGE_CINEMATIC_TOUR", () => {
+      setCinematicTourOpen(true);
+      setShowCinematicTour(true);
+      setCamera3DView("overview");
+    });
     const detSub = DeviceEventEmitter.addListener("OPEN_DETECTIVE_GAME_MODAL", () => {
       setShowDetectiveGame(true);
     });
@@ -890,6 +975,7 @@ export default function WorldScreen() {
 
     return () => {
       tourSub.remove();
+      replayTourSub.remove();
       detSub.remove();
       herbSub.remove();
       bodySub.remove();
@@ -918,7 +1004,7 @@ export default function WorldScreen() {
       return;
     }
     if (id.includes("watermill") || id.includes("guồng")) {
-      setActionSuccessMsg("Guồng Nước Suối: Tiếng suối róc rách thanh bình bên sườn núi.");
+      setActionSuccessMsg(pickLocale(locale, WORLD_SCREEN_TEXT.watermillMsg));
       return;
     }
     if (action === "OPEN_BODY_SCIENCE" || action === "OPEN_KNOWLEDGE_LIBRARY" || id.includes("science")) {
@@ -934,15 +1020,15 @@ export default function WorldScreen() {
       return;
     }
     if (id.includes("well") || id.includes("plaza")) {
-      setActionSuccessMsg("Quảng Trường & Giếng Ước: Bạn đã uống ngụm nước trong lành (+10 EXP)!");
+      setActionSuccessMsg(pickLocale(locale, WORLD_SCREEN_TEXT.fountainMsg));
       setExpGain({ visible: true, amount: 10 });
       return;
     }
 
     if ((event as any).label) {
-      setActionSuccessMsg(`Đã ghé thăm: ${(event as any).label}`);
+      setActionSuccessMsg(WORLD_SCREEN_TEXT.visitedLandmark((event as any).label, locale));
     }
-  }, [router]);
+  }, [router, locale]);
   const [zoomMode, setZoomMode] = useState<"close" | "overview">("close");
   const [cameraFollow, setCameraFollow] = useState<boolean>(true);
   const [diorama25D, setDiorama25D] = useState<boolean>(true);
@@ -1369,6 +1455,7 @@ export default function WorldScreen() {
   useEffect(() => {
     if (!breathingOpen) return;
     let timer: any;
+    void playBreathCue(breathingPhase);
     if (breathingPhase === "inhale") {
       Animated.timing(breathAnim, {
         toValue: 1.6,
@@ -1391,6 +1478,7 @@ export default function WorldScreen() {
         useNativeDriver: true,
       }).start();
       timer = setTimeout(() => {
+        void playBreathCue("cycle");
         setBreathingPhase("inhale");
         setBreathingSeconds(4);
       }, 8000);
@@ -1401,14 +1489,14 @@ export default function WorldScreen() {
   const handleActionClick = async (landmark: LandmarkStation) => {
     if (landmark.id === "camp") {
       try {
-        await checkin([], "Điểm danh nhanh từ Bản Đồ RPG");
-        setActionSuccessMsg("Điểm danh thành công! +10 EXP đã được ghi nhận.");
+        await checkin([], pickLocale(locale, WORLD_SCREEN_TEXT.checkinMemo));
+        setActionSuccessMsg(pickLocale(locale, WORLD_SCREEN_TEXT.checkinSuccess));
         setExpGain({ visible: true, amount: 10 });
         try {
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          safeHaptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch {}
       } catch (err: any) {
-        setActionSuccessMsg("Hôm nay bạn đã hoàn thành điểm danh rồi!");
+        setActionSuccessMsg(pickLocale(locale, WORLD_SCREEN_TEXT.checkinAlreadyDone));
       }
     } else if (landmark.id === "sanctuary") {
       setSelectedLandmark(null);
@@ -1427,7 +1515,7 @@ export default function WorldScreen() {
       return;
     } else if (landmark.id === "observatory") {
       const lvl = Math.max(1, Math.floor(xpTotal / 100) + 1);
-      setActionSuccessMsg(`Hồ sơ vinh danh hiện tại: Cấp ${lvl} · ${xpTotal} EXP tích lũy.`);
+      setActionSuccessMsg(WORLD_SCREEN_TEXT.profileHonor(lvl, xpTotal, locale));
       try {
         safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       } catch {}
@@ -1443,14 +1531,16 @@ export default function WorldScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      {/* 1. TOP HUD */}
-      <TopHud
-        level={Math.max(1, Math.floor(xpTotal / 100) + 1)}
-        expTotal={xpTotal}
-        keys={currencies.keys}
-        fragments={currencies.fragments}
-        onlineCount={Math.max(1, onlineCount)}
-      />
+      {/* 1. TOP HUD (Shown in Overworld mode) */}
+      {mode === "overworld" && (
+        <TopHud
+          level={Math.max(1, Math.floor(xpTotal / 100) + 1)}
+          expTotal={xpTotal}
+          keys={currencies.keys}
+          fragments={currencies.fragments}
+          onlineCount={Math.max(1, onlineCount)}
+        />
+      )}
 
       {/* Solid Overworld Header Bar ONLY shown when browsing 8-biome scroll page */}
       {mode === "overworld" && (
@@ -1459,7 +1549,7 @@ export default function WorldScreen() {
             <TouchableOpacity
               style={styles.regionPillBtn}
               accessibilityRole="button"
-              accessibilityLabel="Vương Quốc HealthClues"
+              accessibilityLabel={pickLocale(locale, WORLD_SCREEN_TEXT.realmA11y)}
               onPress={() => {
                 setMode("exploration");
                 setActiveRegion("healthclues-realm");
@@ -1468,28 +1558,32 @@ export default function WorldScreen() {
               }}
             >
               <MapPin size={10} color={colors.textSecondary} />
-              <Text style={styles.regionPillBtnText}>Vương Quốc</Text>
+              <Text style={styles.regionPillBtnText}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.realmPill)}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.regionPillBtn, { opacity: 0.7 }]}
               accessibilityRole="button"
-              accessibilityLabel="Thung Lũng Giấc Ngủ Tạm Khóa"
+              accessibilityLabel={pickLocale(locale, WORLD_SCREEN_TEXT.valleyA11y)}
               onPress={() => {
-                setActionSuccessMsg("Thung Lũng Giấc Ngủ đang tạm khóa để nâng cấp. Vui lòng khám phá Vương Quốc HealthClues!");
+                setActionSuccessMsg(pickLocale(locale, WORLD_SCREEN_TEXT.valleyLockedMsg));
                 try {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                  safeHaptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
                 } catch {}
               }}
             >
               <Lock size={10} color="#f59e0b" />
-              <Text style={[styles.regionPillBtnText, { color: "#fcd34d" }]}>Thung Lũng</Text>
+              <Text style={[styles.regionPillBtnText, { color: "#fcd34d" }]}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.valleyPill)}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.overworldToggleBtn, styles.overworldToggleBtnActive]}
               accessibilityRole="button"
-              accessibilityLabel="Vào RPG"
+              accessibilityLabel={locale === "en" ? "Enter RPG" : "Vào RPG"}
               onPress={() => {
                 setMode("exploration");
                 setActiveTalkLandmark(null);
@@ -1497,747 +1591,45 @@ export default function WorldScreen() {
               }}
             >
               <Compass size={11} color="#ffffff" />
-              <Text style={[styles.overworldToggleText, styles.overworldToggleTextActive]}>Vào RPG</Text>
+              <Text style={[styles.overworldToggleText, styles.overworldToggleTextActive]}>
+                {locale === "en" ? "Enter RPG" : "Vào RPG"}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
       )}
 
-      {/* 4. MODE 1: EXPANSIVE 1600x900 RPG GAME WORLD (Floating translucent top controls) */}
+      {/* 4. MODE 1: EXPANSIVE 2.5D RPG GAME WORLD */}
       {mode === "exploration" && (
-        <View
-          style={styles.gameViewport}
-          onLayout={handleViewportLayout}
-          accessibilityLabel="world-game-viewport"
-        >
-          {/* Floating Region & View Pills tucked neatly over top map edge (eliminates double opaque top bar) */}
-          {!showCinematicTour ? (
-            <View style={styles.floatingToolbarOverlay} pointerEvents="box-none">
-              <View style={styles.topToolbarRow}>
-                {/* CAMERA ZOOM TOGGLE */}
-                <TouchableOpacity
-                  style={[
-                    styles.toolIconBtn,
-                    (worldViewMode === "3d" ? camera3DView === "overview" : zoomMode === "overview") &&
-                      styles.toolIconBtnActive,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    worldViewMode === "3d"
-                      ? camera3DView === "close"
-                        ? "Toàn Cảnh Thế Giới Mây"
-                        : "Cận Cảnh Nhân Vật"
-                      : zoomMode === "close"
-                      ? "Toàn Cảnh"
-                      : "Cận Cảnh"
-                  }
-                  onPress={() => {
-                    if (worldViewMode === "3d") {
-                      setCamera3DView((curr) => (curr === "close" ? "overview" : "close"));
-                    } else {
-                      lastScrollRef.current = { x: -999, y: -999 };
-                      setPlayerPos({ ...playerPosRef.current });
-                      setZoomMode((z) => (z === "close" ? "overview" : "close"));
-                    }
-                    try {
-                      safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    } catch {}
-                  }}
-                >
-                  {(worldViewMode === "3d" ? camera3DView === "close" : zoomMode === "close") ? (
-                    <Minimize2 size={11} color={colors.textPrimary} />
-                  ) : (
-                    <Maximize2 size={11} color="#061814" />
-                  )}
-                  <Text
-                    style={[
-                      styles.toolBtnText,
-                      (worldViewMode === "3d" ? camera3DView === "overview" : zoomMode === "overview") && {
-                        color: "#061814",
-                        fontWeight: "900",
-                      },
-                    ]}
-                  >
-                    {(worldViewMode === "3d" ? camera3DView === "close" : zoomMode === "close")
-                      ? (locale === "en" ? "Close Up" : "Cận Cảnh")
-                      : (locale === "en" ? "Overview" : "Toàn Cảnh")}
-                  </Text>
-                </TouchableOpacity>
-
-                {/* Detective Game Shortcut (Giải Mã Hồ Sơ Sức Khỏe) */}
-                <TouchableOpacity
-                  style={[
-                    styles.toolIconBtn,
-                    {
-                      backgroundColor: "rgba(6, 26, 42, 0.92)",
-                      borderColor: "#38bdf8",
-                      borderWidth: 1.5,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={locale === "en" ? "Investigate Health Clues" : "Giải Mã Hồ Sơ Sức Khỏe"}
-                  onPress={() => {
-                    try {
-                      safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    } catch {}
-                    setShowDetectiveGame(true);
-                  }}
-                >
-                  <Search size={11} color="#38bdf8" />
-                  <Text
-                    style={[
-                      styles.toolBtnText,
-                      { color: "#38bdf8", fontWeight: "800" },
-                    ]}
-                  >
-                    {locale === "en" ? "Investigate" : "Giải Mã"}
-                  </Text>
-                </TouchableOpacity>
-
-                {/* 8 BIOMES OVERWORLD TOGGLE */}
-                <TouchableOpacity
-                  style={styles.overworldToggleBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={locale === "en" ? "8 Biomes" : "8 Vùng"}
-                  onPress={() => {
-                    setMode("overworld");
-                    setActiveTalkLandmark(null);
-                    setSelectedLandmark(null);
-                  }}
-                >
-                  <Compass size={11} color={colors.goldLight} />
-                  <Text style={styles.overworldToggleText}>{locale === "en" ? "8 Biomes" : "8 Vùng"}</Text>
-                </TouchableOpacity>
-
-                {/* REPLAY CINEMATIC TOUR BUTTON */}
-                <TouchableOpacity
-                  style={[
-                    styles.toolIconBtn,
-                    {
-                      backgroundColor: "rgba(6, 28, 22, 0.95)",
-                      borderColor: "#10b981",
-                      borderWidth: 1.5,
-                      paddingHorizontal: 9,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Xem Lại Tour Làng"
-                  onPress={() => {
-                    try {
-                      safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    } catch {}
-                    setCinematicTourOpen(true);
-                    setShowCinematicTour(true);
-                    setCamera3DView("overview");
-                  }}
-                >
-                  <Sparkles size={12} color="#34d399" />
-                  <Text
-                    style={[
-                      styles.toolBtnText,
-                      {
-                        color: "#ffffff",
-                        fontWeight: "900",
-                        fontSize: 11,
-                        textShadowColor: "rgba(0, 0, 0, 0.8)",
-                        textShadowOffset: { width: 0, height: 1 },
-                        textShadowRadius: 2,
-                      },
-                    ]}
-                  >
-                    Tour
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {worldViewMode === "2d" && zoomMode === "close" && (
-                <View style={styles.floatingSceneControlsRight} pointerEvents="box-none">
-                  <TouchableOpacity
-                    style={styles.dioramaHudBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="world-atmosphere-toggle"
-                    onPress={() => {
-                      const order: WorldAtmosphereMode[] = ["day", "sunset", "night", "auto"];
-                      const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
-                      setAtmosphereMode(next);
-                      const nextVisual = getAtmosphereVisuals(resolveWorldAtmosphere(next));
-                      setActionSuccessMsg(
-                        next === "auto"
-                          ? `Ánh sáng tự động (${nextVisual.labelVi})`
-                          : `Ánh sáng: ${nextVisual.labelVi}`
-                      );
-                      try {
-                        safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      } catch {}
-                    }}
-                  >
-                    {resolvedAtmosphere === "night" ? (
-                      <Moon size={11} color="#93c5fd" />
-                    ) : atmosphereMode === "auto" ? (
-                      <Clock size={11} color={colors.emeraldLight} />
-                    ) : (
-                      <Sun size={11} color={resolvedAtmosphere === "sunset" ? "#fb923c" : "#fde047"} />
-                    )}
-                    <Text style={styles.dioramaHudText}>{atmosphereVisuals.labelVi}</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.dioramaHudBtn, diorama25D && styles.dioramaHudBtnActive]}
-                    accessibilityRole="button"
-                    accessibilityLabel="world-25d-toggle"
-                    onPress={() => {
-                      setDiorama25D((prev) => {
-                        const next = !prev;
-                        setActionSuccessMsg(next ? "Đã bật chiều sâu 2.5D Diorama & Parallax Núi Hồ" : "Đã chuyển về mặt phẳng 2D chuẩn");
-                        return next;
-                      });
-                      try {
-                        safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      } catch {}
-                    }}
-                  >
-                    <Sparkles size={11} color={diorama25D ? "#042f2e" : colors.textSecondary} />
-                    <Text style={[styles.dioramaHudText, diorama25D && styles.dioramaHudTextActive]}>
-                      {diorama25D ? "✨ 2.5D" : "🗺️ 2D"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          ) : isDetectiveHighlighted ? (
-            /* During Step 4 of Cinematic Tour: ONLY display the glowing [ Giải Mã ] button with zIndex 10005 */
-            <View style={[styles.floatingToolbarOverlay, { zIndex: 10005, top: 8 }]} pointerEvents="box-none">
-              <View style={[styles.topToolbarRow, { justifyContent: "flex-end", paddingRight: 10 }]}>
-                <TouchableOpacity
-                  style={[
-                    styles.toolIconBtn,
-                    {
-                      backgroundColor: "#0284c7",
-                      borderColor: "#38bdf8",
-                      borderWidth: 2,
-                      shadowColor: "#38bdf8",
-                      shadowOffset: { width: 0, height: 0 },
-                      shadowOpacity: 1,
-                      shadowRadius: 10,
-                      elevation: 10,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 4,
-                      paddingHorizontal: 12,
-                      paddingVertical: 5,
-                      borderRadius: 18,
-                    },
-                    Platform.OS === "web" ? ({ cursor: "pointer", userSelect: "none" } as any) : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Giải Mã Hồ Sơ Sức Khỏe"
-                  onPress={() => {
-                    try {
-                      safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    } catch {}
-                    setShowDetectiveGame(true);
-                  }}
-                >
-                  <Search size={13} color="#ffffff" />
-                  <Text style={[styles.toolBtnText, { color: "#ffffff", fontWeight: "900", fontSize: 11.5 }]}>
-                    {locale === "en" ? "🔍 Investigate ✨ HERE!" : "🔍 Giải Mã ✨ ĐÂY!"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : null}
-
-          {zoomMode === "overview" ? (
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.overviewScrollContent}>
-              <TouchableOpacity
-                ref={mapSurfaceRef as any}
-                activeOpacity={1}
-                onPress={() => setZoomMode("close")}
-                style={{
-                  width: 1600 * mapScale,
-                  height: 900 * mapScale,
-                  alignSelf: "center",
-                  borderRadius: radius.md,
-                  overflow: "hidden",
-                  borderWidth: 1,
-                  borderColor: "rgba(245, 158, 11, 0.35)",
-                }}
-              >
-                <ImageBackground
-                  source={require("../../assets/game/regions/sleep-valley-square-fg.webp")}
-                  style={styles.blueprintCanvas}
-                  resizeMode="cover"
-                >
-                  {currentLandmarks.map((lm) => (
-                    <TouchableOpacity
-                      key={lm.id}
-                      style={[
-                        styles.overviewPinDot,
-                        {
-                          left: lm.x * mapScale - 11,
-                          top: lm.y * mapScale - 11,
-                        },
-                      ]}
-                      onPress={() => {
-                        setZoomMode("close");
-                        const targetPt = { x: lm.approachX, y: lm.approachY };
-                        setTargetPos(targetPt);
-                        setWaypointQueue(buildRoadWaypoints(playerPos, targetPt));
-                      }}
-                    >
-                      <lm.IconComponent size={11} color="#fef08a" />
-                    </TouchableOpacity>
-                  ))}
-                  <View
-                    style={[
-                      styles.overviewPlayerDot,
-                      {
-                        left: playerPos.x * mapScale - 9,
-                        top: playerPos.y * mapScale - 9,
-                      },
-                    ]}
-                  />
-                </ImageBackground>
-              </TouchableOpacity>
-
-              {/* Station Quick Navigator below Overview Map */}
-              <View style={styles.overviewStationsSection}>
-                <Text style={styles.overviewStationsHeading}>
-                  Điểm Tương Tác Trong Vùng Đất ({currentLandmarks.length})
-                </Text>
-                <View style={styles.overviewStationsGrid}>
-                  {currentLandmarks.map((lm) => (
-                    <TouchableOpacity
-                      key={lm.id}
-                      style={styles.overviewStationCard}
-                      onPress={() => {
-                        setZoomMode("close");
-                        const targetPt = { x: lm.approachX, y: lm.approachY };
-                        setTargetPos(targetPt);
-                        setWaypointQueue(buildRoadWaypoints(playerPos, targetPt));
-                      }}
-                    >
-                      <View style={styles.overviewStationIcon}>
-                        <lm.IconComponent size={15} color="#fef08a" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.overviewStationTitle} numberOfLines={1}>
-                          {lm.npcName || (locale === "en" ? lm.titleEn : lm.titleVi)}
-                        </Text>
-                        <Text style={styles.overviewStationRole} numberOfLines={1}>
-                          {locale === "en" ? (lm.roleEn || lm.roleVi) : lm.roleVi}
-                        </Text>
-                      </View>
-                      <ArrowRight size={13} color={colors.emeraldLight} />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            </ScrollView>
-          ) : worldViewMode === "3d" ? (
-            <World3DView
-              onInteract={handle3DInteraction}
-              language={locale}
-              nickname={session?.user?.email?.split("@")[0] || "Bạn"}
-              cameraView={camera3DView}
-              highlightLandmark={tourHighlightLandmark}
-            />
-          ) : (
-            <View style={styles.dioramaStageWrapper}>
-              {/* TRUE 2.5D PARALLAX HORIZON LAYER: Separated Alpine Mountains & Lake */}
-              {diorama25D && (
-                <View style={styles.parallaxBackgroundContainer} pointerEvents="none">
-                  <Image
-                    source={require("../../assets/game/regions/sleep-valley-mountains-bg.webp")}
-                    style={[
-                      styles.parallaxBackgroundImage,
-                      {
-                        transform: [
-                          { translateX: -cameraScroll.x * 0.22 },
-                          { translateY: -cameraScroll.y * 0.08 },
-                          { scale: 1.1 },
-                        ],
-                      },
-                    ]}
-                    contentFit="cover"
-                  />
-                  <View style={styles.horizonMistOverlay} />
-                </View>
-              )}
-
-              <ScrollView
-                ref={vScrollRef}
-                style={styles.vScroll}
-                contentContainerStyle={styles.vScrollContent}
-                scrollEnabled={true}
-                bounces={false}
-                overScrollMode="never"
-                decelerationRate="fast"
-                showsVerticalScrollIndicator={false}
-                scrollEventThrottle={16}
-                onScroll={(e) => {
-                  const y = Math.round(e.nativeEvent.contentOffset.y);
-                  if (Math.abs(y - lastScrollRef.current.y) >= 2) {
-                    setCameraScroll((prev) => ({ ...prev, y }));
-                  }
-                }}
-              >
-                <ScrollView
-                  ref={hScrollRef}
-                  horizontal
-                  style={styles.hScroll}
-                  contentContainerStyle={styles.hScrollContent}
-                  scrollEnabled={true}
-                  bounces={false}
-                  overScrollMode="never"
-                  decelerationRate="fast"
-                  showsHorizontalScrollIndicator={false}
-                  scrollEventThrottle={16}
-                  onScroll={(e) => {
-                    const x = Math.round(e.nativeEvent.contentOffset.x);
-                    if (Math.abs(x - lastScrollRef.current.x) >= 2) {
-                      setCameraScroll((prev) => ({ ...prev, x }));
-                    }
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 1600 * coverScale,
-                      height: 900 * coverScale,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <TouchableOpacity
-                      ref={mapSurfaceRef as any}
-                      activeOpacity={1}
-                      onPress={handleMapPress}
-                      style={[
-                        styles.mapTouchSurface,
-                        coverScale !== 1
-                          ? {
-                              transform: [
-                                { translateX: (1600 * (coverScale - 1)) / 2 },
-                                { translateY: (900 * (coverScale - 1)) / 2 },
-                                { scale: coverScale },
-                                ...(diorama25D
-                                  ? ([{ perspective: 1200 }, { rotateX: "13deg" }] as any)
-                                  : ([{ perspective: 1200 }, { rotateX: "0deg" }] as any)),
-                              ],
-                            }
-                          : diorama25D
-                          ? (styles.dioramaGroundTilt as any)
-                          : (styles.flatGround2D as any),
-                      ]}
-                    >
-                    <ImageBackground
-                      accessibilityLabel="world-blueprint-canvas"
-                      source={require("../../assets/game/regions/sleep-valley-square-fg.webp")}
-                      style={styles.blueprintCanvas}
-                      resizeMode="cover"
-                    >
-                    {/* Zero overdraw in default Daytime; only apply tint & soft radial halos in Sunset/Night */}
-                    {resolvedAtmosphere !== "day" && (
-                      <View
-                        style={[
-                          styles.gameVignette,
-                          { backgroundColor: atmosphereVisuals.tintColor },
-                        ]}
-                        pointerEvents="none"
-                      />
-                    )}
-                    {diorama25D && resolvedAtmosphere !== "day" && (
-                      <WorldHalosOverlay glowMultiplier={atmosphereVisuals.glowMultiplier} />
-                    )}
-
-                    {/* TARGET DESTINATION MARKER (Foreshortened isometric stone ring) */}
-                    {targetPos && (
-                      <View
-                        style={[
-                          styles.targetMarkerPin,
-                          {
-                            left: targetPos.x - 16,
-                            top: targetPos.y - 16,
-                            zIndex: getActorZIndex(targetPos.y, -2),
-                            transform: [
-                              { scale: getWorldDepthScale(targetPos.y, diorama25D) },
-                              { scaleY: diorama25D ? 0.56 : 1 },
-                            ],
-                          },
-                        ]}
-                        pointerEvents="none"
-                      >
-                        <View style={styles.targetPulseRing} />
-                        <Crosshair size={18} color={colors.emeraldLight} />
-                      </View>
-                    )}
-
-                    {/* MEMOIZED NPCS & LANDMARKS LAYER (zero re-renders during walk/scroll) */}
-                    <WorldLandmarksLayer
-                      landmarks={currentLandmarks}
-                      diorama25D={diorama25D}
-                      onSelectLandmark={handleSelectLandmark}
-                    />
-
-                    {/* 6 SIMULATED LIVING VILLAGE ADVENTURERS — self-contained isolated layer */}
-                    <VisitorLayer
-                      diorama25D={diorama25D}
-                      isScreenFocused={isScreenFocused}
-                      zoomMode={zoomMode}
-                      mode={mode}
-                    />
-
-                    {/* REAL ONLINE ADVENTURERS LAYER — memo-isolated layer */}
-                    <RemotePlayersLayer
-                      remotePlayers={remotePlayers}
-                      diorama25D={diorama25D}
-                      onSelectPeer={setSelectedPeer}
-                    />
-
-                    {/* GROUND CONTACT SHADOWS (GPU-driven 60fps decoupled shadows) */}
-                    <Animated.View
-                      pointerEvents="none"
-                      style={[
-                        styles.playerShadowOuter,
-                        {
-                          left: -19,
-                          top: -6,
-                          zIndex: getActorZIndex(playerPos.y, 1),
-                          opacity: walkBobAnim.interpolate({
-                            inputRange: [-8, 0],
-                            outputRange: [0.3, 0.55],
-                          }),
-                          transform: [
-                            { translateX: playerAnimX },
-                            { translateY: playerAnimY },
-                            { scale: playerScaleAnim },
-                            {
-                              scaleX: walkBobAnim.interpolate({
-                                inputRange: [-8, 0],
-                                outputRange: [0.78, 1],
-                              }),
-                            },
-                          ],
-                        },
-                      ]}
-                    >
-                      <View style={styles.playerShadow} />
-                    </Animated.View>
-
-                    <Animated.View
-                      pointerEvents="none"
-                      style={[
-                        styles.petGroundShadow,
-                        {
-                          left: -10,
-                          top: -6,
-                          zIndex: getActorZIndex(playerPos.y, 1),
-                          opacity: petFloatAnim.interpolate({
-                            inputRange: [-7, 2],
-                            outputRange: [0.22, 0.44],
-                          }),
-                          transform: [
-                            { translateX: Animated.add(playerAnimX, petShadowOffsetXAnim) },
-                            { translateY: playerAnimY },
-                            { scale: playerScaleAnim },
-                            {
-                              scaleX: petFloatAnim.interpolate({
-                                inputRange: [-7, 2],
-                                outputRange: [0.78, 1.05],
-                              }),
-                            },
-                          ],
-                        },
-                      ]}
-                    />
-
-                    {/* PLAYER CHARACTER DRIVEN 100% BY GPU ANIMATED VALUES */}
-                    <Animated.View
-                      accessibilityLabel="player-avatar-actor"
-                      style={[
-                        styles.playerActor,
-                        {
-                          left: -24,
-                          top: -48,
-                          zIndex: getActorZIndex(playerPos.y, 3),
-                          transform: [
-                            { translateX: playerAnimX },
-                            { translateY: playerAnimY },
-                            { scale: playerScaleAnim },
-                            { translateY: walkBobAnim },
-                            ...(diorama25D ? ([{ rotateX: "-18deg" }] as any) : []),
-                          ],
-                        },
-                      ]}
-                      pointerEvents="none"
-                    >
-                      <Animated.View style={{ transform: [{ scaleX: facingScaleAnim }] }}>
-                        <Image
-                          source={require("../../assets/game/characters/chibi-anna.png")}
-                          style={styles.playerSprite}
-                          contentFit="contain"
-                        />
-                      </Animated.View>
-                      <View style={styles.playerNameTag}>
-                        <Text style={styles.playerNameText}>Bạn</Text>
-                      </View>
-                      {mySpeech && (
-                        <View style={styles.mySpeechBubble} pointerEvents="none">
-                          <Text style={styles.mySpeechText}>{mySpeech}</Text>
-                          <View style={styles.mySpeechBubbleTail} />
-                        </View>
-                      )}
-                    </Animated.View>
-
-                    {/* PET COMPANION LUMI/LUNA DRIVEN BY GPU ANIMATED VALUES */}
-                    <Animated.View
-                      style={[
-                        styles.petActor,
-                        {
-                          left: -14,
-                          top: -44,
-                          zIndex: getActorZIndex(playerPos.y, 2),
-                          transform: [
-                            { translateX: Animated.add(playerAnimX, petOffsetXAnim) },
-                            { translateY: playerAnimY },
-                            { scale: Animated.multiply(playerScaleAnim, 0.96) },
-                            { translateY: petFloatAnim },
-                            ...(diorama25D ? ([{ rotateX: "-18deg" }] as any) : []),
-                          ],
-                        },
-                      ]}
-                      pointerEvents="none"
-                    >
-                      <Image
-                        source={require("../../assets/game/ui/lumi_fox_clean.png")}
-                        style={styles.petSprite}
-                        contentFit="contain"
-                      />
-                      <View style={styles.petNameTag}>
-                        <Text style={styles.petNameText}>
-                          {activeRegion === "sleep-valley" ? "Luna" : "Lumi"}
-                        </Text>
-                      </View>
-                    </Animated.View>
-
-                    {/* STATIC ZERO-CPU AMBIENT CRYSTAL & FIREFLY MOTES ONLY IN SUNSET/NIGHT */}
-                    {diorama25D &&
-                      resolvedAtmosphere !== "day" &&
-                      WORLD_AMBIENT_PARTICLES.map((particle) => (
-                        <View
-                          key={particle.id}
-                          pointerEvents="none"
-                          style={{
-                            position: "absolute",
-                            left: particle.x,
-                            top: particle.y,
-                            width: particle.size,
-                            height: particle.size,
-                            borderRadius: particle.size / 2,
-                            backgroundColor: particle.color,
-                            opacity: particle.opacity,
-                            zIndex: particle.depth > 1 ? 920 : particle.depth > 0.5 ? 520 : 210,
-                          }}
-                        />
-                      ))}
-                    </ImageBackground>
-                  </TouchableOpacity>
-                </View>
-              </ScrollView>
-            </ScrollView>
-          </View>
-        )}
-
-          {/* ACTIVE TALK HUD (SLIM SINGLE-ROW PROMPT NEVER OBSCURING AVATAR) */}
-          {activeTalkLandmark && (
-            <View style={styles.activeTalkWrap} pointerEvents="box-none">
-              <View style={styles.activeTalkFloatingHud} accessibilityLabel="active-talk-hud">
-                {activeTalkLandmark.npcAvatar ? (
-                  <Image
-                    source={activeTalkLandmark.npcAvatar}
-                    style={styles.talkAvatarImg}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View style={styles.talkBuildingIconBox}>
-                    <activeTalkLandmark.IconComponent size={15} color={colors.goldLight} />
-                  </View>
-                )}
-
-                <View style={styles.talkContentCol}>
-                  <Text style={styles.talkNpcNameText} numberOfLines={1}>
-                    {activeTalkLandmark.npcName || activeTalkLandmark.titleVi}
-                  </Text>
-                  <Text style={styles.talkRoleSnippet} numberOfLines={1}>
-                    {activeTalkLandmark.roleVi}
-                  </Text>
-                </View>
-
-                {activeTalkLandmark.id === "boss" ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <TouchableOpacity
-                      style={[styles.talkActionBtn, { backgroundColor: "#10b981", paddingHorizontal: 10 }]}
-                      accessibilityRole="button"
-                      accessibilityLabel="go-home-direct"
-                      onPress={() => {
-                        setActiveTalkLandmark(null);
-                        router.push("/(game)/home");
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={[styles.talkActionBtnText, { color: "#ffffff", fontWeight: "700" }]}>Về Nhà 🏡</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.talkActionBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="open-neighborhood-sheet"
-                      onPress={() => {
-                        setActionSuccessMsg(null);
-                        setSelectedLandmark(activeTalkLandmark);
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.talkActionBtnText}>Khu Phố</Text>
-                      <ArrowRight size={12} color="#061814" />
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.talkActionBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="open-station-sheet"
-                    onPress={() => {
-                      setActionSuccessMsg(null);
-                      setBossQuizPick(null);
-                      setSelectedLandmark(activeTalkLandmark);
-                    }}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.talkActionBtnText}>Khám Phá</Text>
-                    <ArrowRight size={12} color="#061814" />
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  style={styles.talkDismissBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="dismiss-talk-hud"
-                  onPress={() => setActiveTalkLandmark(null)}
-                >
-                  <X size={13} color={colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-        </View>
+        <World25DCanvas
+          exp={xpTotal}
+          level={Math.max(1, Math.floor(xpTotal / 100) + 1)}
+          onOpenHerbalGarden={() => setShowHerbalGarden(true)}
+          onOpenSoundGarden={() => setShowSoundGarden(true)}
+          onOpenZenBreath={() => setShowZenBreath(true)}
+          onOpenBodyScience={() => {
+            setShowSkyStory(true);
+          }}
+          onOpenRoadmap={() => setShowRoadmapSuggestions(true)}
+          onOpenDetective={() => setShowDetectiveGame(true)}
+          onOpenOracle={() => setShowOracleModal(true)}
+          onNavigateInventory={() => router.push("/(game)/inventory")}
+          onNavigateJourney={() => router.push("/(game)/journey")}
+          onNavigateQuest={() => router.push("/(game)/daily-care")}
+          onNavigateProfile={() => router.push("/(game)/profile")}
+          onNavigateHome={() => router.push("/(game)/home")}
+        />
       )}
 
       {/* 5. MODE 2: OVERWORLD 8 BIOMES MAP SELECTION */}
       {mode === "overworld" && (
         <ScrollView style={styles.overworldScroll} contentContainerStyle={styles.overworldScrollContent}>
           <View style={styles.overworldHeaderBox}>
-            <Text style={styles.overworldHeaderTitle}>8 Vùng Đất Sinh Cảnh HealthClues</Text>
+            <Text style={styles.overworldHeaderTitle}>
+              {pickLocale(locale, WORLD_SCREEN_TEXT.overworldTitle)}
+            </Text>
             <Text style={styles.overworldHeaderSub}>
-              Khám phá hệ sinh thái sống khỏe. Vùng đất hiện đang mở: Vương Quốc HealthClues.
+              {pickLocale(locale, WORLD_SCREEN_TEXT.overworldSub)}
             </Text>
           </View>
 
@@ -2263,9 +1655,10 @@ export default function WorldScreen() {
                         safeHaptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                       } catch {}
                     } else {
-                      setActionSuccessMsg(`${biome.nameVi} đang được phát triển, hãy khám phá Vương Quốc trước!`);
+                      const bName = locale === "en" ? biome.nameEn : biome.nameVi;
+                      setActionSuccessMsg(WORLD_SCREEN_TEXT.biomeDeveloping(bName, locale));
                       try {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                        safeHaptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
                       } catch {}
                     }
                   }}
@@ -2302,14 +1695,20 @@ export default function WorldScreen() {
               >
                 <View style={[styles.biomeStatusIndicator, { backgroundColor: biome.color }]} />
                 <View style={styles.biomeCardInfo}>
-                  <Text style={styles.biomeCardName}>{biome.nameVi}</Text>
+                  <Text style={styles.biomeCardName}>
+                    {locale === "en" ? biome.nameEn : biome.nameVi}
+                  </Text>
                   <Text style={styles.biomeCardDesc}>
-                    {biome.playable ? "Đang mở khám phá · Trại thám hiểm" : "Tạm khóa nâng cấp"}
+                    {biome.playable
+                      ? pickLocale(locale, WORLD_SCREEN_TEXT.biomeOpenLabel)
+                      : pickLocale(locale, WORLD_SCREEN_TEXT.biomeLockedLabel)}
                   </Text>
                 </View>
                 {biome.playable ? (
                   <View style={styles.enterBadge}>
-                    <Text style={styles.enterBadgeText}>Vào Vùng Đất</Text>
+                    <Text style={styles.enterBadgeText}>
+                      {pickLocale(locale, WORLD_SCREEN_TEXT.enterBiomeBtn)}
+                    </Text>
                     <ArrowRight size={12} color="#061814" />
                   </View>
                 ) : (
@@ -2350,14 +1749,18 @@ export default function WorldScreen() {
                       <selectedLandmark.IconComponent size={20} color={colors.goldLight} />
                     </View>
                     <View style={{ flexShrink: 1 }}>
-                      <Text style={styles.sheetTitle}>{selectedLandmark.titleVi}</Text>
-                      <Text style={styles.sheetRole}>{selectedLandmark.roleVi}</Text>
+                      <Text style={styles.sheetTitle}>
+                        {locale === "en" ? selectedLandmark.titleEn : selectedLandmark.titleVi}
+                      </Text>
+                      <Text style={styles.sheetRole}>
+                        {locale === "en" ? selectedLandmark.roleEn : selectedLandmark.roleVi}
+                      </Text>
                     </View>
                   </View>
                   <TouchableOpacity
                     style={styles.sheetCloseBtn}
                     accessibilityRole="button"
-                    accessibilityLabel="Đóng chi tiết"
+                    accessibilityLabel={pickLocale(locale, WORLD_SCREEN_TEXT.closeDetailsA11y)}
                     onPress={() => setSelectedLandmark(null)}
                   >
                     <X size={20} color={colors.textSecondary} />
@@ -2394,11 +1797,19 @@ export default function WorldScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <View style={styles.myHomeBadgeRow}>
-                            <Text style={styles.myHomeBadgeText}>⭐ TỔ ẤM CỦA BẠN</Text>
-                            <Text style={styles.myHomeOnlineText}>🟢 Đang mở cửa</Text>
+                            <Text style={styles.myHomeBadgeText}>
+                              {pickLocale(locale, WORLD_SCREEN_TEXT.myHomeBadge)}
+                            </Text>
+                            <Text style={styles.myHomeOnlineText}>
+                              {pickLocale(locale, WORLD_SCREEN_TEXT.myHomeOnline)}
+                            </Text>
                           </View>
-                          <Text style={styles.myHomeTitle}>Chalet Gỗ Ấm Áp</Text>
-                          <Text style={styles.myHomeSubtitle}>Phong cách Bắc Âu · Cấp 2 · Đầy đủ nội thất</Text>
+                          <Text style={styles.myHomeTitle}>
+                            {pickLocale(locale, WORLD_SCREEN_TEXT.myHomeTitle)}
+                          </Text>
+                          <Text style={styles.myHomeSubtitle}>
+                            {pickLocale(locale, WORLD_SCREEN_TEXT.myHomeSubtitle)}
+                          </Text>
                         </View>
                       </View>
                       <TouchableOpacity
@@ -2412,7 +1823,9 @@ export default function WorldScreen() {
                         }}
                         activeOpacity={0.85}
                       >
-                        <Text style={styles.enterMyHomeBtnText}>Bước Vào Nhà Của Bạn (Home) 🏡</Text>
+                        <Text style={styles.enterMyHomeBtnText}>
+                          {pickLocale(locale, WORLD_SCREEN_TEXT.enterMyHomeBtn)}
+                        </Text>
                         <ArrowRight size={16} color="#042f2e" />
                       </TouchableOpacity>
                     </View>
@@ -2420,10 +1833,12 @@ export default function WorldScreen() {
                     {/* Section Header: Neighborhood Map */}
                     <View style={styles.neighborhoodHeaderRow}>
                       <Users size={16} color="#34d399" />
-                      <Text style={styles.neighborhoodHeading}>BẢN ĐỒ KHU PHỐ CÁC CƯ DÂN (MINH HỌA)</Text>
+                      <Text style={styles.neighborhoodHeading}>
+                        {pickLocale(locale, WORLD_SCREEN_TEXT.neighborhoodHeading)}
+                      </Text>
                     </View>
                     <Text style={styles.neighborhoodSubtext}>
-                      Khám phá ngôi nhà của những người bạn cùng rèn luyện lối sống lành mạnh trong làng:
+                      {pickLocale(locale, WORLD_SCREEN_TEXT.neighborhoodSub)}
                     </Text>
 
                     {/* Neighborhood Cottages List */}
@@ -2432,6 +1847,11 @@ export default function WorldScreen() {
                         const isSelf = house.isSelf;
                         const spriteSource = AVATAR_SPRITES[house.avatarKey] || AVATAR_SPRITES["chibi-anna"];
                         const isVisited = visitedHouses[house.id];
+                        const ownerName = locale === "en" && house.ownerNameEn ? house.ownerNameEn : house.ownerName;
+                        const houseName = locale === "en" && house.houseNameEn ? house.houseNameEn : house.houseName;
+                        const houseStyle = locale === "en" && house.houseStyleEn ? house.houseStyleEn : house.houseStyle;
+                        const welcomeQuote = locale === "en" && house.welcomeQuoteEn ? house.welcomeQuoteEn : house.welcomeQuote;
+                        const habits = locale === "en" && house.habitsEn ? house.habitsEn : house.habits;
                         return (
                           <View
                             key={house.id}
@@ -2444,24 +1864,32 @@ export default function WorldScreen() {
                               <Image source={spriteSource} style={styles.neighborAvatar} contentFit="contain" />
                               <View style={{ flex: 1 }}>
                                 <View style={styles.neighborNameRow}>
-                                  <Text style={styles.neighborOwnerName}>{house.ownerName}</Text>
+                                  <Text style={styles.neighborOwnerName}>{ownerName}</Text>
                                   {isSelf ? (
-                                    <View style={styles.selfBadge}><Text style={styles.selfBadgeText}>Nhà của bạn</Text></View>
+                                    <View style={styles.selfBadge}>
+                                      <Text style={styles.selfBadgeText}>
+                                        {pickLocale(locale, WORLD_SCREEN_TEXT.yourHouseBadge)}
+                                      </Text>
+                                    </View>
                                   ) : (
-                                    <View style={styles.streakBadge}><Text style={styles.streakBadgeText}>🔥 {house.streakDays} ngày</Text></View>
+                                    <View style={styles.streakBadge}>
+                                      <Text style={styles.streakBadgeText}>
+                                        🔥 {house.streakDays} {strings.common.days}
+                                      </Text>
+                                    </View>
                                   )}
                                 </View>
-                                <Text style={styles.neighborHouseName}>{house.houseName}</Text>
-                                <Text style={styles.neighborHouseStyle}>{house.houseStyle}</Text>
+                                <Text style={styles.neighborHouseName}>{houseName}</Text>
+                                <Text style={styles.neighborHouseStyle}>{houseStyle}</Text>
                               </View>
                             </View>
 
                             <View style={styles.neighborQuoteBox}>
-                              <Text style={styles.neighborQuoteText}>"{house.welcomeQuote}"</Text>
+                              <Text style={styles.neighborQuoteText}>"{welcomeQuote}"</Text>
                             </View>
 
                             <View style={styles.neighborHabitsRow}>
-                              {house.habits.map((h, i) => (
+                              {habits.map((h, i) => (
                                 <View key={i} style={styles.habitTagPill}>
                                   <Text style={styles.habitTagText}>✓ {h}</Text>
                                 </View>
@@ -2481,7 +1909,9 @@ export default function WorldScreen() {
                                   }}
                                   activeOpacity={0.85}
                                 >
-                                  <Text style={styles.neighborEnterBtnText}>Vào Nhà Ngay 🏡</Text>
+                                  <Text style={styles.neighborEnterBtnText}>
+                                    {pickLocale(locale, WORLD_SCREEN_TEXT.enterHomeNowBtn)}
+                                  </Text>
                                 </TouchableOpacity>
                               ) : (
                                 <TouchableOpacity
@@ -2500,7 +1930,9 @@ export default function WorldScreen() {
                                     fill={isVisited ? "#f43f5e" : "transparent"}
                                   />
                                   <Text style={styles.neighborVisitBtnText}>
-                                    {isVisited ? "Đã Gửi Lời Chúc ❤️" : "Ghé Thăm & Gửi Tim (+5 EXP)"}
+                                    {isVisited
+                                      ? pickLocale(locale, WORLD_SCREEN_TEXT.sentWishBtn)
+                                      : pickLocale(locale, WORLD_SCREEN_TEXT.visitAndHeartBtn)}
                                   </Text>
                                 </TouchableOpacity>
                               )}
@@ -2516,10 +1948,12 @@ export default function WorldScreen() {
                 <View style={styles.sheetBodyBox}>
                   <View style={styles.evidenceTitleRow}>
                     <Info size={14} color={colors.emeraldLight} />
-                    <Text style={styles.evidenceHeading}>Bằng chứng & Hướng dẫn:</Text>
+                    <Text style={styles.evidenceHeading}>
+                      {pickLocale(locale, WORLD_SCREEN_TEXT.evidenceHeading)}
+                    </Text>
                   </View>
                   <Text style={styles.sheetDetailsText}>
-                    {selectedLandmark.detailsVi}
+                    {locale === "en" ? selectedLandmark.detailsEn : selectedLandmark.detailsVi}
                   </Text>
                 </View>
 
@@ -2575,7 +2009,9 @@ export default function WorldScreen() {
         <View style={styles.modalBackdropDark}>
           <View style={styles.breathingCard}>
             <View style={styles.breathingHeader}>
-              <Text style={styles.breathingTitle}>Thực Hành Thở 4-7-8</Text>
+              <Text style={styles.breathingTitle}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.breathingTitle)}
+              </Text>
               <TouchableOpacity
                 onPress={() => setBreathingOpen(false)}
                 style={styles.breathingCloseBtn}
@@ -2596,10 +2032,10 @@ export default function WorldScreen() {
               <View style={styles.breathingCenterInfo}>
                 <Text style={styles.breathingPhaseText}>
                   {breathingPhase === "inhale"
-                    ? "Hít vào chậm (4s)"
+                    ? pickLocale(locale, WORLD_SCREEN_TEXT.breathInhale)
                     : breathingPhase === "hold"
-                    ? "Giữ hơi (7s)"
-                    : "Thở ra êm (8s)"}
+                    ? pickLocale(locale, WORLD_SCREEN_TEXT.breathHold)
+                    : pickLocale(locale, WORLD_SCREEN_TEXT.breathExhale)}
                 </Text>
                 <Text style={styles.breathingSecondsNum}>{breathingSeconds}s</Text>
               </View>
@@ -2612,11 +2048,13 @@ export default function WorldScreen() {
                 setBreathingOpen(false);
                 setExpGain({ visible: true, amount: 10 });
                 try {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  safeHaptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 } catch {}
               }}
             >
-              <Text style={styles.breathingFinishText}>Hoàn Thành Bài Tập (+10 EXP)</Text>
+              <Text style={styles.breathingFinishText}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.breathFinishBtn)}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2648,7 +2086,9 @@ export default function WorldScreen() {
                 />
                 <View>
                   <Text style={styles.peerTitle}>{selectedPeer?.nickname}</Text>
-                  <Text style={styles.peerSub}>🟢 Bạn đồng hành online</Text>
+                  <Text style={styles.peerSub}>
+                    {pickLocale(locale, WORLD_SCREEN_TEXT.peerOnline)}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -2663,42 +2103,72 @@ export default function WorldScreen() {
               style={styles.peerActionBtn}
               onPress={() => {
                 if (selectedPeer) {
-                  sendGreeting(`👋 Chào ${selectedPeer.nickname} nhé!`);
-                  setActionSuccessMsg(`Đã gửi lời chào tới ${selectedPeer.nickname}!`);
+                  sendGreeting(
+                    locale === "en"
+                      ? `👋 Hello ${selectedPeer.nickname}!`
+                      : `👋 Chào ${selectedPeer.nickname} nhé!`
+                  );
+                  setActionSuccessMsg(
+                    locale === "en"
+                      ? `Sent a wave to ${selectedPeer.nickname}!`
+                      : `Đã gửi lời chào tới ${selectedPeer.nickname}!`
+                  );
                 }
                 setSelectedPeer(null);
               }}
             >
               <Hand size={15} color="#f59e0b" />
-              <Text style={styles.peerActionText}>Vẫy tay chào bạn</Text>
+              <Text style={styles.peerActionText}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.peerWaveBtn)}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.peerActionBtn}
               onPress={() => {
                 if (selectedPeer) {
-                  sendGreeting(`✨ Cổ vũ ${selectedPeer.nickname} sống khỏe nhé! 🎉`);
-                  setActionSuccessMsg(`Đã gửi lời cổ vũ tới ${selectedPeer.nickname}!`);
+                  sendGreeting(
+                    locale === "en"
+                      ? `✨ Cheering ${selectedPeer.nickname} on to stay healthy! 🎉`
+                      : `✨ Cổ vũ ${selectedPeer.nickname} sống khỏe nhé! 🎉`
+                  );
+                  setActionSuccessMsg(
+                    locale === "en"
+                      ? `Sent wellness cheer to ${selectedPeer.nickname}!`
+                      : `Đã gửi lời cổ vũ tới ${selectedPeer.nickname}!`
+                  );
                 }
                 setSelectedPeer(null);
               }}
             >
               <Sparkles size={15} color="#34d399" />
-              <Text style={styles.peerActionText}>Cổ vũ cùng sống khỏe</Text>
+              <Text style={styles.peerActionText}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.peerCheerBtn)}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.peerActionBtn}
               onPress={() => {
                 if (selectedPeer) {
-                  sendGreeting(`🍵 Mời ${selectedPeer.nickname} tách trà ấm!`);
-                  setActionSuccessMsg(`Đã mời ${selectedPeer.nickname} một tách trà!`);
+                  sendGreeting(
+                    locale === "en"
+                      ? `🍵 Offering ${selectedPeer.nickname} warm herbal tea!`
+                      : `🍵 Mời ${selectedPeer.nickname} tách trà ấm!`
+                  );
+                  setActionSuccessMsg(
+                    locale === "en"
+                      ? `Offered ${selectedPeer.nickname} a cup of tea!`
+                      : `Đã mời ${selectedPeer.nickname} một tách trà!`
+                  );
                 }
                 setSelectedPeer(null);
               }}
             >
               <Coffee size={15} color="#fcd34d" />
-              <Text style={styles.peerActionText}>Mời một tách trà thảo mộc</Text>
+              <Text style={styles.peerActionText}>
+                {pickLocale(locale, WORLD_SCREEN_TEXT.peerTeaBtn)}
+              </Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -2714,9 +2184,9 @@ export default function WorldScreen() {
       {/* REWARD REVEAL GLOWING MODAL */}
       <RewardReveal
         visible={rewardReveal.visible}
-        title={rewardReveal.item.name || "Chìa Khóa Cổ Vật Cổ Xưa"}
-        subtitle="Chiến Thắng Vệ Binh Thói Quen"
-        description={rewardReveal.item.description || "Chúc mừng bạn đã trả lời chính xác câu đố y khoa! Nhận Chìa Khóa Cổ Vật để mở rộng lưu trữ thành tựu."}
+        title={rewardReveal.item.name || pickLocale(locale, WORLD_SCREEN_TEXT.rewardDefaultTitle)}
+        subtitle={pickLocale(locale, WORLD_SCREEN_TEXT.rewardSubtitle)}
+        description={rewardReveal.item.description || pickLocale(locale, WORLD_SCREEN_TEXT.rewardDefaultDesc)}
         iconName={rewardReveal.item.icon || "boss:key"}
         rarity="Rare"
         onClaim={() => setRewardReveal((prev) => ({ ...prev, visible: false }))}
@@ -2725,12 +2195,13 @@ export default function WorldScreen() {
       {/* VILLAGE CINEMATIC OVERVIEW & LUMI TOUR MODAL (MASTER NARRATIVE) */}
       <VillageCinematicTourModal
         visible={showCinematicTour}
-        onFinish={() => {
+        onFinish={(skipped) => {
           setCinematicTourOpen(false);
           setShowCinematicTour(false);
           setCamera3DView("close");
           setTourHighlightLandmark(null);
-          // Show AI Suggested Roadmap immediately after intro tour
+          if (skipped) return;
+          // Show AI Suggested Roadmap immediately after completing intro tour
           AsyncStorage.getItem(POST_TOUR_ROADMAP_REVIEWED_KEY).then((reviewed) => {
             if (!reviewed) {
               setShowRoadmapSuggestions(true);
@@ -2750,7 +2221,7 @@ export default function WorldScreen() {
         visible={showRoadmapSuggestions}
         onClose={() => setShowRoadmapSuggestions(false)}
         onSavedGoals={(count) => {
-          setActionSuccessMsg(`Đã lưu thành công ${count} thói quen vào mục Hành Trình!`);
+          setActionSuccessMsg(WORLD_SCREEN_TEXT.savedHabitsToJourney(count, locale));
           setExpGain({ visible: true, amount: 20 });
         }}
       />
@@ -2760,6 +2231,7 @@ export default function WorldScreen() {
         visible={showHerbalGarden}
         onClose={() => setShowHerbalGarden(false)}
         onAwardExp={(amount, reason) => {
+          void awardExp(amount);
           setExpGain({ visible: true, amount });
           setActionSuccessMsg(`${reason} (+${amount} EXP)!`);
         }}
@@ -2770,6 +2242,7 @@ export default function WorldScreen() {
         visible={showSoundGarden}
         onClose={() => setShowSoundGarden(false)}
         onAwardExp={(amount, reason) => {
+          void awardExp(amount);
           setExpGain({ visible: true, amount });
           setActionSuccessMsg(`${reason} (+${amount} EXP)!`);
         }}
@@ -2780,12 +2253,82 @@ export default function WorldScreen() {
         visible={showZenBreath}
         onClose={() => setShowZenBreath(false)}
         onAwardExp={(amount, reason) => {
+          void awardExp(amount);
           setExpGain({ visible: true, amount });
           setActionSuccessMsg(`${reason} (+${amount} EXP)!`);
         }}
       />
 
+      {/* THIÊN CƠ CÁC (BẠCH HẠC TIÊN SINH - ORACLE PAVILION) */}
+      <ThienCoCacModal
+        visible={showOracleModal}
+        onClose={() => setShowOracleModal(false)}
+      />
+
+      {firstLoopStep === "oracle_detail" &&
+        !activeTourStep &&
+        !showCinematicTour &&
+        !showOracleModal &&
+        !showZenBreath &&
+        !showSkyStory && (
+          <View style={styles.firstLoopBanner} pointerEvents="box-none">
+            <View style={styles.firstLoopCard}>
+              <Text style={styles.firstLoopBadge}>
+                {firstLoopStep === "oracle_detail"
+                  ? (locale === "en" ? "FIRST LOOP · READY TO UNLOCK" : "VÒNG 1 · ĐỦ XU RỒI")
+                  : (locale === "en" ? "FIRST LOOP · ORACLE PAVILION" : "VÒNG 1 · THIÊN CƠ CÁC")}
+              </Text>
+              <Text style={styles.firstLoopTitle}>
+                {firstLoopStep === "oracle_detail"
+                  ? (locale === "en"
+                    ? "You have enough Coins! Reopen Thien Co Cac to unlock your detailed chart."
+                    : "Đã đủ Xu! Mở lại Thiên Cơ Các để xem luận giải chi tiết lá số của bạn.")
+                  : (locale === "en"
+                    ? "Meet Master White Crane — versed in astronomy & wellness rhythms — to unlock your birth chart!"
+                    : "Lumi giới thiệu Bạch Hạc Tiên Sinh — trên thông thiên văn, dưới tường địa lý, có thể luận giải & hỗ trợ bạn hằng ngày!")}
+              </Text>
+              <View style={styles.firstLoopActions}>
+                <TouchableOpacity
+                  style={styles.firstLoopPrimaryBtn}
+                  onPress={() => setShowOracleModal(true)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.firstLoopPrimaryText}>
+                    {locale === "en" ? "Open Thien Co Cac →" : "Mở Thiên Cơ Các →"}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.firstLoopSkipBtn}
+                  onPress={() => void completeFirstLoop()}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.firstLoopSkipText}>
+                    {locale === "en" ? "Skip" : "Bỏ qua"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
       {/* BODY SCIENCE & CIRCADIAN HYGIENE LIBRARY MODAL */}
+      {showSkyStory && (
+        <SkyStoryHost
+          locale={locale}
+          close={() => setShowSkyStory(false)}
+          openKnowledge={() => {
+            setShowSkyStory(false);
+            setShowBodyScienceLibrary(true);
+          }}
+          chapterCostBadge={locale === "en" ? "20 Coins" : "20 Xu"}
+          insufficientCoinsMessage={
+            locale === "en"
+              ? "You need 20 Coins to listen to this chapter. Visit the Herb Garden to sell tea or Thien Co Cac for daily coins!"
+              : "Bạn cần 20 Xu để nghe chương này. Hãy ghé Khu Vườn bán trà hoặc Thiên Cơ Các nhận lời nhắn để kiếm thêm Xu!"
+          }
+          onBeforeOpenChapter={async () => await spendCoins(20)}
+        />
+      )}
       <BodyScienceLibraryModal
         visible={showBodyScienceLibrary}
         onClose={() => setShowBodyScienceLibrary(false)}
@@ -2794,6 +2337,7 @@ export default function WorldScreen() {
           setShowDetectiveGame(true);
         }}
         onAwardExp={(amount, reason) => {
+          void awardExp(amount);
           setExpGain({ visible: true, amount });
           setActionSuccessMsg(`${reason} (+${amount} EXP)!`);
         }}
@@ -4207,5 +3751,61 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiSemiBold,
     fontSize: 12,
     color: "#ffffff",
+  },
+  firstLoopBanner: {
+    position: "absolute",
+    left: 96,
+    right: 14,
+    bottom: 84,
+    alignItems: "flex-start",
+    zIndex: 45,
+  },
+  firstLoopCard: {
+    width: "100%",
+    maxWidth: 460,
+    backgroundColor: "rgba(15, 23, 42, 0.94)",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#f59e0b",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  firstLoopBadge: {
+    fontFamily: fonts.uiExtraBold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    color: "#fbbf24",
+  },
+  firstLoopTitle: {
+    fontFamily: fonts.uiSemiBold,
+    fontSize: 13.5,
+    color: "#ffffff",
+    lineHeight: 19,
+  },
+  firstLoopActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  firstLoopPrimaryBtn: {
+    backgroundColor: "#f59e0b",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  firstLoopPrimaryText: {
+    fontFamily: fonts.uiExtraBold,
+    fontSize: 12.5,
+    color: "#0f172a",
+  },
+  firstLoopSkipBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  firstLoopSkipText: {
+    fontFamily: fonts.uiSemiBold,
+    fontSize: 12,
+    color: "#94a3b8",
   },
 });

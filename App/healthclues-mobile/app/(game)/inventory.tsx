@@ -12,6 +12,7 @@ import {
   Platform,
   Alert,
   DeviceEventEmitter,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -37,6 +38,7 @@ import {
   Sun,
   Sliders,
   Plus,
+  Minus,
   ChevronDown,
   ChevronUp,
   RotateCcw,
@@ -48,6 +50,7 @@ import {
 } from "lucide-react-native";
 import { colors, fonts, spacing, radius } from "@/theme";
 import { t, useLocale } from "@/localization";
+import { INVENTORY_TEXT } from "@/localization/worldAndScreens";
 import { TopHud } from "@/components/common/TopHud";
 import { useAuth } from "@/hooks/useAuth";
 import { useWorld, WORLD_STATE_EVENT } from "@/hooks/useWorld";
@@ -55,6 +58,7 @@ import {
   soundscape,
   SOUND_TRACKS,
   SoundTrack,
+  fetchDynamicSoundTracks,
 } from "@/services/soundscapeEngine";
 import {
   BREATH_EXERCISES,
@@ -66,6 +70,10 @@ import {
   HerbalArticle,
 } from "@/modules/herbal/herbalData";
 import { toolkitStorage } from "@/services/toolkitStorage";
+import { HerbalGardenModal } from "@/modules/herbal/HerbalGardenModal";
+import { SoundGardenModal } from "@/modules/sound/SoundGardenModal";
+import { VolumeSlider } from "@/modules/sound/VolumeSlider";
+import { ZenBreathModal } from "@/modules/breath/ZenBreathModal";
 
 export type ToolkitTab = "herbs" | "sounds" | "breath";
 
@@ -85,6 +93,8 @@ export default function InventoryScreen() {
     refreshing,
     refreshWorld,
     addHabit,
+    awardExp,
+    goals,
   } = useWorld(isAuthenticated);
 
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -106,6 +116,15 @@ export default function InventoryScreen() {
   const [herbCategory, setHerbCategory] = useState<string>("all");
   const [soundCategory, setSoundCategory] = useState<string>("all");
   const [breathCategory, setBreathCategory] = useState<string>("all");
+
+  // Destination modals triggered from empty toolkit states
+  const [showHerbalModal, setShowHerbalModal] = useState(false);
+  const [showSoundModal, setShowSoundModal] = useState(false);
+  const [showZenBreathModal, setShowZenBreathModal] = useState(false);
+  const [showSoundTimerModal, setShowSoundTimerModal] = useState(false);
+  const [soundTimerRemaining, setSoundTimerRemaining] = useState<number | null>(() =>
+    soundscape.getSleepTimerRemaining()
+  );
 
   // Toast / feedback message
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -129,9 +148,9 @@ export default function InventoryScreen() {
       try {
         const state = await toolkitStorage.getState();
         if (isMounted) {
-          setBookmarkedHerbIds(state.herbs);
-          setSavedSoundIds(state.sounds);
-          setSavedBreathIds(state.breaths);
+          setBookmarkedHerbIds(Array.isArray(state?.herbs) ? state.herbs : DEFAULT_STARTER_HERB_IDS);
+          setSavedSoundIds(Array.isArray(state?.sounds) ? state.sounds : []);
+          setSavedBreathIds(Array.isArray(state?.breaths) ? state.breaths : []);
         }
       } catch {
         if (isMounted) setToolkitError(
@@ -156,7 +175,8 @@ export default function InventoryScreen() {
 
   // --- TAB 1: HERBS ---
   const collectedHerbs = useMemo(() => {
-    return HERBAL_CATALOG.filter((h) => bookmarkedHerbIds.includes(h.id)).map((h) =>
+    const ids = Array.isArray(bookmarkedHerbIds) ? bookmarkedHerbIds : [];
+    return HERBAL_CATALOG.filter((h) => ids.includes(h.id)).map((h) =>
       getLocalizedHerb(h, locale)
     );
   }, [bookmarkedHerbIds, locale]);
@@ -179,11 +199,44 @@ export default function InventoryScreen() {
     }
   };
 
+  const isHerbInJourney = (herb: HerbalArticle) => {
+    const normCommon = herb.commonName.trim().toLowerCase();
+    const normEn = herb.englishName?.trim().toLowerCase();
+    return goals.some(
+      (g) =>
+        (g.status === "active" || !g.status) &&
+        (g.id === `herb-${herb.id}` ||
+          g.title.toLowerCase().includes(normCommon) ||
+          (normEn && g.title.toLowerCase().includes(normEn)))
+    );
+  };
+
+  const isBreathInJourney = (exercise: BreathExercise) => {
+    const normName = exercise.name.trim().toLowerCase();
+    const normEn = exercise.nameEn?.trim().toLowerCase();
+    return goals.some(
+      (g) =>
+        (g.status === "active" || !g.status) &&
+        (g.id === `breath-${exercise.id}` ||
+          g.title.toLowerCase().includes(normName) ||
+          (normEn && g.title.toLowerCase().includes(normEn)))
+    );
+  };
+
   const handleAddHerbToJourney = async (herb: HerbalArticle) => {
     triggerSuccessHaptic();
     const hName = locale === "en" ? (herb.englishName || herb.commonName) : herb.commonName;
+    if (isHerbInJourney(herb)) {
+      showToast(
+        locale === "en"
+          ? `"${hName}" is already in your Journey!`
+          : `"${herb.commonName}" đã có sẵn trong Hành Trình của bạn!`
+      );
+      return;
+    }
     try {
       await addHabit({
+        id: `herb-${herb.id}`,
         title: locale === "en" ? `Drink 1 cup of ${hName}` : `Uống 1 tách ${herb.commonName}`,
         category: locale === "en" ? "Nutrition" : "Dinh Dưỡng",
         target: "1",
@@ -193,6 +246,7 @@ export default function InventoryScreen() {
         description: locale === "en" ? `Natural herb: ${herb.englishName || herb.shortDesc}` : `Dược thảo tự nhiên: ${herb.shortDesc}`,
         evidence: `PubMed PMID: ${herb.study.pmid}`,
       });
+      void awardExp(20);
       showToast(locale === "en" ? `Added "${hName} Tea" to Journey (+20 EXP)!` : `Đã thêm "Uống trà ${herb.commonName}" vào Hành Trình (+20 EXP)!`);
     } catch (err) {
       showToast(locale === "en" ? `Saved habit ${hName}!` : `Đã ghi nhận thói quen ${herb.commonName}!`);
@@ -200,27 +254,40 @@ export default function InventoryScreen() {
   };
 
   // --- TAB 2: SOUNDSCAPE STATE ---
+  const [soundTracks, setSoundTracks] = useState<SoundTrack[]>(SOUND_TRACKS);
   const [activeSoundIds, setActiveSoundIds] = useState<string[]>([]);
   const [soundVolumes, setSoundVolumes] = useState<Record<string, number>>({});
   const [sleepTimer, setSleepTimer] = useState<number | null>(null);
 
-  // Sync soundscape manager state
+  // Sync soundscape manager state & dynamic library
   useEffect(() => {
-    const syncState = () => {
+    let mounted = true;
+    const syncState = (tracks: SoundTrack[]) => {
       setActiveSoundIds(soundscape.getActiveTrackIds());
       const vols: Record<string, number> = {};
-      SOUND_TRACKS.forEach((t) => {
+      tracks.forEach((t) => {
         vols[t.id] = soundscape.getTrackVolume(t.id);
       });
       setSoundVolumes(vols);
       setSleepTimer(soundscape.getSleepTimerMinutes());
     };
-    syncState();
+    syncState(SOUND_TRACKS);
+    fetchDynamicSoundTracks()
+      .then((tracks) => {
+        if (!mounted) return;
+        setSoundTracks(tracks);
+        syncState(tracks);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const collectedSounds = useMemo(() => {
-    return SOUND_TRACKS.filter((s) => savedSoundIds.includes(s.id));
-  }, [savedSoundIds]);
+    const ids = Array.isArray(savedSoundIds) ? savedSoundIds : [];
+    return soundTracks.filter((s) => ids.includes(s.id));
+  }, [savedSoundIds, soundTracks]);
 
   const filteredSounds = useMemo(() => {
     if (soundCategory === "all") return collectedSounds;
@@ -232,17 +299,21 @@ export default function InventoryScreen() {
     const isNowPlaying = soundscape.toggleTrack(trackId);
     setActiveSoundIds(soundscape.getActiveTrackIds());
     if (isNowPlaying) {
-      const track = SOUND_TRACKS.find((t) => t.id === trackId);
+      const track = soundTracks.find((t) => t.id === trackId);
       const tName = locale === "en" ? (track?.nameEn || track?.name) : track?.name;
       showToast(locale === "en" ? `Playing concurrently: ${tName}` : `Đang phát song song: ${tName}`);
     }
   };
 
-  const handleVolumeChange = (trackId: string, delta: number) => {
-    const cur = soundVolumes[trackId] ?? 50;
-    const next = Math.max(10, Math.min(100, cur + delta));
+  const handleVolumeSet = (trackId: string, nextVol: number) => {
+    const next = Math.max(10, Math.min(100, Math.round(nextVol)));
     soundscape.setTrackVolume(trackId, next);
     setSoundVolumes((prev) => ({ ...prev, [trackId]: next }));
+  };
+
+  const handleVolumeChange = (trackId: string, delta: number) => {
+    const cur = soundVolumes[trackId] ?? soundscape.getTrackVolume(trackId) ?? 65;
+    handleVolumeSet(trackId, cur + delta);
   };
 
   const handleMuteAllSounds = () => {
@@ -252,19 +323,35 @@ export default function InventoryScreen() {
     showToast(locale === "en" ? "Muted all ambient sounds." : "Đã tạm dừng tất cả âm thanh.");
   };
 
-  const handleCycleSleepTimer = () => {
+  const handleSelectSleepTimer = (nextTimer: number | null) => {
     triggerHaptic();
-    const timerOptions: (number | null)[] = [null, 15, 30, 60];
-    const curIdx = timerOptions.indexOf(sleepTimer);
-    const nextTimer = timerOptions[(curIdx + 1) % timerOptions.length];
     soundscape.setSleepTimer(nextTimer);
     setSleepTimer(nextTimer);
+    setSoundTimerRemaining(soundscape.getSleepTimerRemaining());
+    setShowSoundTimerModal(false);
     showToast(
       nextTimer
         ? (locale === "en" ? `Sleep timer set to ${nextTimer} minutes.` : `Hẹn giờ tắt sau ${nextTimer} phút.`)
-        : (locale === "en" ? "Sleep timer turned off." : "Đã hủy hẹn giờ tắt.")
+        : (locale === "en" ? "Sleep timer turned off." : "Đã tắt hẹn giờ.")
     );
   };
+
+  useEffect(() => {
+    if (sleepTimer === null) {
+      setSoundTimerRemaining(null);
+      return;
+    }
+    setSoundTimerRemaining(soundscape.getSleepTimerRemaining());
+    const id = setInterval(() => {
+      const rem = soundscape.getSleepTimerRemaining();
+      setSoundTimerRemaining(rem);
+      if (rem === null) {
+        setSleepTimer(null);
+        setActiveSoundIds(soundscape.getActiveTrackIds());
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sleepTimer]);
 
   const handleRemoveSound = async (id: string, name: string) => {
     triggerHaptic();
@@ -340,7 +427,9 @@ export default function InventoryScreen() {
             } else {
               // Entire exercise finished!
               setIsBreathRunning(false);
-              showToast(`Hoàn thành xuất sắc bài tập ${activeExercise.name} (+20 EXP)!`);
+              const finishedName = locale === "en" ? (activeExercise.nameEn || activeExercise.name) : activeExercise.name;
+              void awardExp(20);
+              showToast(INVENTORY_TEXT.breathCompleteToast(finishedName, locale));
               triggerSuccessHaptic();
             }
           }
@@ -373,8 +462,17 @@ export default function InventoryScreen() {
     const exName = locale === "en" ? (exercise.nameEn || exercise.name) : exercise.name;
     const exSummary = locale === "en" ? (exercise.summaryEn || exercise.summary) : exercise.summary;
     const exScience = locale === "en" ? (exercise.scientificContextEn || exercise.scientificContext) : exercise.scientificContext;
+    if (isBreathInJourney(exercise)) {
+      showToast(
+        locale === "en"
+          ? `"${exName}" is already in your Journey!`
+          : `Bài tập "${exercise.name}" đã có sẵn trong Hành Trình!`
+      );
+      return;
+    }
     try {
       await addHabit({
+        id: `breath-${exercise.id}`,
         title: locale === "en" ? `Practice ${exName}` : `Thực hành ${exercise.name}`,
         category: locale === "en" ? "Mindfulness" : "Thư Giãn",
         target: "1",
@@ -384,6 +482,7 @@ export default function InventoryScreen() {
         description: exSummary,
         evidence: exScience,
       });
+      void awardExp(20);
       showToast(locale === "en" ? `Added "${exName}" to Journey (+20 EXP)!` : `Đã thêm "${exercise.name}" vào Hành Trình (+20 EXP)!`);
     } catch (err) {
       showToast(locale === "en" ? `Saved ${exName} to Journey!` : `Đã lưu ${exercise.name} vào Hành Trình!`);
@@ -391,7 +490,8 @@ export default function InventoryScreen() {
   };
 
   const collectedBreaths = useMemo(() => {
-    return BREATH_EXERCISES.filter((b) => savedBreathIds.includes(b.id));
+    const ids = Array.isArray(savedBreathIds) ? savedBreathIds : [];
+    return BREATH_EXERCISES.filter((b) => ids.includes(b.id));
   }, [savedBreathIds]);
 
   const filteredBreaths = useMemo(() => {
@@ -490,6 +590,7 @@ export default function InventoryScreen() {
             color={activeTab === "herbs" ? colors.emeraldLight : "#94a3b8"}
           />
           <Text
+            numberOfLines={1}
             style={[
               styles.tabBtnText,
               activeTab === "herbs" && styles.tabBtnTextActive,
@@ -508,10 +609,11 @@ export default function InventoryScreen() {
           activeOpacity={0.8}
         >
           <Music
-            size={16}
+            size={15}
             color={activeTab === "sounds" ? "#38bdf8" : "#94a3b8"}
           />
           <Text
+            numberOfLines={1}
             style={[
               styles.tabBtnText,
               activeTab === "sounds" && styles.tabBtnTextActive,
@@ -643,7 +745,7 @@ export default function InventoryScreen() {
                 </Text>
                 <TouchableOpacity
                   style={[styles.emptyToolkitBtn, { backgroundColor: "#34d399" }]}
-                  onPress={() => router.push("/(game)/world")}
+                  onPress={() => setShowHerbalModal(true)}
                   activeOpacity={0.8}
                 >
                   <Compass size={15} color="#061a15" />
@@ -689,16 +791,37 @@ export default function InventoryScreen() {
                     {/* Actions */}
                     <View style={styles.cardActionsRow}>
                       <TouchableOpacity
-                        style={styles.addToJourneyBtn}
+                        style={[
+                          styles.addToJourneyBtn,
+                          isHerbInJourney(herb) && styles.alreadyInJourneyBtn,
+                        ]}
                         onPress={() => handleAddHerbToJourney(herb)}
                         activeOpacity={0.8}
+                        disabled={isHerbInJourney(herb)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          isHerbInJourney(herb)
+                            ? (locale === "en" ? "In Journey" : "Đã có trong Hành Trình")
+                            : (locale === "en" ? "Add to Journey" : "Đưa vào Hành Trình")
+                        }
                       >
-                        <Plus size={15} color="#061a15" />
-                        <Text style={styles.addToJourneyBtnText}>
-                          {locale === "en"
-                            ? "Add to Journey (+20 EXP)"
-                            : "Đưa vào Hành Trình (+20 EXP)"}
-                        </Text>
+                        {isHerbInJourney(herb) ? (
+                          <>
+                            <CheckCircle2 size={15} color="#34d399" />
+                            <Text style={styles.alreadyInJourneyBtnText}>
+                              {locale === "en" ? "In Journey ✓" : "Đã Trong Hành Trình ✓"}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={15} color="#061a15" />
+                            <Text style={styles.addToJourneyBtnText}>
+                              {locale === "en"
+                                ? "Add to Journey (+20 EXP)"
+                                : "Đưa vào Hành Trình (+20 EXP)"}
+                            </Text>
+                          </>
+                        )}
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -749,92 +872,86 @@ export default function InventoryScreen() {
         )}
 
         {/* ============================================================== */}
-        {/* TAB 2: ÂM THANH (SOUND GARDEN MIXER - GUARDIAN: LYRA)          */}
+        {/* TAB 2: ÂM THANH (SOUND GARDEN MIXER)                          */}
         {/* ============================================================== */}
         {activeTab === "sounds" && (
           <View>
-            {/* Lyra Guardian Header Card */}
-            <View style={[styles.guardianCard, { borderColor: "rgba(56, 189, 248, 0.45)" }]}>
-              <View style={styles.guardianAvatarCol}>
-                <View style={[styles.avatarCircle, { borderColor: "#38bdf8" }]}>
-                  <Text style={styles.avatarEmoji}>🎶</Text>
-                </View>
-                <Text style={[styles.guardianRole, { color: "#38bdf8" }]}>
-                  {locale === "en" ? "Sound Fairy" : "Tiên Thanh Âm"}
-                </Text>
-              </View>
-              <View style={styles.guardianSpeechCol}>
-                <View style={styles.guardianTitleRow}>
-                  <Sparkles size={14} color="#38bdf8" />
-                  <Text style={[styles.guardianName, { color: "#38bdf8" }]}>
-                    {locale === "en" ? "Sound Fairy · Lyra" : "Tiên Nữ Thanh Âm · Lyra"}
-                  </Text>
-                </View>
-                <Text style={styles.guardianSpeechText}>
-                  {locale === "en"
-                    ? "\"Welcome traveler! Here are the soothing sounds you've gathered from the Sound Garden. Layer multiple ambient sounds together or set a sleep timer to drift into calm!\""
-                    : "\"Chào lữ khách! Đây là những bản âm thanh bạn đã thu thập từ Nhà Âm Thanh. Bạn có thể bật cùng lúc nhiều âm thanh để hòa âm thư giãn hoặc hẹn giờ ngủ mang theo nhé!\""}
-                </Text>
-
-                {/* Quick Tools Row: Timer + Mute All */}
-                <View style={styles.quickToolsRow}>
-                  <TouchableOpacity
-                    style={styles.quickToolPill}
-                    onPress={handleCycleSleepTimer}
-                  >
-                    <Clock size={13} color="#38bdf8" />
-                    <Text style={styles.quickToolPillText}>
-                      {sleepTimer
-                        ? (locale === "en" ? `Timer: ${sleepTimer}m` : `Hẹn giờ: ${sleepTimer}p`)
-                        : (locale === "en" ? "Timer: Infinite" : "Hẹn giờ: Vô tận")}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {activeSoundIds.length > 0 && (
-                    <TouchableOpacity
-                      style={[styles.quickToolPill, { borderColor: "#f87171" }]}
-                      onPress={handleMuteAllSounds}
-                    >
-                      <VolumeX size={13} color="#f87171" />
-                      <Text style={[styles.quickToolPillText, { color: "#f87171" }]}>
-                        {locale === "en" ? "Stop All" : "Tắt tất cả"}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-            </View>
-
-            {/* Sound Category Filter Pills */}
-            <View style={styles.filterPillsRow}>
-              {[
-                { id: "all", label: locale === "en" ? `All (${collectedSounds.length})` : `Tất Cả (${collectedSounds.length})` },
-                { id: "nature", label: locale === "en" ? "Nature" : "Thiên Nhiên" },
-                { id: "frequency", label: locale === "en" ? "Brainwaves 432Hz" : "Sóng Não 432Hz" },
-                { id: "hypnosis", label: locale === "en" ? "Hypnosis" : "Thôi Miên" },
-              ].map((pill) => (
+            {/* Compact Quick Tools Row when user already has saved sounds */}
+            {collectedSounds.length > 0 && (
+              <View style={styles.soundBagTopBar}>
                 <TouchableOpacity
-                  key={pill.id}
                   style={[
-                    styles.pillBtn,
-                    soundCategory === pill.id && styles.pillBtnActive,
+                    styles.quickToolPill,
+                    sleepTimer !== null && { borderColor: "#38bdf8", backgroundColor: "rgba(56, 189, 248, 0.14)" },
                   ]}
                   onPress={() => {
                     triggerHaptic();
-                    setSoundCategory(pill.id);
+                    setShowSoundTimerModal(true);
                   }}
                 >
-                  <Text
-                    style={[
-                      styles.pillBtnText,
-                      soundCategory === pill.id && styles.pillBtnTextActive,
-                    ]}
-                  >
-                    {pill.label}
+                  <Clock size={13} color="#38bdf8" />
+                  <Text style={styles.quickToolPillText}>
+                    {soundTimerRemaining !== null && soundTimerRemaining > 0
+                      ? `${locale === "en" ? "Timer" : "Hẹn giờ"}: ${String(Math.floor(soundTimerRemaining / 60)).padStart(2, "0")}:${String(soundTimerRemaining % 60).padStart(2, "0")}`
+                      : sleepTimer
+                      ? (locale === "en" ? `Timer: ${sleepTimer}m` : `Hẹn giờ: ${sleepTimer}p`)
+                      : (locale === "en" ? "Timer: Off" : "Hẹn giờ: Không")}
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
+
+                {sleepTimer !== null && (
+                  <Text style={[styles.quickToolPillText, { color: "#7dd3fc", marginLeft: 4 }]}>
+                    {locale === "en" ? "Active" : "Đang bật"}
+                  </Text>
+                )}
+              </View>
+            )}
+
+            {/* Sound Category Filter Pills (only non-empty categories) */}
+            {collectedSounds.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.soundFilterScroll}
+              >
+                {[
+                  { id: "all", label: locale === "en" ? `All (${collectedSounds.length})` : `Tất cả (${collectedSounds.length})` },
+                  ...(collectedSounds.some((s) => s.category === "nature")
+                    ? [{ id: "nature", label: locale === "en" ? "Nature" : "Thiên nhiên" }]
+                    : []),
+                  ...(collectedSounds.some((s) => s.category === "ambient_noise")
+                    ? [{ id: "ambient_noise", label: locale === "en" ? "Background Noise" : "Tiếng ồn nền" }]
+                    : []),
+                  ...(collectedSounds.some((s) => s.category === "frequency_432")
+                    ? [{ id: "frequency_432", label: locale === "en" ? "432 Hz Music" : "Nhạc 432 Hz" }]
+                    : []),
+                  ...(collectedSounds.some((s) => s.category === "hypnosis")
+                    ? [{ id: "hypnosis", label: locale === "en" ? "Relaxation" : "Thư giãn" }]
+                    : []),
+                ].map((pill) => (
+                  <TouchableOpacity
+                    key={pill.id}
+                    style={[
+                      styles.pillBtn,
+                      soundCategory === pill.id && styles.pillBtnActive,
+                    ]}
+                    onPress={() => {
+                      triggerHaptic();
+                      setSoundCategory(pill.id);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBtnText,
+                        soundCategory === pill.id && styles.pillBtnTextActive,
+                      ]}
+                    >
+                      {pill.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
 
             {/* Sound Tracks List */}
             {filteredSounds.length === 0 ? (
@@ -852,7 +969,7 @@ export default function InventoryScreen() {
                 </Text>
                 <TouchableOpacity
                   style={[styles.emptyToolkitBtn, { backgroundColor: "#38bdf8" }]}
-                  onPress={() => router.push("/(game)/world")}
+                  onPress={() => setShowSoundModal(true)}
                   activeOpacity={0.8}
                 >
                   <Compass size={15} color="#061a15" />
@@ -864,112 +981,108 @@ export default function InventoryScreen() {
             ) : (
               filteredSounds.map((track) => {
               const isPlaying = activeSoundIds.includes(track.id);
-              const volume = soundVolumes[track.id] ?? track.defaultVolume;
+              const volume = soundVolumes[track.id] ?? soundscape.getTrackVolume(track.id) ?? track.defaultVolume;
               const trackName = locale === "en" ? (track.nameEn || track.name) : track.name;
-              const trackCategory = locale === "en" ? (track.categoryLabelEn || track.categoryLabel) : track.categoryLabel;
-              const trackDesc = locale === "en" ? (track.descriptionEn || track.description) : track.description;
+              const rawDesc = locale === "en" ? (track.descriptionEn || "") : (track.description || "");
+              const cleanDesc = rawDesc && !rawDesc.includes(".mp3") && !rawDesc.includes("/") ? rawDesc : "";
 
               return (
                 <View
                   key={track.id}
                   style={[
-                    styles.itemCard,
-                    isPlaying && styles.itemCardSoundPlaying,
+                    styles.compactSoundRow,
+                    isPlaying && styles.compactSoundRowActive,
                   ]}
                 >
-                  <View style={styles.itemHeaderRow}>
-                    <View style={styles.soundEmojiBox}>
-                      <Text style={styles.soundEmoji}>{track.emoji}</Text>
-                    </View>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <View style={styles.itemCategoryRow}>
-                        <Text style={[styles.itemCategoryBadge, { color: "#38bdf8", borderColor: "rgba(56, 189, 248, 0.4)" }]}>
-                          {trackCategory}
-                        </Text>
-                      </View>
-                      <Text style={styles.itemTitle}>{trackName}</Text>
-                      <Text style={styles.itemSubtitle}>{trackDesc}</Text>
-                    </View>
-
-                    {/* Toggle Button */}
-                    <TouchableOpacity
+                  <View style={styles.compactSoundTop}>
+                    <View
                       style={[
-                        styles.soundToggleBtn,
-                        isPlaying && styles.soundToggleBtnActive,
+                        styles.compactSoundEmojiBox,
+                        isPlaying && styles.compactSoundEmojiBoxActive,
                       ]}
-                      onPress={() => handleToggleSound(track.id)}
-                      activeOpacity={0.8}
                     >
-                      {isPlaying ? (
-                        <>
-                          <Volume2 size={15} color="#061a15" />
-                          <Text style={styles.soundToggleBtnTextActive}>
-                            {locale === "en" ? "ON ılılı" : "BẬT ılılı"}
-                          </Text>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={13} color="#38bdf8" />
-                          <Text style={styles.soundToggleBtnText}>
-                            {locale === "en" ? "PLAY" : "BẬT"}
-                          </Text>
-                        </>
+                      <Text style={styles.compactSoundEmoji}>{track.emoji}</Text>
+                    </View>
+                    <View style={styles.compactSoundInfo}>
+                      <Text style={styles.compactSoundTitle} numberOfLines={1}>
+                        {trackName}
+                      </Text>
+                      {cleanDesc.length > 0 && (
+                        <Text style={styles.compactSoundDesc} numberOfLines={1}>
+                          {cleanDesc}
+                        </Text>
                       )}
-                    </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.compactSoundActions}>
+                      <TouchableOpacity
+                        style={styles.compactTrashBtn}
+                        onPress={() => handleRemoveSound(track.id, trackName)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          locale === "en" ? `Remove ${trackName} from Bag` : `Bỏ ${trackName} khỏi Túi Đồ`
+                        }
+                      >
+                        <Trash2 size={15} color="#fda4af" />
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.compactPlayBtn,
+                          isPlaying && styles.compactPlayBtnActive,
+                        ]}
+                        onPress={() => handleToggleSound(track.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          isPlaying
+                            ? locale === "en"
+                              ? `Pause ${trackName}`
+                              : `Tạm dừng ${trackName}`
+                            : locale === "en"
+                            ? `Play ${trackName}`
+                            : `Phát ${trackName}`
+                        }
+                      >
+                        {isPlaying ? (
+                          <Pause size={14} color="#090d1f" fill="#090d1f" />
+                        ) : (
+                          <Play size={14} color="#7dd3fc" fill="#7dd3fc" />
+                        )}
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
-                  {/* Volume Slider & Controls */}
                   {isPlaying && (
-                    <View style={styles.volumeBarRow}>
-                      <Volume2 size={14} color="#38bdf8" />
-                      <Text style={styles.volumeLabel}>
-                        {locale === "en" ? `Volume: ${volume}%` : `Âm lượng: ${volume}%`}
-                      </Text>
-
-                      <View style={styles.volumeStepBtns}>
-                        <TouchableOpacity
-                          style={styles.volStepBtn}
-                          onPress={() => handleVolumeChange(track.id, -10)}
-                        >
-                          <Text style={styles.volStepBtnText}>-</Text>
-                        </TouchableOpacity>
-                        <View style={styles.volTrackLine}>
-                          <View
-                            style={[
-                              styles.volTrackFill,
-                              { width: `${volume}%` },
-                            ]}
-                          />
-                        </View>
-                        <TouchableOpacity
-                          style={styles.volStepBtn}
-                          onPress={() => handleVolumeChange(track.id, 10)}
-                        >
-                          <Text style={styles.volStepBtnText}>+</Text>
-                        </TouchableOpacity>
-                      </View>
+                    <View style={styles.compactVolRow}>
+                      <Volume2 size={13} color="#7dd3fc" />
+                      <TouchableOpacity
+                        style={styles.compactVolBtn}
+                        onPress={() => handleVolumeChange(track.id, -15)}
+                        accessibilityLabel={
+                          locale === "en" ? `Decrease ${trackName} volume` : `Giảm âm lượng ${trackName}`
+                        }
+                      >
+                        <Minus size={12} color="#e2e8f0" />
+                      </TouchableOpacity>
+                      <VolumeSlider
+                        value={volume}
+                        onChange={(v) => handleVolumeSet(track.id, v)}
+                        accessibilityLabel={
+                          locale === "en" ? `${trackName} volume` : `Âm lượng ${trackName}`
+                        }
+                      />
+                      <TouchableOpacity
+                        style={styles.compactVolBtn}
+                        onPress={() => handleVolumeChange(track.id, 15)}
+                        accessibilityLabel={
+                          locale === "en" ? `Increase ${trackName} volume` : `Tăng âm lượng ${trackName}`
+                        }
+                      >
+                        <Plus size={12} color="#e2e8f0" />
+                      </TouchableOpacity>
+                      <Text style={styles.compactVolPct}>{volume}%</Text>
                     </View>
                   )}
-
-                  {track.pubmedOrLore && (
-                    <Text style={styles.soundLoreText}>
-                      💡 {track.pubmedOrLore}
-                    </Text>
-                  )}
-
-                  {/* Remove from Bag Button */}
-                  <View style={styles.cardActionsRow}>
-                    <TouchableOpacity
-                      style={styles.removeBagItemBtn}
-                      onPress={() => handleRemoveSound(track.id, trackName)}
-                      activeOpacity={0.8}
-                    >
-                      <Trash2 size={12} color="#94a3b8" />
-                      <Text style={styles.removeBagItemBtnText}>
-                        {locale === "en" ? "Remove from Bag" : "Bỏ Khỏi Túi Đồ"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
                 </View>
               );
             })
@@ -1121,7 +1234,7 @@ export default function InventoryScreen() {
                 </Text>
                 <TouchableOpacity
                   style={[styles.emptyToolkitBtn, { backgroundColor: "#a78bfa" }]}
-                  onPress={() => router.push("/(game)/world")}
+                  onPress={() => setShowZenBreathModal(true)}
                   activeOpacity={0.8}
                 >
                   <Compass size={15} color="#061a15" />
@@ -1204,13 +1317,28 @@ export default function InventoryScreen() {
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={styles.addBreathJourneyBtn}
+                        style={[
+                          styles.addBreathJourneyBtn,
+                          isBreathInJourney(exercise) && styles.alreadyInJourneyBtn,
+                        ]}
                         onPress={() => handleAddBreathToJourney(exercise)}
+                        disabled={isBreathInJourney(exercise)}
                       >
-                        <Plus size={14} color="#a78bfa" />
-                        <Text style={styles.addBreathJourneyBtnText}>
-                          {locale === "en" ? "Journey" : "Hành Trình"}
-                        </Text>
+                        {isBreathInJourney(exercise) ? (
+                          <>
+                            <CheckCircle2 size={13} color="#34d399" />
+                            <Text style={styles.alreadyInJourneyBtnText}>
+                              {locale === "en" ? "In Journey ✓" : "Đã có ✓"}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={14} color="#a78bfa" />
+                            <Text style={styles.addBreathJourneyBtnText}>
+                              {locale === "en" ? "Journey" : "Hành Trình"}
+                            </Text>
+                          </>
+                        )}
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -1240,11 +1368,11 @@ export default function InventoryScreen() {
       {activeSoundIds.length > 0 && (
         <View style={styles.masterPlaybackBar}>
           <View style={styles.masterPlaybackLeft}>
-            <Sparkles size={16} color="#38bdf8" />
-            <Text style={styles.masterPlaybackText}>
+            <Sparkles size={15} color="#38bdf8" />
+            <Text style={styles.masterPlaybackText} numberOfLines={1}>
               {locale === "en"
-                ? `Playing ${activeSoundIds.length} ambient sound${activeSoundIds.length > 1 ? "s" : ""} 🎵`
-                : `Đang phát ${activeSoundIds.length} âm thanh song song 🎵`}
+                ? `Playing ${activeSoundIds.length} sound${activeSoundIds.length > 1 ? "s" : ""}`
+                : `Đang phát · ${activeSoundIds.length} âm thanh`}
             </Text>
           </View>
           <TouchableOpacity
@@ -1258,6 +1386,95 @@ export default function InventoryScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Destination modals opened directly from empty state buttons */}
+      <HerbalGardenModal
+        visible={showHerbalModal}
+        onClose={() => {
+          setShowHerbalModal(false);
+          refreshWorld();
+        }}
+      />
+      <SoundGardenModal
+        visible={showSoundModal}
+        onClose={() => {
+          setShowSoundModal(false);
+          refreshWorld();
+        }}
+      />
+      <ZenBreathModal
+        visible={showZenBreathModal}
+        onAwardExp={(amount) => {
+          void awardExp(amount);
+        }}
+        onClose={() => {
+          setShowZenBreathModal(false);
+          refreshWorld();
+        }}
+      />
+
+      {/* Sleep Timer Picker Modal for Saved Sounds */}
+      <Modal
+        visible={showSoundTimerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSoundTimerModal(false)}
+      >
+        <View style={styles.timerModalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowSoundTimerModal(false)}
+          />
+          <View style={styles.timerModalCard}>
+            <View style={styles.timerModalHeader}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Clock size={16} color="#7dd3fc" />
+                <Text style={styles.timerModalTitle}>
+                  {locale === "en" ? "Sleep Timer" : "Hẹn giờ tắt âm thanh"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowSoundTimerModal(false)}
+                accessibilityLabel={locale === "en" ? "Close timer" : "Đóng hẹn giờ"}
+              >
+                <X size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.timerModalGrid}>
+              {[
+                { minutes: 15, vi: "15 phút", en: "15 min" },
+                { minutes: 30, vi: "30 phút", en: "30 min" },
+                { minutes: 45, vi: "45 phút", en: "45 min" },
+                { minutes: 60, vi: "1 giờ", en: "1 hour" },
+                { minutes: 90, vi: "1 giờ 30 phút", en: "1h 30m" },
+                { minutes: null, vi: "Không hẹn giờ", en: "No timer" },
+              ].map((opt) => {
+                const selected = sleepTimer === opt.minutes;
+                return (
+                  <TouchableOpacity
+                    key={String(opt.minutes)}
+                    style={[
+                      styles.timerOptionCard,
+                      selected && styles.timerOptionCardActive,
+                    ]}
+                    onPress={() => handleSelectSleepTimer(opt.minutes)}
+                  >
+                    <Text
+                      style={[
+                        styles.timerOptionCardText,
+                        selected && styles.timerOptionCardTextActive,
+                      ]}
+                    >
+                      {locale === "en" ? opt.en : opt.vi}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1273,7 +1490,7 @@ const styles = StyleSheet.create({
   },
   toastBox: {
     position: "absolute",
-    top: 60,
+    top: 158,
     left: 16,
     right: 16,
     zIndex: 999,
@@ -1598,10 +1815,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
   },
+  alreadyInJourneyBtn: {
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    borderWidth: 1.5,
+    borderColor: "rgba(52, 211, 153, 0.6)",
+  },
   addToJourneyBtnText: {
     fontFamily: fonts.uiBold,
     fontSize: 11.5,
     color: "#061a15",
+    fontWeight: "800",
+  },
+  alreadyInJourneyBtnText: {
+    fontFamily: fonts.uiBold,
+    fontSize: 11.5,
+    color: "#34d399",
     fontWeight: "800",
   },
   expandToggleBtn: {
@@ -1731,11 +1959,22 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     marginTop: 6,
   },
+  soundBagTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  soundFilterScroll: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingBottom: 10,
+  },
   masterPlaybackBar: {
-    position: "absolute",
-    bottom: 68,
-    left: 74,
-    right: 14,
+    marginLeft: 76,
+    marginRight: 12,
+    marginBottom: 8,
     backgroundColor: "rgba(6, 26, 21, 0.96)",
     borderWidth: 1.5,
     borderColor: "#38bdf8",
@@ -1749,14 +1988,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.6,
     shadowRadius: 10,
     elevation: 20,
-    zIndex: 999,
   },
   masterPlaybackLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    marginRight: 8,
   },
   masterPlaybackText: {
+    flexShrink: 1,
     fontFamily: fonts.uiBold,
     fontSize: 12,
     color: "#e0f2fe",
@@ -2007,5 +2249,154 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#fca5a5",
     fontWeight: "700",
+  },
+  compactSoundRow: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    backgroundColor: "#0c152b",
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.14)",
+    marginBottom: 8,
+    gap: 8,
+  },
+  compactSoundRowActive: {
+    backgroundColor: "#142042",
+    borderColor: "rgba(56, 189, 248, 0.5)",
+  },
+  compactSoundTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  compactSoundEmojiBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: "rgba(148, 163, 184, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactSoundEmojiBoxActive: {
+    backgroundColor: "rgba(56, 189, 248, 0.18)",
+  },
+  compactSoundEmoji: {
+    fontSize: 19,
+  },
+  compactSoundInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  compactSoundTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#f8fafc",
+  },
+  compactSoundDesc: {
+    fontSize: 11.5,
+    color: "#94a3b8",
+  },
+  compactSoundActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  compactTrashBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(244, 63, 94, 0.12)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactPlayBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(56, 189, 248, 0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(125, 211, 252, 0.35)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactPlayBtnActive: {
+    backgroundColor: "#38bdf8",
+    borderColor: "#38bdf8",
+  },
+  compactVolRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(148, 163, 184, 0.1)",
+  },
+  compactVolBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: "rgba(148, 163, 184, 0.14)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactVolPct: {
+    width: 34,
+    textAlign: "right",
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#94a3b8",
+  },
+  timerModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(5, 8, 22, 0.78)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  timerModalCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: "#1b284d",
+    borderRadius: radius.xl,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: "rgba(125, 211, 252, 0.55)",
+  },
+  timerModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  timerModalTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#f8fafc",
+  },
+  timerModalGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  timerOptionCard: {
+    width: "48%",
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    backgroundColor: "#1a2548",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.14)",
+  },
+  timerOptionCardActive: {
+    backgroundColor: "#38bdf8",
+    borderColor: "#38bdf8",
+  },
+  timerOptionCardText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#e2e8f0",
+  },
+  timerOptionCardTextActive: {
+    color: "#090d1f",
   },
 });

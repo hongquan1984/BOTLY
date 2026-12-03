@@ -160,7 +160,7 @@ export function MascotSprout({
             source={spriteSource}
             style={{ width: size, height: size }}
             contentFit="contain"
-            transition={200}
+            transition={0}
           />
         </Animated.View>
       </TouchableOpacity>

@@ -1,0 +1,16 @@
+{
+  "economy": {
+    "coins": 140,
+    "xpTotal": 250,
+    "ledgerRevision": 45
+  },
+  "lastEffects": [
+    { "type": "coin_ledger", "resourceId": "tea_tia_to", "quantity": 20, "ledgerEntryId": "coin-ledger-0001" }
+  ],
+  "rules": {
+    "coinSource": "shared-server-ledger",
+    "xpSource": "shared-server-event-ledger",
+    "clientMayMutateBalance": false,
+    "gardenMayCreateWallet": false
+  }
+}

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Animated,
   View,
   Text,
   ScrollView,
@@ -13,6 +14,7 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import Svg, { Path } from "react-native-svg";
 import * as Haptics from "expo-haptics";
@@ -32,11 +34,13 @@ import {
 } from "lucide-react-native";
 import { colors, fonts, spacing, radius } from "@/theme";
 import { t, useLocale } from "@/localization";
+import { JOURNEY_SCREEN_TEXT, pickLocale } from "@/localization/worldAndScreens";
 import { TopHud } from "@/components/common/TopHud";
 import { HabitIconBox } from "@/components/game/HabitIconBox";
 import { ExpGain } from "@/components/game/ExpGain";
 import { useAuth } from "@/hooks/useAuth";
 import { useWorld, getLocalizedGoal } from "@/hooks/useWorld";
+import { useFirstLoopStep, setFirstLoopStep } from "@/modules/tour/firstLoopService";
 import {
   AiSuggestedGoal,
   buildDiscoveryProfile,
@@ -98,11 +102,11 @@ const QUICK_HABIT_PRESETS = [
 ];
 
 const QUICK_HABIT_PRESETS_EN = [
-  { title: "Drink warm water after waking", category: "Nutrition" },
-  { title: "Practice 4-7-8 breathing before bed", category: "Relaxation" },
-  { title: "Take a gentle 20-minute walk after dinner", category: "Movement" },
-  { title: "Turn off screens 30 minutes before bed", category: "Sleep" },
-  { title: "Add more leafy greens to each meal", category: "Nutrition" },
+  { title: "Drink warm water after waking", category: "Nutrition", unit: "warm glass" },
+  { title: "Practice 4-7-8 breathing before bed", category: "Relaxation", unit: "min" },
+  { title: "Take a gentle 20-minute walk after dinner", category: "Movement", unit: "min" },
+  { title: "Turn off screens 30 minutes before bed", category: "Sleep", unit: "min" },
+  { title: "Add more leafy greens to each meal", category: "Nutrition", unit: "meals" },
 ] as const;
 
 const TRAIL_WAVE_OFFSETS = [5, -5, 4, -4, 3, -5, 0];
@@ -124,6 +128,8 @@ function buildSmoothTrailPath(pts: { x: number; y: number }[]): string {
  */
 export default function JourneyScreen() {
   const { locale, strings } = useLocale();
+  const router = useRouter();
+  const firstLoopStep = useFirstLoopStep();
   const { height: screenHeight } = useWindowDimensions();
   const isCompactViewport = screenHeight < 480;
   const { isAuthenticated } = useAuth();
@@ -135,10 +141,15 @@ export default function JourneyScreen() {
     loading,
     refreshing,
     todayCheckin,
+    checkinHistory,
     refreshWorld,
     addHabit,
+    awardExp,
     toggleGoalStatus,
+    activateRestDay,
   } = useWorld(isAuthenticated);
+
+  const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -155,31 +166,190 @@ export default function JourneyScreen() {
   const [aiPresets, setAiPresets] = useState<AiSuggestedGoal[]>([]);
   const [aiSuggestLoading, setAiSuggestLoading] = useState(false);
   const [aiSuggestFocus, setAiSuggestFocus] = useState<string | null>(null);
+  const [introPhase, setIntroPhase] = useState<"pick_lumi" | "add_custom" | "go_checkin">("pick_lumi");
+  const [introAiGoals, setIntroAiGoals] = useState<AiSuggestedGoal[]>([]);
+  const [introAiLoading, setIntroAiLoading] = useState(false);
+  const [introSelectedMap, setIntroSelectedMap] = useState<Record<string, boolean>>({});
+  const [introModeMap, setIntroModeMap] = useState<Record<string, "A" | "B">>({});
+  const [introSavingSuggestions, setIntroSavingSuggestions] = useState(false);
+  const [introSkipWarning, setIntroSkipWarning] = useState<string | null>(null);
+
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (firstLoopStep === "journey_intro") {
+      setIntroPhase("pick_lumi");
+      setIntroSkipWarning(null);
+    }
+  }, [firstLoopStep]);
+
+  useEffect(() => {
+    if (firstLoopStep !== "journey_intro" && firstLoopStep !== "checkin") return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1, duration: 480, useNativeDriver: false }),
+        Animated.timing(pulseAnim, { toValue: 0, duration: 480, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [firstLoopStep, pulseAnim]);
+
+  useEffect(() => {
+    if (firstLoopStep !== "journey_intro" || introAiGoals.length > 0) return;
+    let cancelled = false;
+    setIntroAiLoading(true);
+    void (async () => {
+      try {
+        const saved = await loadSavedStarterProfile();
+        const { profile, requestQuestId } = saved
+          ? {
+              profile: saved.profile,
+              requestQuestId:
+                saved.profile.adaptiveDiscovery.focusId === "sleep" ? "sleep-better" : "health-concern",
+            }
+          : buildDiscoveryProfile({
+              selectedConcerns: ["general"],
+              primaryConcernId: "general",
+              concernNote: "",
+              selectedFactors: [],
+              factorNote: "",
+              locale,
+            });
+        const res = await requestWellnessAdvisor(profile, requestQuestId, locale);
+        if (cancelled) return;
+        const topGoals = res.goals.slice(0, 3);
+        setIntroAiGoals(topGoals);
+        const sel: Record<string, boolean> = {};
+        const modes: Record<string, "A" | "B"> = {};
+        topGoals.forEach((g, idx) => {
+          sel[g.goalId] = idx < 2;
+          modes[g.goalId] = "A";
+        });
+        setIntroSelectedMap(sel);
+        setIntroModeMap(modes);
+      } finally {
+        if (!cancelled) setIntroAiLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [firstLoopStep, introAiGoals.length, locale]);
+
+  const pulseBorderColor = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#10b981", "#fde047"],
+  });
+  const pulseHaloScale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.03],
+  });
+  const pulseHaloOpacity = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 1],
+  });
+  const pulseBgColor = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["rgba(251, 191, 36, 0.14)", "rgba(251, 191, 36, 0.34)"],
+  });
+  const pulseScale = pulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.04],
+  });
 
   // Show saved items automatically whenever any item exists in Saved for Later, or when user opens drawer
   const isSavedDrawerOpen = savedGoals.length > 0 || savedExpandedManual;
 
-  // Build 7-day past rune milestone trail
+  // Build 7-day past rune milestone trail from real checkinHistory
+  const moodEmojiMap: Record<string, { emoji: string; vi: string; en: string }> = {
+    energized: { emoji: "⚡", vi: "Tỉnh táo", en: "Energized" },
+    slept_well: { emoji: "😴", vi: "Ngủ ổn", en: "Slept well" },
+    okay: { emoji: "😐", vi: "Bình thường", en: "Okay" },
+    tired: { emoji: "😮‍💨", vi: "Hơi mệt", en: "Tired" },
+  };
+
+  const historyByDate = new Map(checkinHistory.map((item) => [item.localDate, item]));
+  const totalActiveCount = Math.max(1, activeGoals.length);
+
   const timelineDays = Array.from({ length: 7 }, (_, i) => {
     const offset = i - 6;
     const d = new Date();
     d.setDate(d.getDate() + offset);
+    const localDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
     const dayLabelsVi = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
     const dayLabelsEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const dayLabels = locale === "en" ? dayLabelsEn : dayLabelsVi;
     const isToday = offset === 0;
-    const completed = isToday ? !!todayCheckin?.submitted : offset >= -2;
+    const entry = historyByDate.get(localDate) ?? (isToday && todayCheckin?.submitted ? todayCheckin : undefined);
+    const restDay = Boolean(entry?.restDay);
+    const completed = Boolean(entry?.submitted && !restDay);
+    const doneIds = Object.entries(entry?.statuses ?? {})
+      .filter(([, st]) => st === "done")
+      .map(([id]) => id);
+    const pct = restDay
+      ? 55
+      : completed
+        ? Math.max(25, Math.min(100, Math.round((doneIds.length / totalActiveCount) * 100)))
+        : 0;
     return {
       key: `day-${offset}`,
+      localDate,
+      fullDateLabel: `${dayLabels[d.getDay()]} (${d.getDate()}/${d.getMonth() + 1})`,
       label: isToday ? (locale === "en" ? "Today" : "Hôm nay") : dayLabels[d.getDay()],
       dayNum: d.getDate(),
       isToday,
       completed,
+      restDay,
+      mood: entry?.mood ?? null,
+      note: entry?.note ?? "",
+      doneIds,
+      pct,
       waveY: TRAIL_WAVE_OFFSETS[i] ?? 0,
       svgX: 25 + i * 50,
       svgY: 23 + (TRAIL_WAVE_OFFSETS[i] ?? 0),
     };
   });
+
+  const maintainedDays = timelineDays.filter((d) => d.completed || d.restDay).length;
+  const shieldsUsed = timelineDays.filter((d) => d.restDay).length;
+  const shieldsLeft = Math.max(0, 1 - shieldsUsed);
+  const selectedDay = timelineDays.find((d) => d.localDate === selectedDayDate) ?? null;
+
+  // Compute concise 1-line weekly insight from real history
+  const weeklyInsight = (() => {
+    const checkinsWithMood = timelineDays.filter((d) => d.completed && d.mood);
+    if (maintainedDays < 3) {
+      return locale === "en"
+        ? `Check in ${Math.max(1, 3 - maintainedDays)} more day(s) so Lumi can spot your weekly pattern.`
+        : `Check-in thêm ${Math.max(1, 3 - maintainedDays)} ngày nữa để Lumi tổng kết xu hướng tuần của bạn.`;
+    }
+    const positiveCountByHabit: Record<string, number> = {};
+    checkinsWithMood.forEach((d) => {
+      if (d.mood === "energized" || d.mood === "slept_well") {
+        d.doneIds.forEach((id) => {
+          positiveCountByHabit[id] = (positiveCountByHabit[id] ?? 0) + 1;
+        });
+      }
+    });
+    const topHabitEntry = Object.entries(positiveCountByHabit).sort((a, b) => b[1] - a[1])[0];
+    if (topHabitEntry) {
+      const topGoal = activeGoals.find((g) => g.id === topHabitEntry[0]);
+      if (topGoal) {
+        return locale === "en"
+          ? `On days you did "${topGoal.title}", you felt Energized / Slept well more often.`
+          : `Những hôm bạn "${topGoal.title}", tỷ lệ chọn Tỉnh táo / Ngủ ổn cao hơn.`;
+      }
+    }
+    return locale === "en"
+      ? `You kept up ${maintainedDays}/7 days this week — steady progress!`
+      : `Bạn đã duy trì ${maintainedDays}/7 ngày trong tuần này — rất đều đặn!`;
+  })();
 
   const fullTrailPathD = buildSmoothTrailPath(
     timelineDays.map((d) => ({ x: d.svgX, y: d.svgY }))
@@ -259,7 +429,7 @@ export default function JourneyScreen() {
 
   const handleSaveHabit = async () => {
     if (!newTitle.trim()) {
-      setHabitFormError("Vui lòng nhập tên thói quen sống khỏe của bạn.");
+      setHabitFormError(pickLocale(locale, JOURNEY_SCREEN_TEXT.errEmptyTitle));
       return;
     }
     setHabitFormError(null);
@@ -270,22 +440,32 @@ export default function JourneyScreen() {
       await addHabit({
         title: newTitle.trim(),
         category: newCategory,
-        target: "Hằng ngày",
-        unit: "mục tiêu",
+        target: pickLocale(locale, JOURNEY_SCREEN_TEXT.defaultTarget),
+        unit: pickLocale(locale, JOURNEY_SCREEN_TEXT.defaultUnit),
         daysPerWeek: 7,
-        expValue: 15,
-        description: `Thói quen "${newTitle.trim()}" rèn luyện đều đặn hằng ngày.`,
-        evidence: "Người dùng tự thiết lập",
+        expValue: 20,
+        description: JOURNEY_SCREEN_TEXT.defaultDesc(newTitle.trim(), locale),
+        evidence: pickLocale(locale, JOURNEY_SCREEN_TEXT.defaultEvidence),
       });
 
+      void awardExp(20);
       setModalVisible(false);
       setNewTitle("");
       setHabitFormError(null);
       setExpNotice({ visible: true, amount: 20 });
-      setHabitToast("Đã thêm thói quen mới vào Hành Trình (+20 EXP)!");
+      setHabitToast(pickLocale(locale, JOURNEY_SCREEN_TEXT.toastAdded));
+      if (firstLoopStep === "journey_intro") {
+        setIntroSkipWarning(null);
+        setIntroPhase("go_checkin");
+        void setFirstLoopStep("checkin").then(() => {
+          setTimeout(() => {
+            router.replace("/(game)/world");
+          }, 120);
+        });
+      }
       setTimeout(() => setHabitToast(null), 4000);
     } catch (err: any) {
-      setHabitFormError(err.message || "Không thể lưu thói quen.");
+      setHabitFormError(err.message || pickLocale(locale, JOURNEY_SCREEN_TEXT.errSaveFailed));
     } finally {
       setAdding(false);
     }
@@ -312,6 +492,339 @@ export default function JourneyScreen() {
         }
       >
         <View style={[styles.pageContainer, isCompactViewport && { gap: 8 }]}>
+          {(firstLoopStep === "journey_intro" || firstLoopStep === "checkin") && (
+            <View
+              style={{
+                backgroundColor: "#0f3d30",
+                borderRadius: 18,
+                borderWidth: 2,
+                borderColor: "#fde047",
+                padding: 16,
+                gap: 12,
+                shadowColor: "#fbbf24",
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: 0.6,
+                shadowRadius: 12,
+                elevation: 8,
+              }}
+            >
+              <Animated.View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: -6,
+                  bottom: -6,
+                  left: -6,
+                  right: -6,
+                  borderRadius: 23,
+                  borderWidth: 2.5,
+                  borderColor: "#fde047",
+                  opacity: pulseHaloOpacity,
+                  transform: [{ scale: pulseHaloScale }],
+                }}
+              />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Image
+                  source={require("../../assets/game/characters/healthclues-sprout-rabbit-wave.png")}
+                  style={{ width: 54, height: 54 }}
+                  contentFit="contain"
+                  transition={0}
+                />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 11.5, color: "#fde047", letterSpacing: 0.7 }}>
+                    {firstLoopStep === "checkin" || introPhase === "go_checkin"
+                      ? locale === "en"
+                        ? "✨ LUMI · STEP 3: TAP 'QUESTS' TO CHECK IN!"
+                        : "✨ LUMI · BƯỚC 3: BẤM 'NHIỆM VỤ' ĐỂ CHECK-IN!"
+                      : introPhase === "add_custom"
+                        ? locale === "en"
+                          ? "✨ LUMI · STEP 2: ADD YOUR OWN HABIT (OPTIONAL)"
+                          : "✨ LUMI · BƯỚC 2: THÊM THÓI QUEN MỚI (TÙY CHỌN)"
+                        : locale === "en"
+                          ? "✨ LUMI · STEP 1: PICK LUMI'S SUGGESTIONS"
+                          : "✨ LUMI · BƯỚC 1: CHỌN GỢI Ý CỦA LUMI"}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 13.5, color: "#ffffff", lineHeight: 19 }}>
+                    {firstLoopStep === "checkin" || introPhase === "go_checkin"
+                      ? locale === "en"
+                        ? "Awesome! Now tap the glowing 'Quests' tab below (or the button below) to do your first Check-in for +10 Coins!"
+                        : "Tuyệt vời! Giờ bấm vào tab 'Nhiệm Vụ' đang nhấp nháy ở thanh dưới (hoặc nút bên dưới) để Check-in nhận +10 Xu nhé!"
+                      : introPhase === "add_custom"
+                        ? locale === "en"
+                          ? "Want to add a custom habit? Tap the glowing '+ Add Habit' button below, or tap Skip!"
+                          : "Bạn muốn tự thêm 1 thói quen riêng không? Bấm nút '+ Thêm Mới' đang nhấp nháy bên dưới, hoặc bấm 'Bỏ qua'!"
+                        : locale === "en"
+                          ? "Tick the habits Lumi suggested for your goal (or tap Skip to add your own):"
+                          : "Tick chọn các thói quen Lumi gợi ý theo vấn đề của bạn (hoặc bấm 'Bỏ qua' để tự thêm):"}
+                  </Text>
+                </View>
+              </View>
+
+              {firstLoopStep === "journey_intro" && introPhase === "pick_lumi" && (
+                <View style={{ gap: 8 }}>
+                  {introAiLoading ? (
+                    <View style={{ paddingVertical: 14, alignItems: "center", gap: 6 }}>
+                      <ActivityIndicator color="#fde047" />
+                      <Text style={{ fontFamily: fonts.uiMedium, fontSize: 12, color: "#cbd5e1" }}>
+                        {locale === "en" ? "Lumi is preparing suggestions..." : "Lumi đang chuẩn bị gợi ý cho bạn..."}
+                      </Text>
+                    </View>
+                  ) : (
+                    introAiGoals.map((g) => {
+                      const isTicked = !!introSelectedMap[g.goalId];
+                      const activeMode = introModeMap[g.goalId] ?? "A";
+                      const titleText = locale === "en" ? g.title.en : g.title.vi;
+                      const optAText = locale === "en" ? g.optionA.title.en : g.optionA.title.vi;
+                      const optBText = locale === "en" ? g.optionB.title.en : g.optionB.title.vi;
+                      return (
+                        <View
+                          key={g.goalId}
+                          style={{
+                            backgroundColor: isTicked ? "rgba(16, 185, 129, 0.16)" : "rgba(15, 23, 42, 0.45)",
+                            borderRadius: 12,
+                            borderWidth: 1.5,
+                            borderColor: isTicked ? "#34d399" : "rgba(148, 163, 184, 0.3)",
+                            padding: 10,
+                            gap: 8,
+                          }}
+                        >
+                          <TouchableOpacity
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: isTicked }}
+                            onPress={() => {
+                              triggerHaptic();
+                              setIntroSelectedMap((prev) => ({ ...prev, [g.goalId]: !prev[g.goalId] }));
+                            }}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+                          >
+                            <Animated.View
+                              style={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: 7,
+                                borderWidth: 2,
+                                borderColor: pulseBorderColor,
+                                backgroundColor: isTicked ? "#10b981" : pulseBgColor,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              {isTicked && <Check size={14} color="#052e16" strokeWidth={3} />}
+                            </Animated.View>
+                            <Text style={{ flex: 1, fontFamily: fonts.uiBold, fontSize: 13.5, color: "#f8fafc" }}>
+                              {titleText}
+                            </Text>
+                            <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 11, color: "#fde047" }}>+10 EXP</Text>
+                          </TouchableOpacity>
+
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingLeft: 34 }}>
+                            <TouchableOpacity
+                              onPress={() => {
+                                triggerHaptic();
+                                setIntroSelectedMap((prev) => ({ ...prev, [g.goalId]: true }));
+                                setIntroModeMap((prev) => ({ ...prev, [g.goalId]: "A" }));
+                              }}
+                              style={{
+                                paddingHorizontal: 9,
+                                paddingVertical: 4,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: activeMode === "A" ? "#34d399" : "rgba(148,163,184,0.3)",
+                                backgroundColor: activeMode === "A" ? "rgba(16,185,129,0.22)" : "transparent",
+                              }}
+                            >
+                              <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 11.5, color: "#d1fae5" }}>
+                                {locale === "en" ? `Starter: ${optAText}` : `Khởi Động: ${optAText}`}
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => {
+                                triggerHaptic();
+                                setIntroSelectedMap((prev) => ({ ...prev, [g.goalId]: true }));
+                                setIntroModeMap((prev) => ({ ...prev, [g.goalId]: "B" }));
+                              }}
+                              style={{
+                                paddingHorizontal: 9,
+                                paddingVertical: 4,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: activeMode === "B" ? "#fbbf24" : "rgba(148,163,184,0.3)",
+                                backgroundColor: activeMode === "B" ? "rgba(251,191,36,0.2)" : "transparent",
+                              }}
+                            >
+                              <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 11.5, color: "#fef08a" }}>
+                                {locale === "en" ? `Boost: ${optBText}` : `Bứt Phá: ${optBText}`}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="journey-intro-confirm-lumi-btn"
+                      disabled={introSavingSuggestions || introAiLoading}
+                      onPress={async () => {
+                        triggerSuccessHaptic();
+                        setIntroSavingSuggestions(true);
+                        try {
+                          const existingTitles = new Set(activeGoals.map((g) => g.title.trim().toLowerCase()));
+                          const chosen = introAiGoals.filter((g) => introSelectedMap[g.goalId]);
+                          for (const g of chosen) {
+                            const titleText = locale === "en" ? g.title.en : g.title.vi;
+                            if (existingTitles.has(titleText.trim().toLowerCase())) continue;
+                            const mode = introModeMap[g.goalId] ?? "A";
+                            const opt = mode === "B" ? g.optionB : g.optionA;
+                            await addHabit({
+                              title: titleText,
+                              category: g.category || (locale === "en" ? "Lifestyle" : "Lối Sống"),
+                              target: locale === "en" ? opt.title.en : opt.title.vi,
+                              unit: locale === "en" ? "daily" : "hằng ngày",
+                              daysPerWeek: 7,
+                              expValue: 10,
+                              description: locale === "en" ? g.relevanceReason.en : g.relevanceReason.vi,
+                              evidence: "Lumi Onboarding Suggestion",
+                            });
+                          }
+                          setIntroSkipWarning(null);
+                          setIntroPhase("add_custom");
+                        } finally {
+                          setIntroSavingSuggestions(false);
+                        }
+                      }}
+                      style={{
+                        backgroundColor: "#fbbf24",
+                        borderRadius: 11,
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 12.5, color: "#0f172a" }}>
+                        {introSavingSuggestions
+                          ? (locale === "en" ? "Saving..." : "Đang lưu...")
+                          : (locale === "en" ? "Confirm Selected →" : "Xác nhận gợi ý đã chọn →")}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="journey-intro-skip-lumi-btn"
+                      onPress={() => {
+                        triggerHaptic();
+                        setIntroSkipWarning(null);
+                        setIntroPhase("add_custom");
+                      }}
+                      style={{
+                        backgroundColor: "rgba(255,255,255,0.08)",
+                        borderWidth: 1,
+                        borderColor: "rgba(255,255,255,0.28)",
+                        borderRadius: 11,
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: "#e2e8f0" }}>
+                        {locale === "en" ? "Skip" : "Bỏ qua"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {firstLoopStep === "journey_intro" && introPhase === "add_custom" && (
+                <View style={{ gap: 8 }}>
+                  {introSkipWarning && (
+                    <View
+                      style={{
+                        backgroundColor: "rgba(245, 158, 11, 0.18)",
+                        borderWidth: 1,
+                        borderColor: "#f59e0b",
+                        borderRadius: 10,
+                        padding: 10,
+                        gap: 6,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 12, color: "#fef3c7", lineHeight: 17 }}>
+                        {introSkipWarning}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setIntroSkipWarning(null);
+                          setIntroPhase("pick_lumi");
+                        }}
+                      >
+                        <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 12, color: "#fde047" }}>
+                          {locale === "en" ? "← Back to Lumi's suggestions" : "← Quay lại chọn gợi ý Lumi"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="journey-intro-skip-add-btn"
+                      onPress={() => {
+                        triggerHaptic();
+                        if (activeGoals.length === 0) {
+                          setIntroSkipWarning(
+                            locale === "en"
+                              ? "You need at least 1 habit to Check-in today (you can delete or edit anytime). Tap '+ Add Habit' below or pick 1 Lumi suggestion!"
+                              : "Cần ít nhất 1 thói quen để Check-in hôm nay (sau này bạn xóa/bỏ theo dõi lúc nào cũng được). Hãy bấm '+ Thêm Mới' bên dưới hoặc chọn 1 gợi ý của Lumi nhé!"
+                          );
+                          return;
+                        }
+                        setIntroSkipWarning(null);
+                        setIntroPhase("go_checkin");
+                        void setFirstLoopStep("checkin").then(() => {
+                          router.replace("/(game)/world");
+                        });
+                      }}
+                      style={{
+                        backgroundColor: "rgba(255,255,255,0.1)",
+                        borderWidth: 1,
+                        borderColor: "rgba(255,255,255,0.32)",
+                        borderRadius: 11,
+                        paddingVertical: 9,
+                        paddingHorizontal: 14,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: "#f8fafc" }}>
+                        {locale === "en" ? "Skip & Go to Check-in →" : "Bỏ qua & Sang Check-in →"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {(firstLoopStep === "checkin" || introPhase === "go_checkin") && (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="journey-intro-checkin-btn"
+                    onPress={() => {
+                      void setFirstLoopStep("checkin").then(() => {
+                        router.replace("/(game)/world");
+                      });
+                    }}
+                    style={{
+                      backgroundColor: "#fbbf24",
+                      borderRadius: 11,
+                      paddingVertical: 10,
+                      paddingHorizontal: 15,
+                    }}
+                  >
+                    <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 13, color: "#0f172a" }}>
+                      {locale === "en" ? "Go to Shortcuts → Quests (+10 Coins) →" : "Mở Lối tắt → Nhiệm Vụ Check-in (+10 Xu) →"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
           {/* Wooden-Brass Adventure Signboard Header with Lumi Crest */}
           <View style={[styles.signboardCard, isCompactViewport && { paddingVertical: 7, gap: 10 }]}>
             <View style={[styles.rivet, styles.rivetTL]} />
@@ -352,72 +865,68 @@ export default function JourneyScreen() {
             </View>
           )}
 
-          {/* 7-Day Winding Rune Trail Card */}
-          <View style={styles.trailCard}>
-            <View style={styles.trailTitleTag}>
-              <Text style={styles.trailTitleTagText}>{locale === "en" ? "7-Day Journal" : "Nhật Ký 7 Ngày"}</Text>
+          {/* 7-Day Winding Rune Trail Card removed per user request — Tổng Kết Tuần Này below covers the 7-day view */}
+
+          {/* Compact Weekly Summary Card */}
+          <View style={styles.weeklyCard}>
+            <View style={styles.weeklyHeaderRow}>
+              <Text style={styles.weeklyTitle}>
+                {locale === "en" ? "📊 Weekly Summary" : "📊 Tổng Kết Tuần Này"}
+              </Text>
+              <TouchableOpacity
+                style={styles.shieldPill}
+                activeOpacity={0.75}
+                disabled={shieldsLeft <= 0}
+                onPress={() => {
+                  const todayKey = timelineDays.find((d) => d.isToday)?.localDate;
+                  if (todayKey && shieldsLeft > 0) {
+                    triggerHaptic();
+                    void activateRestDay(todayKey);
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="use-streak-shield-btn"
+              >
+                <Text style={styles.shieldPillText}>
+                  {locale === "en" ? `🛡 Shield: ${shieldsLeft}/1` : `🛡 Khiên nghỉ: ${shieldsLeft}/1`}
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.trailPathContainer}>
-              <Svg
-                style={styles.trailCurveSvg}
-                viewBox="0 0 350 48"
-                preserveAspectRatio="none"
-                pointerEvents="none"
-              >
-                <Path
-                  d={fullTrailPathD}
-                  stroke="rgba(212, 168, 79, 0.45)"
-                  strokeWidth="2.5"
-                  strokeDasharray="5, 4"
-                  fill="none"
-                />
-                {completedTrailPathD !== "" && (
-                  <Path
-                    d={completedTrailPathD}
-                    stroke="#34d399"
-                    strokeWidth="2.8"
-                    fill="none"
-                    opacity={0.85}
-                  />
-                )}
-              </Svg>
-              <View style={styles.trailNodesRow}>
-                {timelineDays.map((day) => (
-                  <View
-                    key={day.key}
-                    style={[styles.trailNodeWrap, { transform: [{ translateY: day.waveY }] }]}
-                  >
+            <Text style={styles.weeklyRateText}>
+              {locale === "en" ? `Maintained: ${maintainedDays}/7 days` : `Duy trì: ${maintainedDays}/7 ngày`}
+            </Text>
+
+            <View style={styles.miniChartRow}>
+              {timelineDays.map((day) => (
+                <View key={`bar-${day.key}`} style={styles.miniBarCol}>
+                  <View style={styles.miniBarTrack}>
                     <View
                       style={[
-                        styles.runeStoneOrb,
-                        day.completed && styles.runeStoneOrbDone,
-                        day.isToday && styles.runeStoneOrbToday,
+                        styles.miniBarFill,
+                        day.completed || day.restDay
+                          ? { height: `${Math.max(18, day.pct)}%` }
+                          : { height: 4 },
+                        day.restDay && styles.miniBarRest,
+                        !day.completed && !day.restDay && styles.miniBarEmpty,
                       ]}
-                    >
-                      {day.completed ? (
-                        <Check
-                          size={day.isToday ? 15 : 13}
-                          color={day.isToday ? "#042f2e" : "#ffffff"}
-                          strokeWidth={3}
-                        />
-                      ) : (
-                        <Text style={styles.runeStoneNum}>{day.dayNum}</Text>
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        styles.runeDayLabel,
-                        day.completed && styles.runeDayLabelDone,
-                        day.isToday && styles.runeDayLabelToday,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {day.label}
-                    </Text>
+                    />
                   </View>
-                ))}
-              </View>
+                  <Text
+                    style={[
+                      styles.miniBarLabel,
+                      day.isToday && styles.miniBarLabelToday,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {day.isToday ? (locale === "en" ? "Today" : "Nay") : day.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.insightBox}>
+              <Text style={styles.insightText}>💡 {weeklyInsight}</Text>
             </View>
           </View>
 
@@ -435,19 +944,66 @@ export default function JourneyScreen() {
                   </Text>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.addPlaqueBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={locale === "en" ? "Add new habit" : "Thêm mới"}
-                  activeOpacity={0.82}
-                  onPress={() => {
-                    triggerHaptic();
-                    setModalVisible(true);
-                  }}
-                >
-                  <Plus size={13} color="#fef08a" />
-                  <Text style={styles.addPlaqueBtnText}>{locale === "en" ? "Add Habit" : "Thêm Mới"}</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  {firstLoopStep === "journey_intro" && introPhase === "add_custom" && (
+                    <View
+                      style={{
+                        backgroundColor: "#fbbf24",
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 11, color: "#0f172a" }}>
+                        {locale === "en" ? "Tap here 👉" : "Bấm đây 👉"}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={{ position: "relative" }}>
+                    {firstLoopStep === "journey_intro" && introPhase === "add_custom" && (
+                      <Animated.View
+                        pointerEvents="none"
+                        style={{
+                          position: "absolute",
+                          top: -6,
+                          bottom: -6,
+                          left: -6,
+                          right: -6,
+                          borderRadius: 16,
+                          borderWidth: 2.5,
+                          borderColor: "#fde047",
+                          opacity: pulseHaloOpacity,
+                          transform: [{ scale: pulseHaloScale }],
+                        }}
+                      />
+                    )}
+                    <TouchableOpacity
+                      style={[
+                        styles.addPlaqueBtn,
+                        firstLoopStep === "journey_intro" && introPhase === "add_custom" && {
+                          borderColor: "#fde047",
+                          borderWidth: 2,
+                          backgroundColor: "rgba(251, 191, 36, 0.22)",
+                          shadowColor: "#fbbf24",
+                          shadowOffset: { width: 0, height: 0 },
+                          shadowOpacity: 0.85,
+                          shadowRadius: 10,
+                          elevation: 8,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={locale === "en" ? "Add new habit" : "Thêm mới"}
+                      activeOpacity={0.82}
+                      onPress={() => {
+                        triggerHaptic();
+                        setModalVisible(true);
+                      }}
+                    >
+                      <Plus size={13} color="#fef08a" />
+                      <Text style={styles.addPlaqueBtnText}>{locale === "en" ? "Add Habit" : "Thêm Mới"}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
 
               {/* Active Guild Charter Cards */}
@@ -460,7 +1016,18 @@ export default function JourneyScreen() {
                   </Text>
                 </View>
               ) : (
-                <View style={styles.chartersList}>
+                <View
+                  style={[
+                    styles.chartersList,
+                    firstLoopStep === "journey_intro" &&
+                      introPhase === "add_custom" && { opacity: 0.45 },
+                  ]}
+                  pointerEvents={
+                    firstLoopStep === "journey_intro" && introPhase === "add_custom"
+                      ? "none"
+                      : "auto"
+                  }
+                >
                   {activeGoals.map((rawGoal, index) => {
                     const goal = getLocalizedGoal(rawGoal, locale);
                     const isLoreOpen = !!expandedLore[goal.id];
@@ -483,11 +1050,19 @@ export default function JourneyScreen() {
                               {goal.title}
                             </Text>
                             <Text style={styles.charterSub} numberOfLines={2}>
-                              {goal.daysPerWeek || 7} {locale === "en" ? "days/wk" : "ngày/tuần"} · {goal.target || (locale === "en" ? "Daily" : "Đều đặn")} {goal.unit || ""}
+                              {goal.daysPerWeek || 7} {locale === "en" ? "days/wk" : "ngày/tuần"} ·{" "}
+                              {(() => {
+                                const t = locale === "en" && goal.target === "Hằng ngày" ? "Daily" : goal.target;
+                                const u = locale === "en" && goal.unit === "lần/ngày" ? "times/day" : goal.unit;
+                                if ((!t || t === "Hằng ngày" || t === "Daily") && (u === "lần/ngày" || u === "times/day")) {
+                                  return locale === "en" ? "Daily" : "Hằng ngày";
+                                }
+                                return `${t || (locale === "en" ? "Daily" : "Đều đặn")} ${u || ""}`.trim();
+                              })()}
                             </Text>
                           </View>
 
-                          {/* Compact Right Action Cluster: Info + Lưu sau */}
+                          {/* Compact Right Action Cluster: Info + Bỏ theo dõi */}
                           <View style={styles.charterActionsCol}>
                             <TouchableOpacity
                               style={styles.charterInfoBtn}
@@ -495,7 +1070,9 @@ export default function JourneyScreen() {
                                 setExpandedLore((prev) => ({ ...prev, [goal.id]: !prev[goal.id] }))
                               }
                               accessibilityRole="button"
-                              accessibilityLabel={`Thông tin ${goal.title}`}
+                              accessibilityLabel={
+                                locale === "en" ? `Info ${goal.title}` : `Thông tin ${goal.title}`
+                              }
                               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                             >
                               <Info
@@ -507,14 +1084,15 @@ export default function JourneyScreen() {
                             <TouchableOpacity
                               style={styles.archivePlaqueBtn}
                               accessibilityRole="button"
-                              accessibilityLabel={`Lưu xem sau ${goal.title}`}
+                              accessibilityLabel={locale === "en" ? `Unfollow ${goal.title}` : `Bỏ theo dõi ${goal.title}`}
                               activeOpacity={0.78}
+                              disabled={firstLoopStep === "journey_intro" && introPhase === "add_custom"}
                               onPress={() => {
                                 triggerHaptic();
                                 toggleGoalStatus(goal.id, "saved_for_later");
                               }}
                             >
-                              <Text style={styles.archivePlaqueText}>{locale === "en" ? "Save" : "Lưu sau"}</Text>
+                              <Text style={styles.archivePlaqueText}>{locale === "en" ? "Unfollow" : "Bỏ theo dõi"}</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -543,14 +1121,14 @@ export default function JourneyScreen() {
                 <TouchableOpacity
                   style={styles.savedDrawerHeader}
                   accessibilityRole="button"
-                  accessibilityLabel="Đã Lưu Xem Sau"
+                  accessibilityLabel={locale === "en" ? "Unfollowed Habits" : "Đã Bỏ Theo Dõi"}
                   activeOpacity={0.8}
                   onPress={() => setSavedExpandedManual((v) => !v)}
                 >
                   <View style={styles.savedHeaderLeft}>
                     <Scroll size={14} color="#d4a84f" />
                     <Text style={styles.savedDrawerTitle}>
-                      {locale === "en" ? `Saved for Later (${savedGoals.length})` : `Đã Lưu Xem Sau (${savedGoals.length})`}
+                      {locale === "en" ? `Unfollowed Habits (${savedGoals.length})` : `Đã Bỏ Theo Dõi (${savedGoals.length})`}
                     </Text>
                   </View>
                   {isSavedDrawerOpen ? (
@@ -565,8 +1143,8 @@ export default function JourneyScreen() {
                     {savedGoals.length === 0 ? (
                       <Text style={styles.savedEmptyHint}>
                         {locale === "en"
-                          ? "Deferred habits will be kept neatly here to reactivate whenever you're ready."
-                          : "Các thói quen tạm hoãn sẽ nằm gọn tại ngăn này để kích hoạt lại bất cứ lúc nào."}
+                          ? "Unfollowed habits are kept here so you can reactivate them anytime."
+                          : "Các thói quen đã bỏ theo dõi sẽ nằm tại đây để bạn có thể kích hoạt lại bất cứ lúc nào."}
                       </Text>
                     ) : (
                       savedGoals.map((rawGoal, index) => {
@@ -585,7 +1163,9 @@ export default function JourneyScreen() {
                             <TouchableOpacity
                               style={styles.activateGoalBtn}
                               accessibilityRole="button"
-                              accessibilityLabel={`Kích hoạt ${goal.title}`}
+                              accessibilityLabel={
+                                locale === "en" ? `Activate ${goal.title}` : `Kích hoạt ${goal.title}`
+                              }
                               onPress={() => {
                                 triggerSuccessHaptic();
                                 toggleGoalStatus(goal.id, "active");
@@ -625,11 +1205,11 @@ export default function JourneyScreen() {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { width: "100%", maxWidth: 390, alignSelf: "center" }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderTitleRow}>
                 <Image
-                  source={require("../../assets/game/ui/lumi_fox_clean.png")}
+                  source={require("../../assets/game/characters/healthclues-sprout-rabbit-wave.png")}
                   style={styles.modalLumiImg}
                   contentFit="contain"
                 />
@@ -647,89 +1227,33 @@ export default function JourneyScreen() {
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              <TouchableOpacity
-                style={styles.aiSuggestTriggerBtn}
-                accessibilityRole="button"
-                accessibilityLabel="journey-ai-suggest-btn"
-                activeOpacity={0.8}
-                onPress={handleFetchAiSuggestions}
-                disabled={aiSuggestLoading}
+              <View
+                style={{
+                  backgroundColor: "rgba(16, 185, 129, 0.12)",
+                  borderWidth: 1,
+                  borderColor: "rgba(52, 211, 153, 0.35)",
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: spacing.md,
+                }}
               >
-                <Sparkles size={15} color="#fef08a" />
-                <Text style={styles.aiSuggestTriggerText}>
-                  {aiSuggestLoading
-                    ? locale === "en" ? "Loading AI suggestions..." : "Đang tải gợi ý AI..."
-                    : locale === "en" ? "Get AI suggestions for your focus" : "Lấy gợi ý AI theo vấn đề của bạn"}
-                </Text>
-              </TouchableOpacity>
-
-              {aiPresets.length > 0 && (
-                <View style={styles.aiPresetsBox}>
-                  <View style={styles.fieldHeadingRow}>
-                    <Sparkles size={13} color="#fef08a" />
-                    <Text style={styles.fieldSectionHeading}>
-                      {locale === "en" ? `AI SUGGESTIONS FOR "${aiSuggestFocus || "YOUR PROFILE"}":` : `GỢI Ý AI CHO "${aiSuggestFocus || "HỒ SƠ CỦA BẠN"}":`}
-                    </Text>
-                  </View>
-                  <View style={styles.presetsContainer}>
-                    {aiPresets.map((goal) => (
-                      <TouchableOpacity
-                        key={goal.goalId}
-                        style={[styles.presetPill, { borderColor: "#10b981" }]}
-                        activeOpacity={0.75}
-                        onPress={() => handlePickAiPreset(goal)}
-                      >
-                        <View style={styles.presetPillRow}>
-                          <Text style={styles.presetTitleText} numberOfLines={1}>
-                            {locale === "en" ? goal.title.en : goal.title.vi}
-                          </Text>
-                          <Text style={styles.presetExpText}>+15 EXP</Text>
-                        </View>
-                        <Text style={styles.presetCategoryText} numberOfLines={2}>
-                          {locale === "en" ? goal.relevanceReason.en : goal.relevanceReason.vi}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              <View style={styles.fieldHeadingRow}>
-                <Lightbulb size={13} color="#fef08a" />
-                <Text style={styles.fieldSectionHeading}>{locale === "en" ? "QUICK SUGGESTIONS FROM LUMI:" : "GỢI Ý NHANH TỪ BÉ CÁO LUMI:"}</Text>
-              </View>
-              <View style={styles.presetsContainer}>
-                {QUICK_HABIT_PRESETS.map((preset, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={styles.presetPill}
-                    activeOpacity={0.7}
-                    onPress={() => handlePickPreset(preset, idx)}
-                  >
-                    <View style={styles.presetPillRow}>
-                      <Text style={styles.presetTitleText} numberOfLines={1}>
-                        {locale === "en" ? QUICK_HABIT_PRESETS_EN[idx].title : preset.title}
-                      </Text>
-                      <Text style={styles.presetExpText}>+{preset.expValue} EXP</Text>
-                    </View>
-                    <Text style={styles.presetCategoryText}>
-                      {locale === "en" ? QUICK_HABIT_PRESETS_EN[idx].category : preset.category} • {preset.target} {preset.unit}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <View style={[styles.fieldHeadingRow, { marginTop: spacing.md }]}>
-                <PenLine size={13} color="#fef08a" />
-                <Text style={styles.fieldSectionHeading}>
-                  {locale === "en" ? "WRITE YOUR OWN HABIT:" : "TỰ GÕ THÓI QUEN CỦA BẠN:"}
+                <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 13, color: "#d1fae5", lineHeight: 19 }}>
+                  {locale === "en"
+                    ? "Add a personal habit so Lumi can accompany and remind you every day!"
+                    : "Bạn có thể thêm mới thói quen để Lumi đồng hành và nhắc nhở cùng bạn mỗi ngày nhé!"}
                 </Text>
               </View>
 
-              <Text style={styles.inputLabel}>{locale === "en" ? "Enter the habit you want to practice *" : "Nhập thói quen bạn muốn rèn luyện *"}</Text>
+              <Text style={styles.inputLabel}>
+                {locale === "en" ? "Enter the habit you want to practice *" : "Nhập thói quen bạn muốn rèn luyện *"}
+              </Text>
               <TextInput
-                style={[styles.textInput, { minHeight: 46, fontSize: 14 }]}
-                placeholder={locale === "en" ? "e.g. No alcohol, Drink 2L water, Walk 15 min..." : "Ví dụ: Không uống rượu bia, Uống 2L nước, Đi bộ 15p..."}
+                style={[styles.textInput, { minHeight: 48, fontSize: 14 }]}
+                placeholder={
+                  locale === "en"
+                    ? "e.g. Run 5 km daily"
+                    : "Ví dụ: Ngày chạy bộ 5 km"
+                }
                 placeholderTextColor="rgba(255,255,255,0.45)"
                 value={newTitle}
                 onChangeText={setNewTitle}
@@ -783,11 +1307,45 @@ export default function JourneyScreen() {
                   <>
                     <Check size={18} color="#042f2e" />
                     <Text style={styles.submitModalBtnText}>
-                      LƯU THÓI QUEN VÀO HÀNH TRÌNH (+20 EXP)
+                      {pickLocale(locale, JOURNEY_SCREEN_TEXT.saveHabitBtn)}
                     </Text>
                   </>
                 )}
               </TouchableOpacity>
+
+              {firstLoopStep === "journey_intro" && (
+                <TouchableOpacity
+                  style={{
+                    marginTop: 10,
+                    paddingVertical: 11,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: "rgba(255,255,255,0.28)",
+                    alignItems: "center",
+                  }}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    if (activeGoals.length === 0) {
+                      setHabitFormError(
+                        locale === "en"
+                          ? "Please add at least 1 habit before Check-in!"
+                          : "Bạn cần thêm ít nhất 1 thói quen để có việc Check-in hôm nay!"
+                      );
+                      return;
+                    }
+                    setModalVisible(false);
+                    setIntroSkipWarning(null);
+                    setIntroPhase("go_checkin");
+                    void setFirstLoopStep("checkin").then(() => {
+                      router.replace("/(game)/world");
+                    });
+                  }}
+                >
+                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: "#e2e8f0" }}>
+                    {locale === "en" ? "Skip & Go to Check-in →" : "Bỏ qua & Sang Check-in →"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           </View>
         </View>
@@ -810,7 +1368,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    paddingBottom: 44,
+    paddingBottom: 110,
     alignItems: "center",
   },
   pageContainer: {
@@ -1450,5 +2008,146 @@ const styles = StyleSheet.create({
   },
   aiPresetsBox: {
     marginBottom: 10,
+  },
+  runeStoneOrbRest: {
+    backgroundColor: "rgba(234, 179, 8, 0.22)",
+    borderColor: "#facc15",
+  },
+  runeStoneOrbSelected: {
+    borderColor: "#ffffff",
+    borderWidth: 2.5,
+  },
+  runeMoodTiny: {
+    fontSize: 10.5,
+    marginTop: -2,
+  },
+  dayDetailCard: {
+    marginTop: 12,
+    backgroundColor: "rgba(11, 22, 34, 0.85)",
+    borderWidth: 1,
+    borderColor: "rgba(52, 211, 153, 0.35)",
+    borderRadius: 12,
+    padding: 10,
+    gap: 4,
+  },
+  dayDetailTitle: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: "#fef08a",
+    marginBottom: 2,
+  },
+  dayDetailLine: {
+    fontSize: 12,
+    color: "#e2e8f0",
+    lineHeight: 17,
+  },
+  dayDetailEmptyWrap: {
+    gap: 6,
+  },
+  useShieldBtn: {
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(250, 204, 21, 0.16)",
+    borderWidth: 1,
+    borderColor: "#facc15",
+    borderRadius: 9,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+  },
+  useShieldBtnText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#fef08a",
+  },
+  weeklyCard: {
+    backgroundColor: "rgba(15, 32, 28, 0.92)",
+    borderWidth: 1.5,
+    borderColor: "rgba(212, 168, 79, 0.45)",
+    borderRadius: 16,
+    padding: 13,
+    marginBottom: 12,
+    gap: 8,
+  },
+  weeklyHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  weeklyTitle: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: "#fef08a",
+  },
+  shieldPill: {
+    backgroundColor: "rgba(250, 204, 21, 0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(250, 204, 21, 0.45)",
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+  },
+  shieldPillText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#fde047",
+  },
+  weeklyRateText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: "#a7f3d0",
+  },
+  miniChartRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    height: 60,
+    paddingHorizontal: 6,
+    gap: 8,
+  },
+  miniBarCol: {
+    flex: 1,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+  },
+  miniBarTrack: {
+    width: 14,
+    flex: 1,
+    justifyContent: "flex-end",
+    alignItems: "center",
+    backgroundColor: "rgba(148, 163, 184, 0.06)",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  miniBarFill: {
+    width: "100%",
+    backgroundColor: "#34d399",
+    borderRadius: 999,
+  },
+  miniBarRest: {
+    backgroundColor: "#facc15",
+  },
+  miniBarEmpty: {
+    backgroundColor: "rgba(148, 163, 184, 0.35)",
+  },
+  miniBarLabel: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#94a3b8",
+  },
+  miniBarLabelToday: {
+    color: "#fde047",
+    fontWeight: "800",
+  },
+  insightBox: {
+    backgroundColor: "rgba(11, 22, 34, 0.72)",
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  insightText: {
+    fontSize: 12,
+    color: "#e2e8f0",
+    lineHeight: 17,
   },
 });

@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { setFirstLoopStep } from "@/modules/tour/firstLoopService";
 import { Image } from "expo-image";
 import * as ExpoHaptics from "expo-haptics";
 import Animated, {
@@ -54,6 +55,7 @@ import {
 import {
   AdvisorProviderStatus,
   AiSuggestedGoal,
+  FactorOption,
   HEALTH_CONCERNS,
   MobileHealthProfile,
   SPECIAL_FACTOR_CHOICES,
@@ -61,14 +63,16 @@ import {
   buildDiscoveryProfile,
   buildLocalPersonalizedGoals,
   completeMobileOnboarding,
+  fetchAdaptiveStep2Question,
+  getAdaptiveStep2Question,
   getFactorsForConcerns,
   requestWellnessAdvisor,
 } from "@/services/onboarding";
 import { playDolphinChirp, playDolphinGiggle } from "@/modules/audio/dolphinAudio";
 import { MascotSprout } from "@/modules/mascot/MascotSprout";
-import { IntroStoryPlayer } from "@/modules/story/IntroStoryPlayer";
+import { LumiForestRescueScene } from "@/modules/story/LumiForestRescueScene";
 import { getStoryState } from "@/modules/story/storyState";
-import { t, setLocale as setGlobalLocale } from "@/localization";
+import { t, useLocale, setLocale as setGlobalLocale } from "@/localization";
 
 // expo-haptics intentionally has no web implementation; keep interaction feedback native-only
 // without producing browser runtime errors during the web/mobile preview.
@@ -86,7 +90,7 @@ function OnboardingStepTrail({
 }) {
   const steps = [
     { num: 1, label: locale === "vi" ? "1. Khám phá" : "1. Discover" },
-    { num: 2, label: locale === "vi" ? "2. Kế hoạch" : "2. Plan" },
+    { num: 2, label: locale === "vi" ? "2. Vào Thế Giới" : "2. Enter World" },
   ] as const;
 
   return (
@@ -136,12 +140,13 @@ const MASCOT_SPRITES = {
 } as const;
 
 const QUICK_DISCOVERY_CHOICES = [
-  { id: "glucose", labelVi: "Đường huyết / Tiểu đường", labelEn: "Blood Sugar / Diabetes", icon: "🩺" },
-  { id: "sleep", labelVi: "Mất ngủ & Khó ngủ", labelEn: "Sleep & Insomnia", icon: "☾" },
-  { id: "weight", labelVi: "Giảm cân & Vóc dáng", labelEn: "Weight & Body Shape", icon: "⚖" },
-  { id: "gout", labelVi: "Gút / Axit Uric", labelEn: "Gout / Uric Acid", icon: "✦" },
-  { id: "stress", labelVi: "Căng thẳng & Stress", labelEn: "Stress & Mental Wellbeing", icon: "♡" },
-  { id: "general", labelVi: "Sức khỏe tổng thể", labelEn: "Holistic Wellness", icon: "🌿" },
+  { id: "life_change", labelVi: "Thay đổi cuộc sống & Vượt qua trì hoãn", labelEn: "Transform Life & Beat Procrastination", icon: "✨" },
+  { id: "energy", labelVi: "Hết uể oải & Nâng năng lượng, tập trung", labelEn: "Boost Energy & Daily Focus", icon: "🔋" },
+  { id: "sleep", labelVi: "Ngủ ngon & Hồi phục sâu", labelEn: "Deep Sleep & Recovery", icon: "🌙" },
+  { id: "stress", labelVi: "Giảm stress, lo âu & Cân bằng cảm xúc", labelEn: "Relieve Stress & Emotional Balance", icon: "🧘" },
+  { id: "self_discovery", labelVi: "Tìm hiểu bản thân & Định hướng nhịp sống", labelEn: "Self-Discovery & Life Rhythm", icon: "🔮" },
+  { id: "vitality", labelVi: "Giảm đau mỏi, Giữ dáng & Ăn uống lành", labelEn: "Posture, Fitness & Clean Eating", icon: "💪" },
+  { id: "health_metrics", labelVi: "Theo dõi chỉ số & Vấn đề sức khỏe riêng", labelEn: "Track Metrics & Specific Health", icon: "🩺" },
 ] as const;
 
 function HealthCluesMascot({
@@ -225,7 +230,7 @@ export default function OnboardingQuizScreen() {
   const router = useRouter();
   const [step, setStep] = useState<QuizStep>("welcome");
   const [selectedQuest, setSelectedQuest] = useState<string>("healthclues-realm");
-  const [locale, setLocale] = useState<"vi" | "en">("vi");
+  const { locale } = useLocale();
   const [lockNotice, setLockNotice] = useState<string | null>(null);
   const [mascotMood, setMascotMood] = useState<MascotMood>("talk");
   const [mascotHint, setMascotHint] = useState<string | null>(null);
@@ -367,38 +372,36 @@ export default function OnboardingQuizScreen() {
     });
   };
 
-  const handleDiscoveryNext = () => {
+  const [step2Ai, setStep2Ai] = useState<{ title: string; subtitle: string; options: FactorOption[] } | null>(null);
+  const [step2Loading, setStep2Loading] = useState(false);
+
+  const handleDiscoveryNext = async () => {
     setDiscoveryError(null);
-    if (selectedConcerns.length === 0) {
+    const hasNote = concernNote.trim().length > 0;
+    if (selectedConcerns.length === 0 && !hasNote) {
       setDiscoveryError(
         locale === "vi"
-          ? "Vui lòng chọn ít nhất một vấn đề sức khỏe hoặc chọn Vấn đề khác để tự nhập."
-          : "Choose at least one concern or select Something else."
+          ? "Hãy chọn 1 nhóm bên trên hoặc gõ thẳng điều bạn đang bận tâm vào ô bên dưới nhé."
+          : "Choose an option above or type what is on your mind below."
       );
       return;
     }
-    if (selectedConcerns.includes("other") && !concernNote.trim()) {
-      setDiscoveryError(
-        locale === "vi"
-          ? "Vui lòng mô tả ngắn vấn đề sức khỏe của bạn trong ô nhập bên dưới."
-          : "Briefly describe your concern below."
-      );
-      setTimeout(() => discoveryScrollRef.current?.scrollToEnd({ animated: true }), 90);
-      return;
+    const effectiveConcerns = selectedConcerns.length === 0 && hasNote ? ["other"] : selectedConcerns;
+    if (selectedConcerns.length === 0 && hasNote) {
+      setSelectedConcerns(["other"]);
+      setPrimaryConcernId("other");
     }
     triggerSuccessHaptic();
-    const { profile } = buildDiscoveryProfile({
-      selectedConcerns,
-      primaryConcernId: primaryConcernId || selectedConcerns[0] || "general",
-      concernNote,
-      selectedFactors: [],
-      factorNote: "",
-      locale,
-    });
-    setBuiltProfile(profile);
-    setProviderStatus("LOCAL_FALLBACK");
-    setMascotMood("wave");
-    setStep("mascot_ready");
+    setStep2Loading(true);
+    try {
+      const result = await fetchAdaptiveStep2Question(effectiveConcerns, concernNote, locale);
+      setStep2Ai({ title: result.title, subtitle: result.subtitle, options: result.options });
+    } finally {
+      setStep2Loading(false);
+    }
+    setSelectedFactors([]);
+    setDiscoveryScreen(2);
+    setTimeout(() => discoveryScrollRef.current?.scrollTo({ y: 0, animated: false }), 40);
   };
 
   const applySuggestedGoalsToPlan = (
@@ -446,7 +449,7 @@ export default function OnboardingQuizScreen() {
     setAdvisorLoading(false);
   };
 
-  const handleAnalyzeAndBuildPlan = () => {
+  const handleAnalyzeAndBuildPlan = async () => {
     triggerSuccessHaptic();
     const { profile, requestQuestId: rqId } = buildDiscoveryProfile({
       selectedConcerns,
@@ -458,7 +461,20 @@ export default function OnboardingQuizScreen() {
     });
     setBuiltProfile(profile);
     setRequestQuestId(rqId);
-    void runAdvisorAnalysis(profile, rqId);
+    setCompleting(true);
+    try {
+      await completeMobileOnboarding({
+        quest: selectedQuest,
+        profile,
+        goals: [],
+        providerStatus: "LOCAL_FALLBACK",
+      });
+    } catch {}
+    try {
+      await setFirstLoopStep("world_shortcut");
+    } catch {}
+    setCompleting(false);
+    router.replace("/(game)/world");
   };
 
   const handleToggleAiGoal = (goalId: string) => {
@@ -497,15 +513,15 @@ export default function OnboardingQuizScreen() {
       title: trimmed,
       category: newHabitCategory,
       status: "active",
-      target: "Tự chọn",
-      unit: "hằng ngày",
+      target: locale === "vi" ? "Tự chọn" : "Custom",
+      unit: locale === "vi" ? "hằng ngày" : "daily",
       daysPerWeek: 7,
       expValue: 15,
       description:
         locale === "vi"
           ? "Thói quen tự thêm lúc khởi tạo hành trình cùng Lumi."
           : "Self-added starter habit created during onboarding.",
-      evidence: "Người dùng tự thêm khi Onboarding",
+      evidence: locale === "vi" ? "Người dùng tự thêm khi Onboarding" : "User-added during onboarding",
     };
     setExtraCustomGoals((prev) => [...prev, created]);
     setNewHabitTitle("");
@@ -533,13 +549,16 @@ export default function OnboardingQuizScreen() {
         providerStatus,
       });
     } catch {}
+    try {
+      await setFirstLoopStep("world_shortcut");
+    } catch {}
     setTimeout(() => {
       setCompleting(false);
       router.replace("/(game)/world");
     }, 350);
   };
 
-  const factorChoices = getFactorsForConcerns(selectedConcerns, concernNote);
+  const factorChoices = step2Ai?.options ?? getFactorsForConcerns(selectedConcerns, concernNote);
   const allStep2Factors = [...factorChoices, ...SPECIAL_FACTOR_CHOICES];
   const selectedAiCount = aiGoals.filter((g) => includedMap[g.goalId]).length;
   const totalSelectedGoals = selectedAiCount + extraCustomGoals.length;
@@ -631,7 +650,6 @@ export default function OnboardingQuizScreen() {
                 <TouchableOpacity
                   style={[styles.langBtn, locale === "en" && styles.langBtnActive]}
                   onPress={() => {
-                    setLocale("en");
                     setGlobalLocale("en");
                   }}
                   accessibilityRole="button"
@@ -641,7 +659,6 @@ export default function OnboardingQuizScreen() {
                 <TouchableOpacity
                   style={[styles.langBtn, locale === "vi" && styles.langBtnActive]}
                   onPress={() => {
-                    setLocale("vi");
                     setGlobalLocale("vi");
                   }}
                   accessibilityRole="button"
@@ -699,9 +716,9 @@ export default function OnboardingQuizScreen() {
       {/* MASTER NARRATIVE INTRO: 3-VIDEO STORYBOARD (PORTAL, LUMI, REALM)*/}
       {/* ============================================================== */}
       {step === "story_intro" && (
-        <IntroStoryPlayer
+        <LumiForestRescueScene
           locale={locale}
-          onFinish={() => {
+          onFinish={(_companionName) => {
             triggerSuccessHaptic();
             setSelectedQuest("healthclues-realm");
             setDiscoveryScreen(1);
@@ -805,7 +822,9 @@ export default function OnboardingQuizScreen() {
                 onPress={() => {
                   triggerHaptic();
                   setLockNotice(
-                    "Thung Lũng Giấc Ngủ đang tạm khóa vùng bản đồ. Bạn vẫn có thể chọn/nhập vấn đề giấc ngủ hoặc căng thẳng trong Vương Quốc HealthClues!"
+                    locale === "vi"
+                      ? "Thung Lũng Giấc Ngủ đang tạm khóa vùng bản đồ. Bạn vẫn có thể chọn/nhập vấn đề giấc ngủ hoặc căng thẳng trong Vương Quốc HealthClues!"
+                      : "Sleep Valley is temporarily locked on the map. You can still select or enter sleep or stress concerns inside HealthClues Realm!"
                   );
                 }}
               >
@@ -940,9 +959,13 @@ export default function OnboardingQuizScreen() {
                   <Text style={styles.discoveryMascotName}>🌱 Lumi ({locale === "vi" ? "Bạn Đồng Hành" : "Companion"})</Text>
                   <Text style={styles.discoveryMascotCopy}>
                     {mascotHint ||
-                      (selectedConcerns.length > 0
-                        ? t().quizNarrative.discoveryFollowUp
-                        : t().quizNarrative.discoveryPrompt)}
+                      (discoveryScreen === 2
+                        ? (locale === "vi"
+                          ? "Thêm 1 câu hỏi ngắn nữa thôi để mình hiểu đúng chỗ bạn đang mắc nhé!"
+                          : "Just one quick follow-up so I can tailor your plan!")
+                        : (locale === "vi"
+                          ? "Chào bạn! Chia sẻ với mình điều bạn muốn cải thiện nhất để mình đồng hành cùng bạn nhé."
+                          : "Hi! Tell me what you want to improve most so I can guide your journey."))}
                   </Text>
                 </View>
               </View>
@@ -952,7 +975,11 @@ export default function OnboardingQuizScreen() {
                   <Text style={styles.parchmentKicker}>{t().quizNarrative.discoveryKicker}</Text>
                 </View>
                 <View style={styles.stepBadgePill}>
-                  <Text style={styles.stepBadgePillText}>{locale === "vi" ? "BƯỚC 1 / 1" : "STEP 1 / 1"}</Text>
+                  <Text style={styles.stepBadgePillText}>
+                    {discoveryScreen === 1
+                      ? (locale === "vi" ? "BƯỚC 1 / 2" : "STEP 1 / 2")
+                      : (locale === "vi" ? "BƯỚC 2 / 2" : "STEP 2 / 2")}
+                  </Text>
                 </View>
               </View>
 
@@ -1018,11 +1045,19 @@ export default function OnboardingQuizScreen() {
                   )}
 
                   <View style={styles.inputFieldBox}>
-                      <Text style={styles.parchmentInputLabel}>Vấn đề cụ thể (không bắt buộc)</Text>
+                      <Text style={styles.parchmentInputLabel}>
+                        {locale === "vi"
+                          ? "Hoặc tự nhập điều bạn đang bận tâm (không cần chọn ở trên)"
+                          : "Or type your own focus below (no checkbox needed)"}
+                      </Text>
                       <TextInput
                         style={styles.parchmentTextInput}
                         accessibilityLabel="onboarding-custom-concern-input"
-                        placeholder="VD: Tiểu đường, hạ đường huyết, khó ngủ sâu…"
+                        placeholder={
+                          locale === "vi"
+                            ? "VD: Hay trì hoãn, thức khuya, mỏi vai gáy, đường huyết…"
+                            : "e.g. Procrastination, staying up late, neck stiffness, blood sugar..."
+                        }
                         placeholderTextColor="#6b8075"
                         maxLength={100}
                         value={concernNote}
@@ -1042,14 +1077,10 @@ export default function OnboardingQuizScreen() {
               ) : (
                 <>
                   <Text style={styles.parchmentTitle}>
-                    {locale === "vi"
-                      ? "Những điều nào dưới đây đúng với bạn?"
-                      : "Which of these apply to you?"}
+                    {step2Ai?.title ?? getAdaptiveStep2Question(selectedConcerns, concernNote, locale).title}
                   </Text>
                   <Text style={styles.parchmentDesc}>
-                    {locale === "vi"
-                      ? "Chọn nhiều mục nếu đúng (hoặc bỏ qua nếu muốn). Bạn cũng có thể ghi chú thêm nếp sinh hoạt riêng."
-                      : "Choose any that apply, or leave unchecked."}
+                    {step2Ai?.subtitle ?? getAdaptiveStep2Question(selectedConcerns, concernNote, locale).subtitle}
                   </Text>
 
                   <View style={styles.concernsGrid}>
@@ -1117,15 +1148,20 @@ export default function OnboardingQuizScreen() {
                       onPress={() => setStep("mascot_welcome")}
                     >
                       <ArrowLeft size={16} color="#1b4a3e" />
-                      <Text style={styles.parchmentBackBtnText}>Quay lại</Text>
+                      <Text style={styles.parchmentBackBtnText}>{locale === "vi" ? "Quay lại" : "Back"}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.parchmentNextBtn}
                       accessibilityRole="button"
                       accessibilityLabel="discovery-step1-next"
-                      onPress={handleDiscoveryNext}
+                      disabled={step2Loading}
+                      onPress={() => void handleDiscoveryNext()}
                     >
-                      <Text style={styles.parchmentNextBtnText}>Tiếp tục</Text>
+                      <Text style={styles.parchmentNextBtnText}>
+                        {step2Loading
+                          ? (locale === "vi" ? "Lumi đang phân tích..." : "Lumi is analyzing...")
+                          : (locale === "vi" ? "Tiếp tục" : "Continue")}
+                      </Text>
                       <ArrowRight size={16} color="#ffffff" />
                     </TouchableOpacity>
                   </>
@@ -1140,15 +1176,20 @@ export default function OnboardingQuizScreen() {
                       }}
                     >
                       <ArrowLeft size={16} color="#1b4a3e" />
-                      <Text style={styles.parchmentBackBtnText}>Quay lại</Text>
+                      <Text style={styles.parchmentBackBtnText}>{locale === "vi" ? "Quay lại" : "Back"}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.parchmentNextBtn}
                       accessibilityRole="button"
                       accessibilityLabel="discovery-analyze-btn"
-                      onPress={handleAnalyzeAndBuildPlan}
+                      disabled={completing}
+                      onPress={() => void handleAnalyzeAndBuildPlan()}
                     >
-                      <Text style={styles.parchmentNextBtnText}>Phân Tích & Gợi Ý Lộ Trình</Text>
+                      <Text style={styles.parchmentNextBtnText}>
+                        {completing
+                          ? (locale === "vi" ? "Đang vào Thế Giới..." : "Entering World...")
+                          : (locale === "vi" ? "Vào Thế Giới Cùng Lumi →" : "Enter World with Lumi →")}
+                      </Text>
                       <Sparkles size={15} color="#fde047" />
                     </TouchableOpacity>
                   </>
@@ -1339,7 +1380,11 @@ export default function OnboardingQuizScreen() {
                             <TextInput
                               style={styles.inlineCustomInput}
                               accessibilityLabel={`plan-custom-input-${goal.goalId}`}
-                              placeholder="VD: Đi bộ nhẹ 10 phút trước bữa tối..."
+                              placeholder={
+                                locale === "vi"
+                                  ? "VD: Đi bộ nhẹ 10 phút trước bữa tối..."
+                                  : "e.g. Light 10-min walk before dinner..."
+                              }
                               placeholderTextColor="rgba(255,255,255,0.45)"
                               maxLength={140}
                               value={customDraft}
@@ -1352,7 +1397,7 @@ export default function OnboardingQuizScreen() {
                               accessibilityLabel={`plan-custom-save-${goal.goalId}`}
                               onPress={() => handleApplyInlineCustom(goal.goalId)}
                             >
-                              <Text style={styles.inlineCustomSaveText}>Lưu</Text>
+                              <Text style={styles.inlineCustomSaveText}>{locale === "vi" ? "Lưu" : "Save"}</Text>
                             </TouchableOpacity>
                           </View>
                         )}
@@ -1365,12 +1410,26 @@ export default function OnboardingQuizScreen() {
               {/* Extra Custom User Habits Added Right During Onboarding */}
               {extraCustomGoals.length > 0 && (
                 <View style={styles.extraCustomSection}>
-                  <Text style={styles.extraCustomHeading}>Thói quen bạn tự thêm ({extraCustomGoals.length})</Text>
+                  <Text style={styles.extraCustomHeading}>
+                    {locale === "vi"
+                      ? `Thói quen bạn tự thêm (${extraCustomGoals.length})`
+                      : `Your added habits (${extraCustomGoals.length})`}
+                  </Text>
                   {extraCustomGoals.map((item) => (
                     <View key={item.id} style={styles.extraCustomItem}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.extraCustomTitle}>{item.title}</Text>
-                        <Text style={styles.extraCustomMeta}>{item.category} · +{item.expValue} EXP</Text>
+                        <Text style={styles.extraCustomMeta}>
+                          {(locale === "en"
+                            ? {
+                                "Vận Động": "Exercise",
+                                "Dinh Dưỡng": "Nutrition",
+                                "Giấc Ngủ": "Sleep",
+                                "Thư Giãn": "Relaxation",
+                              }[item.category] ?? item.category
+                            : item.category)}{" "}
+                          · +{item.expValue} EXP
+                        </Text>
                       </View>
                       <TouchableOpacity
                         accessibilityLabel={`remove-extra-habit-${item.id}`}
@@ -1403,7 +1462,13 @@ export default function OnboardingQuizScreen() {
               >
                 <Plus size={16} color="#fde047" />
                 <Text style={styles.addCustomToggleText}>
-                  {showAddCustomHabit ? "Ẩn khung tự thêm thói quen" : "Tự thêm thói quen riêng của bạn"}
+                  {showAddCustomHabit
+                    ? locale === "vi"
+                      ? "Ẩn khung tự thêm thói quen"
+                      : "Hide custom habit panel"
+                    : locale === "vi"
+                      ? "Tự thêm thói quen riêng của bạn"
+                      : "Add your own habit"}
                 </Text>
               </TouchableOpacity>
 
@@ -1412,7 +1477,11 @@ export default function OnboardingQuizScreen() {
                   <TextInput
                     style={styles.inlineCustomInput}
                     accessibilityLabel="onboarding-custom-habit-input"
-                    placeholder="Nhập thói quen của bạn (VD: Thiền thở 5 phút sáng)..."
+                    placeholder={
+                      locale === "vi"
+                        ? "Nhập thói quen của bạn (VD: Thiền thở 5 phút sáng)..."
+                        : "Enter your habit (e.g. 5-min morning breathwork)..."
+                    }
                     placeholderTextColor="rgba(255,255,255,0.45)"
                     maxLength={120}
                     value={newHabitTitle}
@@ -1422,14 +1491,19 @@ export default function OnboardingQuizScreen() {
                     }}
                   />
                   <View style={styles.categoryChipsRow}>
-                    {["Vận Động", "Dinh Dưỡng", "Giấc Ngủ", "Thư Giãn"].map((cat) => (
+                    {[
+                      { id: "Vận Động", vi: "Vận Động", en: "Exercise" },
+                      { id: "Dinh Dưỡng", vi: "Dinh Dưỡng", en: "Nutrition" },
+                      { id: "Giấc Ngủ", vi: "Giấc Ngủ", en: "Sleep" },
+                      { id: "Thư Giãn", vi: "Thư Giãn", en: "Relaxation" },
+                    ].map((cat) => (
                       <TouchableOpacity
-                        key={cat}
-                        style={[styles.catChip, newHabitCategory === cat && styles.catChipActive]}
-                        onPress={() => setNewHabitCategory(cat)}
+                        key={cat.id}
+                        style={[styles.catChip, newHabitCategory === cat.id && styles.catChipActive]}
+                        onPress={() => setNewHabitCategory(cat.id)}
                       >
-                        <Text style={[styles.catChipText, newHabitCategory === cat && styles.catChipTextActive]}>
-                          {cat}
+                        <Text style={[styles.catChipText, newHabitCategory === cat.id && styles.catChipTextActive]}>
+                          {locale === "vi" ? cat.vi : cat.en}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -1441,7 +1515,9 @@ export default function OnboardingQuizScreen() {
                     accessibilityLabel="onboarding-save-custom-habit-btn"
                     onPress={handleAddExtraCustomHabit}
                   >
-                    <Text style={styles.confirmCustomHabitBtnText}>Thêm vào kế hoạch (+15 EXP/ngày)</Text>
+                    <Text style={styles.confirmCustomHabitBtnText}>
+                      {locale === "vi" ? "Thêm vào kế hoạch (+15 EXP/ngày)" : "Add to plan (+15 EXP/day)"}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -1454,7 +1530,9 @@ export default function OnboardingQuizScreen() {
               <View style={styles.stickyInnerMaxWidth}>
                 <View style={styles.planFooterMetaRow}>
                   <Text style={styles.selectedCountText} accessibilityLabel="onboarding-selected-count">
-                    Đã chọn {totalSelectedGoals} thói quen
+                    {locale === "vi"
+                      ? `Đã chọn ${totalSelectedGoals} thói quen`
+                      : `Selected ${totalSelectedGoals} habits`}
                   </Text>
                   <View style={styles.planSecondaryActions}>
                     <TouchableOpacity
@@ -1465,7 +1543,7 @@ export default function OnboardingQuizScreen() {
                       }}
                     >
                       <ArrowLeft size={12} color="#cbd5e1" />
-                      <Text style={styles.miniOutlineBtnText}>Sửa vấn đề</Text>
+                      <Text style={styles.miniOutlineBtnText}>{locale === "vi" ? "Sửa vấn đề" : "Edit focus"}</Text>
                     </TouchableOpacity>
                     {builtProfile && (
                       <TouchableOpacity
@@ -1474,7 +1552,9 @@ export default function OnboardingQuizScreen() {
                         onPress={() => void runAdvisorAnalysis(builtProfile, requestQuestId)}
                       >
                         <RefreshCw size={12} color="#34d399" />
-                        <Text style={[styles.miniOutlineBtnText, { color: "#34d399" }]}>Gợi ý lại</Text>
+                        <Text style={[styles.miniOutlineBtnText, { color: "#34d399" }]}>
+                          {locale === "vi" ? "Gợi ý lại" : "Retry suggestions"}
+                        </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1497,7 +1577,7 @@ export default function OnboardingQuizScreen() {
                   ) : (
                     <>
                       <Text style={styles.enterRealmBtnText} numberOfLines={1}>
-                        Bắt Đầu Hành Trình (+50 EXP)
+                        {locale === "vi" ? "Bắt Đầu Hành Trình (+50 EXP)" : "Start Journey (+50 EXP)"}
                       </Text>
                       <ArrowRight size={16} color="#042f2e" />
                     </>
@@ -1522,15 +1602,32 @@ export default function OnboardingQuizScreen() {
           <View style={styles.mascotFinaleContent}>
             <View style={styles.mascotProgressPill}>
               <Check size={13} color="#d1fae5" />
-              <Text style={styles.mascotProgressText}>SẴN SÀNG LÊN ĐƯỜNG</Text>
+              <Text style={styles.mascotProgressText}>
+                {locale === "vi" ? "SẴN SÀNG LÊN ĐƯỜNG" : "READY TO GO"}
+              </Text>
             </View>
-            <MascotSprout
-              mood={mascotMood}
-              onPress={handleMascotTap}
-              size={110}
-              showBubbleHint={false}
-              accessibilityLabel="Linh vật Mầm Nhỏ đang vẫy chào"
-            />
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                playDolphinGiggle(0.35);
+                handleMascotTap();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={locale === "vi" ? "Linh vật Mầm Nhỏ đang vẫy chào" : "Little Sprout mascot waving"}
+              style={styles.mascotReadyCircleWrap}
+            >
+              <View style={styles.mascotReadyGlowRing} />
+              <Image
+                source={
+                  mascotMood === "laugh" || mascotMood === "sad" || mascotMood === "sulk"
+                    ? MASCOT_SPRITES[mascotMood]
+                    : MASCOT_SPRITES.wave
+                }
+                style={{ width: 110, height: 110 }}
+                contentFit="contain"
+                transition={0}
+              />
+            </TouchableOpacity>
             <View style={styles.mascotDialogueCard}>
               <Text style={styles.mascotDialogueName}>Lumi</Text>
               <Text style={styles.mascotDialogueTitle}>{t().quizNarrative.finaleTitle}</Text>
@@ -1800,7 +1897,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.1)",
   },
   stepTrailPillActive: {
-    backgroundColor: "rgba(245, 158, 11, 0.2)",
+    backgroundColor: "#fde68a",
     borderColor: "#f59e0b",
   },
   stepTrailPillDone: {
@@ -1808,7 +1905,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(52, 211, 153, 0.45)",
   },
   stepTrailText: { fontFamily: fonts.uiSemiBold, fontSize: 11.5, fontWeight: "700", color: colors.textSecondary },
-  stepTrailTextActive: { color: "#fef08a" },
+  stepTrailTextActive: { color: "#78350f" },
   stepTrailTextDone: { color: "#6ee7b7" },
   stepTrailConnector: { width: 8, height: 1.5, backgroundColor: "rgba(255,255,255,0.16)", marginHorizontal: 3 },
 
@@ -2330,4 +2427,25 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   enterRealmBtnText: { fontSize: 14, fontWeight: "800", color: "#042f2e" },
+  mascotReadyCircleWrap: {
+    width: 130,
+    height: 130,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  mascotReadyGlowRing: {
+    position: "absolute",
+    width: 126,
+    height: 126,
+    borderRadius: 63,
+    backgroundColor: "rgba(52, 211, 153, 0.15)",
+    borderWidth: 1.5,
+    borderColor: "rgba(52, 211, 153, 0.45)",
+    shadowColor: "#34d399",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 3,
+  },
 });

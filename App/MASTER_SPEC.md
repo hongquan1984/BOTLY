@@ -347,6 +347,15 @@
 
 ---
 
+## Implementation traceability update — 2026-11-24 (Cycle 37: 3D Floating Village, Detective Game & Post-Tour Roadmap Modal Bilingual Localization)
+
+- **Detective Game (Gametrinhtham / MobileDetectiveGame) Full Bilingual Localization**: Expanded bilingual coverage across all 4 playable cases (`case-sleep-001`, `case-gout-002`, `case-migraine-003`, `case-cervical-007`). Localized Luna investigation briefings, patient symptom cards, scene clues and close-up descriptions, Medical Field Guide entries (pharmacokinetics, saturation thresholds, let-down headaches, and ergonomics), candidate deduction cards, action checklists, deduction workbenches, and solved case conclusion cards with verified mechanisms and medical pearls.
+- **3D Village Dynamic Language Initialization & HUD Localization**: Passed `lang=${language}` in the 3D player iframe URL (`http://localhost:5173/?mode=player&lang=${language}`) and synchronized dynamically via `postMessage`. Localized the bottom control tip bar (`Drag to rotate...` vs `Kéo xoay...`), Lumi companion movement/arrival speeches (`Walking to...` vs `Đang đi đến...`, `Welcome to...` vs `Chào mừng bạn đến với...`), landmark arrival card (`Arrived` vs `Đã Đến Nơi`, `Enter` vs `Vào`), and supported `descriptionEn` for all interactive buildings (`bld_potion_shop`, `bld_bookshop`, `bld_great_hall`).
+- **Post-Tour Roadmap Modal Full Bilingual Localization**: Eliminated all hardcoded Vietnamese text across `PostTourRoadmapModal.tsx`. Localized AI Advisor intro cards, category badges (`Hydration`, `Activity`, `Nutrition`, `Lifestyle`), scientific relevance reasons, dual action choices (`Option A` / `Option B`), custom habit creation form, and footer save buttons (`Save to Daily Journey`).
+- **Mobile HUD & Tab Navigation Reactive Localization**: Updated bottom tab navigation layout with reactive `useLocale()` hook and localized the world mode toggle button (`Enter RPG` vs `Vào RPG`).
+
+---
+
 ## Implementation traceability update — 2026-11-08 (Cycle 36: Full Modal Windows & Panels Bilingual Localization)
 
 - **Comprehensive Modal & Dialog Bilingual Localization**: Unified all modal windows, dialogs, popovers, and drawer panels across HealthClues so that when switched to English (`locale === "en"`), zero Vietnamese leaks into the interface, and when in Vietnamese (`locale === "vi"`), zero English leaks into the interface.
@@ -587,6 +596,15 @@
 - **Real-Time Day / Night Auto Clock**: Automatically synchronizes lighting to player's device clock (`new Date().getHours()`, 06:00-18:00 Day, 18:00-06:00 Night) with a manual 3-state toggle button.
 - **Progressive Gameplay & Multi-Player Isolation**: Day 1 Welcome Gift Unboxing Modal unlocks the Luxury Sofa into the living room center. Daily Quest / Check-in rewards offer Pick 1 of 2 deduplicated furniture cards. Player progress is persisted in Supabase with strict RLS isolation (`healthclues_wellness_home_player_state`).
 - **Turbopack Build & Verification**: Passed isolated Turbopack build with 83/83 routes and zero errors.
+
+---
+
+## Implementation traceability update — 2026-11-24 (Cycle 37: 3D Floating Village, Detective Game & Post-Tour Roadmap Modal Bilingual Localization)
+
+- **Detective Game (Gametrinhtham / MobileDetectiveGame) Full Bilingual Localization**: Expanded bilingual coverage across all 4 playable cases (`case-sleep-001`, `case-gout-002`, `case-migraine-003`, `case-cervical-007`). Localized Luna investigation briefings, patient symptom cards, scene clues and close-up descriptions, Medical Field Guide entries (pharmacokinetics, saturation thresholds, let-down headaches, and ergonomics), candidate deduction cards, action checklists, deduction workbenches, and solved case conclusion cards with verified mechanisms and medical pearls.
+- **3D Village Dynamic Language Initialization & HUD Localization**: Passed `lang=${language}` in the 3D player iframe URL (`http://localhost:5173/?mode=player&lang=${language}`) and synchronized dynamically via `postMessage`. Localized the bottom control tip bar (`Drag to rotate...` vs `Kéo xoay...`), Lumi companion movement/arrival speeches (`Walking to...` vs `Đang đi đến...`, `Welcome to...` vs `Chào mừng bạn đến với...`), landmark arrival card (`Arrived` vs `Đã Đến Nơi`, `Enter` vs `Vào`), and supported `descriptionEn` for all interactive buildings (`bld_potion_shop`, `bld_bookshop`, `bld_great_hall`).
+- **Post-Tour Roadmap Modal Full Bilingual Localization**: Eliminated all hardcoded Vietnamese text across `PostTourRoadmapModal.tsx`. Localized AI Advisor intro cards, category badges (`Hydration`, `Activity`, `Nutrition`, `Lifestyle`), scientific relevance reasons, dual action choices (`Option A` / `Option B`), custom habit creation form, and footer save buttons (`Save to Daily Journey`).
+- **Mobile HUD & Tab Navigation Reactive Localization**: Updated bottom tab navigation layout with reactive `useLocale()` hook and localized the world mode toggle button (`Enter RPG` vs `Vào RPG`).
 
 ---
 
@@ -1013,6 +1031,8 @@ Các hợp đồng dưới đây nêu input, flow/state/action, quyền riêng t
 - **UI/data/API:** S04/S08/S15; source/template versions/review audit; `GET /knowledge`, admin review endpoints.
 - **Acceptance/relations:** only active reviewed versions can feed M04/M13; links to Botly existing articles/ebooks.
 
+SkyStory is a proposed mobile entry within the existing Knowledge Library. V1 separates versioned, reviewed story/chapter metadata from private playback progress. Content and captions resolve from the app locale, with English and Vietnamese fallback. A chapter can play its default media when a requested dub is absent. Design, dependencies and the rollout gate are recorded in the SkyStory architecture contract. [SkyStory architecture](SkyStory/ARCHITECTURE.md)
+
 ### M04 — Recommendation Engine (F004)
 - **Input:** consented profile version, active template versions, exclusions and schedule preferences.
 - **Flow/states/actions:** requested → matched/empty/unavailable; explain, save, alternative, dismiss, start.
@@ -1303,3 +1323,23 @@ The player-facing detective flow is native mobile React Native UI. Its web-parit
 ### Mobile cross-device progression boundary — 2026-11-24
 
 Authenticated Mobile Journey goals, Daily Care check-ins, XP and solved detective cases are account-owned and must round-trip through server APIs/DB. Toolkit Bag entries remain account-scoped through the mobile Toolkit API. Device storage may hold session/onboarding or transient presentation state only.
+## 2026-11-28 — Mobile Home scope decision
+
+- For the current mobile rollout, Home means the authenticated player herb garden. The separate Island experience is deferred and is not wired into Home.
+- This is an entry-point change only; existing game systems and other mobile tabs retain their current routes.
+
+
+## 2026-11-28 — TSK-0011 Mobile Frontend checkpoint
+
+SkyStory has a flag-gated World 2.5D Knowledge entry in source. Authenticated API, media and runtime acceptance remain blocked. [Evidence](SkyStory/MOBILE_FRONTEND_CHECKPOINT.md)
+## 2026-11-30 — Current World entry and lightweight readiness feedback
+
+- The HealthClues mobile game opens at the World hub by default. Garden is a navigable feature, not the implicit game entry.
+- Garden-ready feedback is an in-app badge backed by deduplicated local state. It is deliberately separate from rewards and from operating-system push notifications.
+- Breath practice may provide quiet phase/cycle audio cues while the visual timer remains authoritative.
+
+
+## 2026-12-01 — Thiên Cơ Các (Oracle Pavilion, TSK-0012)
+
+- Thiên Cơ Các (Bạch Hạc Tiên Sinh) is integrated into the React Native / Expo mobile game (`App/healthclues-mobile`) backed by authenticated `/api/healthclues/oracle` and `/api/healthclues/oracle/ask` routes and PostgreSQL tables.
+- Uses the single Xu economy (`healthclues_mobile_wallets`): `+20 Xu` daily message reward once per Vietnam local date (`Asia/Ho_Chi_Minh`) and `-30 Xu` atomic deduction per deep Bát Tự / Tử Vi 3-part consultation (`vi`/`en` bilingual via `useLocale()`).

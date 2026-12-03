@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
+
+THREE.Cache.enabled = true;
 import { createSkyEnvironment } from './systems/skyEnvironment';
 import { buildCozyVillage } from './systems/cozyVillageBuilder';
 import { IslandNavMesh } from './systems/navigationMesh';
@@ -21,8 +23,18 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentLang, setCurrentLang] = useState<'vi' | 'en'>(language);
-  const currentLangRef = useRef<'vi' | 'en'>(language);
+
+  // Read initial language from props or ?lang= query param
+  const initialLang = useMemo<'vi' | 'en'>(() => {
+    if (typeof window !== 'undefined') {
+      const qLang = new URLSearchParams(window.location.search).get('lang');
+      if (qLang === 'en' || qLang === 'vi') return qLang;
+    }
+    return language === 'en' ? 'en' : 'vi';
+  }, [language]);
+
+  const [currentLang, setCurrentLang] = useState<'vi' | 'en'>(initialLang);
+  const currentLangRef = useRef<'vi' | 'en'>(initialLang);
   currentLangRef.current = currentLang;
 
   const [buildings, setBuildings] = useState<LoadedBuilding[]>([]);
@@ -94,8 +106,10 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({
     setArrivedBuilding(building);
 
     setActiveSpeech({
-      speaker: cfg.displayName[lang],
-      text: cfg.descriptionVi || `Chào mừng bạn đến với ${cfg.displayName[lang]}!`,
+      speaker: cfg.displayName[lang] || cfg.displayName.vi,
+      text: lang === 'en'
+        ? (cfg.descriptionEn || `Welcome to ${cfg.displayName.en || cfg.displayName.vi}!`)
+        : (cfg.descriptionVi || `Chào mừng bạn đến với ${cfg.displayName.vi}!`),
     });
 
     console.log('[PlayerApp] LANDMARK_ARRIVED emitted for:', cfg.buildingInstanceId, cfg.landmarkId);
@@ -172,7 +186,9 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({
 
     setActiveSpeech({
       speaker: 'Lumi',
-      text: `Đang đi đến ${building.config.displayName[lang]}...`,
+      text: lang === 'en'
+        ? `Walking to ${building.config.displayName.en || building.config.displayName.vi}...`
+        : `Đang đi đến ${building.config.displayName.vi}...`,
     });
   }, [sendToHost]);
 
@@ -419,7 +435,9 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({
 
               setActiveSpeech({
                 speaker: 'Lumi',
-                text: `Đang đi đến ${config.displayName[currentLangRef.current]}...`,
+                text: currentLangRef.current === 'en'
+                  ? `Walking to ${config.displayName.en || config.displayName.vi}...`
+                  : `Đang đi đến ${config.displayName.vi}...`,
               });
 
               sendToHost('PLAYER_MOVEMENT_STATE', {
@@ -998,7 +1016,9 @@ export const PlayerApp: React.FC<PlayerAppProps> = ({
           whiteSpace: 'nowrap',
         }}
       >
-        🖱️ Kéo xoay · Cuộn zoom · Chạm nhà để di chuyển
+        {currentLang === 'en'
+          ? '🖱️ Drag to rotate · Scroll to zoom · Tap building to visit'
+          : '🖱️ Kéo xoay · Cuộn zoom · Chạm nhà để di chuyển'}
       </div>
 
       <style>{`

@@ -27,11 +27,12 @@ function asset(row: AssetRow) {
   };
 }
 
-export async function loadDetectiveCampaignFromDb() {
+export async function loadDetectiveCampaignFromDb(authorization: string) {
+  const init = { headers: { Authorization: authorization } };
   const [chaptersResponse, casesResponse, assetsResponse] = await Promise.all([
-    supabaseRequest('healthclues_detective_chapters?is_published=eq.true&order=chapter_number.asc'),
-    supabaseRequest('healthclues_detective_case_files?publication_status=eq.published&order=chapter_order.asc'),
-    supabaseRequest('healthclues_detective_case_assets?order=case_id.asc,role.asc,sort_order.asc'),
+    supabaseRequest('healthclues_detective_chapters?is_published=eq.true&order=chapter_number.asc', init),
+    supabaseRequest('healthclues_detective_case_files?publication_status=eq.published&order=chapter_order.asc', init),
+    supabaseRequest('healthclues_detective_case_assets?order=case_id.asc,role.asc,sort_order.asc', init),
   ]);
   if (!chaptersResponse.ok || !casesResponse.ok || !assetsResponse.ok) {
     throw new Error('DETECTIVE_DB_CAMPAIGN_UNAVAILABLE');
@@ -63,9 +64,17 @@ export async function loadDetectiveCampaignFromDb() {
   };
 }
 
-export async function loadDetectiveProgressFromDb(userId: string) {
+function normalizePuzzleStates(value: unknown): Record<string, string[]> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, options]) =>
+    Array.isArray(options) && options.every((option) => typeof option === 'string'),
+  ));
+}
+
+export async function loadDetectiveProgressFromDb(userId: string, authorization: string) {
   const response = await supabaseRequest(
-    `healthclues_detective_player_progress?user_id=eq.${encodeURIComponent(userId)}&select=case_id,status,found_clues,inspected_hotspots,board_connections,stars_awarded,exp_awarded&order=updated_at.asc`,
+    `healthclues_detective_player_progress?user_id=eq.${encodeURIComponent(userId)}&select=case_id,status,found_clues,inspected_hotspots,board_connections,stars_awarded,exp_awarded,coins_awarded,selected_conclusion_ids,wrong_conclusion_attempts,puzzle_states&order=updated_at.asc`,
+    { headers: { Authorization: authorization } },
   );
   if (!response.ok) throw new Error('DETECTIVE_DB_PROGRESS_UNAVAILABLE');
   const rows = await response.json() as Array<{
@@ -75,20 +84,31 @@ export async function loadDetectiveProgressFromDb(userId: string) {
     inspected_hotspots?: string[] | null;
     stars_awarded?: number | null;
     exp_awarded?: number | null;
-    board_connections?: { connections?: unknown[]; selectedConclusionIds?: string[]; wrongConclusionAttempts?: number; puzzleStates?: Record<string, string[]> } | unknown[] | null;
+    coins_awarded: number | null;
+    selected_conclusion_ids: string[];
+    wrong_conclusion_attempts: number;
+    puzzle_states: unknown;
+    board_connections?: { selectedConclusionIds?: unknown; wrongConclusionAttempts?: unknown; puzzleStates?: unknown } | unknown[] | null;
   }>;
   return rows.map((row) => {
-    const saved = row.board_connections && !Array.isArray(row.board_connections) ? row.board_connections : {};
+    // Legacy writers used an object here. New RPCs write the connections array and explicit columns.
+    const saved = row.board_connections && !Array.isArray(row.board_connections) ? row.board_connections : null;
+    const legacyConclusions = saved?.selectedConclusionIds;
+    const legacyAttempts = saved?.wrongConclusionAttempts;
+    const puzzleStates = saved?.puzzleStates ?? row.puzzle_states;
     return {
-    caseId: row.case_id,
-    status: row.status,
-    foundClueIds: row.found_clues ?? [],
-    inspectedHotspotIds: row.inspected_hotspots ?? [],
-    starsAwarded: row.stars_awarded ?? 0,
-    expAwarded: row.exp_awarded ?? 0,
-    selectedConclusionIds: saved.selectedConclusionIds ?? [],
-    wrongConclusionAttempts: saved.wrongConclusionAttempts ?? 0,
-    puzzleStates: saved.puzzleStates ?? {},
-  };
+      caseId: row.case_id,
+      status: row.status,
+      foundClueIds: row.found_clues ?? [],
+      inspectedHotspotIds: row.inspected_hotspots ?? [],
+      starsAwarded: row.stars_awarded ?? 0,
+      expAwarded: row.exp_awarded ?? 0,
+      ...(row.coins_awarded === null ? {} : { coinsAwarded: row.coins_awarded }),
+      selectedConclusionIds: Array.isArray(legacyConclusions) && legacyConclusions.every((id) => typeof id === 'string')
+        ? legacyConclusions : row.selected_conclusion_ids,
+      wrongConclusionAttempts: typeof legacyAttempts === 'number' && Number.isSafeInteger(legacyAttempts) && legacyAttempts >= 0
+        ? legacyAttempts : row.wrong_conclusion_attempts,
+      puzzleStates: normalizePuzzleStates(puzzleStates),
+    };
   });
 }

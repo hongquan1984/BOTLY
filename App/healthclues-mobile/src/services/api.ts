@@ -18,6 +18,20 @@ export interface MobileSession {
 }
 
 export function resolveServiceUrl(envUrl: string | undefined, defaultPort: number): string {
+  // The isolated local preview proxies auth/API through its own origin. This
+  // must win over a baked HTTPS Supabase URL so browser requests stay same-
+  // origin and do not fail CORS (or accidentally hit production services).
+  if (
+    Platform.OS === "web" &&
+    typeof window !== "undefined" &&
+    window.location?.origin &&
+    window.location.origin !== "null" &&
+    (window.location.hostname === "127.0.0.1" ||
+      window.location.hostname === "localhost")
+  ) {
+    return window.location.origin;
+  }
+
   // If remote HTTPS, use as is
   if (envUrl && envUrl.startsWith("https://")) {
     return envUrl;
@@ -25,9 +39,12 @@ export function resolveServiceUrl(envUrl: string | undefined, defaultPort: numbe
 
   // Web environment (desktop browser or mobile web testing)
   if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null") {
+      return window.location.origin;
+    }
     if (envUrl) {
       const host = typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "localhost";
-      return envUrl.replace("10.0.2.2", host);
+      return envUrl.replace("10.0.2.2", host).replace("127.0.0.1", host);
     }
     const host = typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "localhost";
     return `http://${host}:${defaultPort}`;
@@ -50,8 +67,9 @@ export function resolveServiceUrl(envUrl: string | undefined, defaultPort: numbe
 
 export function getApiBaseUrl(): string {
   if (Platform.OS === "web") {
-    // Expo web does not proxy unknown /api paths; use the configured backend
-    // so API calls cannot fall through to SPA HTML.
+    if (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null") {
+      return window.location.origin;
+    }
     return resolveServiceUrl(process.env.EXPO_PUBLIC_API_URL, 3329);
   }
   return resolveServiceUrl(process.env.EXPO_PUBLIC_API_URL, 3329);
@@ -78,49 +96,147 @@ export interface ApiFetchOptions extends RequestInit {
   timeoutMs?: number;
 }
 
+const SUPABASE_ANON_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
+
+let refreshInFlight: Promise<MobileSession | null> | null = null;
+
+async function refreshSessionIfNeeded(current: MobileSession | null): Promise<MobileSession | null> {
+  if (!current?.refresh_token) {
+    if (current) await removeStoredSession();
+    return null;
+  }
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const authBase = resolveServiceUrl(process.env.EXPO_PUBLIC_SUPABASE_URL, 54321).replace(/\/$/, "");
+      const res = await fetch(`${authBase}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: current.refresh_token }),
+      });
+      if (!res.ok) {
+        await removeStoredSession();
+        return null;
+      }
+      const data = await res.json();
+      const next: MobileSession = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || current.refresh_token,
+        expires_at: data.expires_at || Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+        user: {
+          id: data.user?.id || current.user.id,
+          email: data.user?.email || current.user.email,
+        },
+      };
+      await storeSession(next);
+      return next;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
 export async function apiFetch<T>(
   endpoint: string,
   options: ApiFetchOptions = {}
 ): Promise<T> {
-  const session = await getStoredSession();
+  let session = await getStoredSession();
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (session && session.expires_at && session.expires_at < nowSec + 30) {
+    session = (await refreshSessionIfNeeded(session)) || session;
+  }
+
   const baseUrl = getApiBaseUrl();
   const url = endpoint.startsWith("http")
     ? endpoint
     : `${baseUrl.replace(/\/$/, "")}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
+  const buildHeaders = (token?: string): Record<string, string> => {
+    const h: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(options.headers as Record<string, string>),
+    };
+    if (token) {
+      h["Authorization"] = `Bearer ${token}`;
+    }
+    return h;
   };
-
-  if (session?.access_token) {
-    headers["Authorization"] = `Bearer ${session.access_token}`;
-  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 10000);
 
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       ...options,
-      headers,
+      headers: buildHeaders(session?.access_token),
       signal: controller.signal,
     });
 
+    if (response.status === 401 && session?.refresh_token) {
+      const refreshed = await refreshSessionIfNeeded(session);
+      if (refreshed?.access_token) {
+        response = await fetch(url, {
+          ...options,
+          headers: buildHeaders(refreshed.access_token),
+          signal: controller.signal,
+        });
+      }
+    }
+
     clearTimeout(timeoutId);
+
+    const contentType = response.headers.get("content-type") || "";
+    const rawBody = await response.text();
+    const looksLikeHtml =
+      contentType.includes("text/html") || /^\s*</.test(rawBody);
+
+    let parsedJson: any = undefined;
+    if (rawBody && !looksLikeHtml) {
+      try {
+        parsedJson = JSON.parse(rawBody);
+      } catch {
+        // Ignore parse failure here and handle cleanly below
+      }
+    }
 
     if (!response.ok) {
       let errorMessage = `API Error ${response.status}`;
-      try {
-        const errorJson = await response.json();
-        if (errorJson.error) errorMessage = errorJson.error;
-      } catch {
-        // Fallback to status text
+      const errorJson: Record<string, any> =
+        parsedJson && typeof parsedJson === "object" ? parsedJson : {};
+      if (looksLikeHtml) {
+        errorMessage =
+          `Không kết nối được máy chủ API tại ${url} (HTTP ${response.status}, HTML). Hãy mở http://127.0.0.1:8081 và nhấn Ctrl+F5.`;
+      } else if (errorJson.error) {
+        errorMessage = errorJson.error;
       }
-      throw new Error(errorMessage);
+      const apiErr = new Error(errorMessage) as Error & {
+        status?: number;
+        code?: string;
+        coins?: number;
+      };
+      apiErr.status = response.status;
+      if (looksLikeHtml) apiErr.code = "html_response";
+      else if (typeof errorJson.code === "string") apiErr.code = errorJson.code;
+      if (typeof errorJson.coins === "number") apiErr.coins = errorJson.coins;
+      throw apiErr;
     }
 
-    return (await response.json()) as T;
+    if (looksLikeHtml || parsedJson === undefined) {
+      const apiErr = new Error(
+        `Không kết nối được máy chủ API tại ${url} (HTTP ${response.status}, HTML). Hãy mở http://127.0.0.1:8081 và nhấn Ctrl+F5.`
+      ) as Error & { status?: number; code?: string };
+      apiErr.status = 502;
+      apiErr.code = "html_response";
+      throw apiErr;
+    }
+
+    return parsedJson as T;
   } catch (error: any) {
     clearTimeout(timeoutId);
     if (error.name === "AbortError") {

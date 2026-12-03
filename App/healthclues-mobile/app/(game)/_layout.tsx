@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fetchMobileProgress } from "@/services/healthclues";
+import { toolkitStorage, TOOLKIT_CHANGE_EVENT } from "@/services/toolkitStorage";
 import { getStoredSession } from "@/services/api";
 import {
   Compass,
@@ -21,7 +22,7 @@ import {
   User,
 } from "lucide-react-native";
 import { colors, fonts } from "@/theme";
-import { t, LOCALE_CHANGE_EVENT } from "@/localization";
+import { useLocale } from "@/localization";
 import { WORLD_STATE_EVENT } from "@/hooks/useWorld";
 import { playSfx } from "@/services/gameAudio";
 import {
@@ -40,15 +41,17 @@ import {
 } from "@/modules/tour/VillageCinematicTourModal";
 import { PermanentMascotHelper } from "@/modules/mascot/PermanentMascotHelper";
 import { DetectiveWebViewModal } from "@/modules/detective/DetectiveWebViewModal";
+import { useFirstLoopStep } from "@/modules/tour/firstLoopService";
 
 export default function GameLayout() {
-  const [, setLocaleTick] = useState(0);
-  const strings = t();
+  const { locale, strings } = useLocale();
   const router = useRouter();
+  const firstLoopStep = useFirstLoopStep();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [checkingQuiz, setCheckingQuiz] = useState(true);
   const [pendingCheckin, setPendingCheckin] = useState(true);
+  const [bagCount, setBagCount] = useState<number>(3);
   const [tourStep, setTourStepState] = useState<VillageTourStep>(null);
   const [cinematicTourDone, setCinematicTourDone] = useState(false);
   const [isCinematicTourActive, setIsCinematicTourActive] = useState(false);
@@ -77,6 +80,14 @@ export default function GameLayout() {
     Promise.all([AsyncStorage.getItem("healthclues-onboarding-completed"), getStoredSession()])
       .then(([completed, session]) => {
         if (!isMounted) return;
+        if (
+          Platform.OS === "web" &&
+          typeof window !== "undefined" &&
+          (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+        ) {
+          setCheckingQuiz(false);
+          return;
+        }
         if (completed !== "true") {
           router.replace("/(onboarding)/quiz");
         } else if (!session?.access_token) {
@@ -90,6 +101,14 @@ export default function GameLayout() {
       });
 
     refreshPendingCheckin();
+    const refreshBagCount = () => {
+      toolkitStorage
+        .getState()
+        .then((s) => setBagCount((s.herbs?.length || 0) + (s.sounds?.length || 0) + (s.breaths?.length || 0)))
+        .catch(() => {});
+    };
+    refreshBagCount();
+    const toolkitSub = DeviceEventEmitter.addListener(TOOLKIT_CHANGE_EVENT, refreshBagCount);
     initVillageTour().then((step) => {
       if (isMounted) setTourStepState(step);
     });
@@ -132,9 +151,6 @@ export default function GameLayout() {
     }
 
     const worldSub = DeviceEventEmitter.addListener(WORLD_STATE_EVENT, refreshPendingCheckin);
-    const localeSub = DeviceEventEmitter.addListener(LOCALE_CHANGE_EVENT, () => {
-      setLocaleTick((n) => n + 1);
-    });
     const tourSub = DeviceEventEmitter.addListener(TOUR_CHANGE_EVENT, (step) => {
       if (isMounted) setTourStepState(step);
     });
@@ -148,8 +164,8 @@ export default function GameLayout() {
       cinematicSub.remove();
       cinematicVisSub.remove();
       worldSub.remove();
-      localeSub.remove();
       tourSub.remove();
+      toolkitSub.remove();
     };
   }, [router, refreshPendingCheckin]);
 
@@ -162,7 +178,12 @@ export default function GameLayout() {
   }
 
   const isTourActiveGlobal = isCinematicTourActive || isCinematicTourOpen();
-  const highlightedTab = !isTourActiveGlobal && cinematicTourDone ? getHighlightedTab(tourStep) : null;
+  const highlightedTab =
+    firstLoopStep === "checkin"
+      ? "daily-care"
+      : firstLoopStep === "done" && !isTourActiveGlobal && cinematicTourDone
+        ? getHighlightedTab(tourStep)
+        : null;
 
   return (
     <View style={styles.rootContainer}>
@@ -198,8 +219,8 @@ export default function GameLayout() {
           tabBarInactiveTintColor: colors.textSecondary,
           tabBarLabelStyle: [
             styles.tabLabel,
-            width < 390 && !isWideCompact && { fontSize: 9.8, letterSpacing: -0.38 },
-            width >= 390 && !isWideCompact && { fontSize: 11, letterSpacing: -0.1 },
+            width <= 400 && !isWideCompact && { fontSize: 9.5, letterSpacing: -0.35 },
+            width > 400 && !isWideCompact && { fontSize: 11, letterSpacing: -0.1 },
             isWideCompact && { fontSize: width >= 760 ? 11 : 10, marginTop: 0, marginBottom: 0, marginLeft: 3 },
           ],
         }}
@@ -208,6 +229,7 @@ export default function GameLayout() {
           name="world"
           options={{
             title: strings.nav.world,
+            tabBarStyle: { display: "none" },
             tabBarIcon: ({ color }) => (
               <Compass size={iconSize} color={color} />
             ),
@@ -272,7 +294,7 @@ export default function GameLayout() {
           name="inventory"
           options={{
             title: strings.nav.inventory,
-            tabBarBadge: 3,
+            tabBarBadge: bagCount > 0 ? bagCount : undefined,
             tabBarBadgeStyle: {
               backgroundColor: "rgba(245, 158, 11, 0.95)",
               color: "#042f2e",
@@ -300,15 +322,15 @@ export default function GameLayout() {
         />
       </Tabs>
 
-      {/* Linh vật icon ghim cố định góc dưới bên trái - CHỈ HIỂN THỊ KHI TOUR ĐÃ HOÀN THÀNH VÀ TOUR KHÔNG ĐANG CHẠY */}
-      {!tourStep && cinematicTourDone && !isTourActiveGlobal && (
+      {/* Linh vật Lumi ghim cố định góc dưới bên trái - luôn hiển thị khi Cinematic Tour không mở và InteractiveTourCard không đang chiếm chỗ */}
+      {(!tourStep || firstLoopStep !== "done") && cinematicTourDone && !isTourActiveGlobal && (
         <PermanentMascotHelper
           onOpenDetective={() => setShowDetectiveModal(true)}
         />
       )}
 
-      {/* Cửa sổ hướng dẫn từng bước của Mầm Nhỏ (Interactive Spotlight Tour) - chỉ hiển thị sau khi hoàn thành Cinematic Village Tour và Cinematic Tour không đang mở */}
-      {tourStep && cinematicTourDone && !isTourActiveGlobal && (
+      {/* Cửa sổ hướng dẫn từng bước của Mầm Nhỏ (Interactive Spotlight Tour) - chỉ hiển thị khi Vòng 1 đã xong và Cinematic Tour không đang mở */}
+      {tourStep && cinematicTourDone && !isTourActiveGlobal && firstLoopStep === "done" && (
         <InteractiveTourCard
           currentStep={tourStep}
           onOpenDetective={() => setShowDetectiveModal(true)}

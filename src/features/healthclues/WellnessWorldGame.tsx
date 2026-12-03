@@ -18,6 +18,7 @@ import { resolveJourneyPlaybook } from "./gout-playbook";
 import type { PetRegion } from "./HealthCluesPet";
 import { HealthCluesAdventurer } from "@/components/healthclues/HealthCluesAdventurer";
 import { HealthCluesGameShell } from "@/components/healthclues/HealthCluesGameShell";
+import ThienCoCacGameView from "@/components/healthclues/thien-co-cac/ThienCoCacGameView";
 import { useHealthCluesLocale } from "@/components/healthclues/HealthCluesLocaleProvider";
 import { useRouter } from "next/navigation";
 import { localeHealthCluesPath } from "@/components/healthclues/HealthCluesLocaleProvider";
@@ -120,6 +121,7 @@ export function WellnessWorldGame({ initialQuest, entryQuest, onboardingBackpack
   const [loginSent, setLoginSent] = useState(false);
   const [consented, setConsented] = useState(false);
   const [guestWorld, setGuestWorld] = useState(false);
+  const [oracleOpen, setOracleOpen] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkinLoaded, setCheckinLoaded] = useState(false);
   const [usageStatuses, setUsageStatuses] = useState<Record<string, UsageStatus>>({});
@@ -559,7 +561,59 @@ export function WellnessWorldGame({ initialQuest, entryQuest, onboardingBackpack
       {loading && session && <div role="status" className="rounded-2xl bg-white p-6 text-sm">Opening your World…</div>}
       {!loading && showWorld ? <section>
         {!session && guestWorld && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm"><p><strong>Guest preview:</strong> this map is temporary. No World, check-in, XP, or activity has been saved.</p><a href="#healthclues-world-signin" className="font-bold text-emerald-900 underline">Sign in to save it</a></div>}
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.2em] text-emerald-900">One World · many journeys</p><h1 className="mt-2 text-3xl font-black sm:text-4xl">{session ? "Welcome back, Wayfinder" : "Your World Awaits"}</h1><p className="mt-2 text-sm text-[#5c7064]">{worldData.world?.title || `Preview · ${quest.region}`} · {worldData.branches.length} region {worldData.branches.length === 1 ? "opened" : "trails opened"}</p></div><button type="button" disabled={!session} onClick={() => void openCheckin()} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#163d35] px-5 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#245748] disabled:cursor-not-allowed disabled:opacity-50"><Check className="h-4 w-4"/> {latestCheckin ? "Edit Today’s Check-in" : "Today’s Quest · Check in"}</button></div>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[.2em] text-emerald-900">One World · many journeys</p>
+            <h1 className="mt-2 text-3xl font-black sm:text-4xl">{session ? "Welcome back, Wayfinder" : "Your World Awaits"}</h1>
+            <p className="mt-2 text-sm text-[#5c7064]">{worldData.world?.title || `Preview · ${quest.region}`} · {worldData.branches.length} region {worldData.branches.length === 1 ? "opened" : "trails opened"}</p>
+          </div>
+          {/* Daily Oracle Reminder Banner */}
+        <div
+          onClick={() => setOracleOpen(true)}
+          className="mb-4 w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#17253b]/95 via-[#0e1828]/95 to-[#070b14]/95 border border-amber-500/40 shadow-xl cursor-pointer hover:border-amber-400/70 transition group"
+        >
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">🪶</span>
+            <div>
+              <div className="text-xs font-bold text-amber-300 font-serif flex items-center gap-2">
+                <span>{locale === "vi" ? "Lời Nhắn Của Bạch Hạc Tiên Sinh Hôm Nay" : "Daily Message from White Crane Sage"}</span>
+                <span className="text-[9.5px] text-amber-300 bg-amber-950/70 border border-amber-500/40 px-2 py-0.5 rounded-full font-sans font-bold">
+                  {locale === "vi" ? "✨ Lời Nhắn Mới" : "✨ New Message"}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 mt-0.5">
+                {locale === "vi" ? "Khai mở bản mệnh, nhận chỉ dẫn Bát Tự & dinh dưỡng dưỡng sinh mỗi ngày" : "Unlock your natal destiny, daily bazi guidance and circadian nutrition"}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-amber-600/25 border border-amber-400/60 px-3 py-1.5 text-xs font-bold text-amber-200 group-hover:scale-105 transition shadow-sm">
+            <span>🪙 +20 Xu</span>
+            <span className="text-sm font-bold">→</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setOracleOpen(true)}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#c59a3f] bg-gradient-to-r from-[#17253b] to-[#0e1726] px-4 py-3 text-sm font-extrabold text-[#fde047] shadow-md hover:from-[#20324e] hover:to-[#142035] transition"
+            >
+              <span className="text-base">✨</span>
+              {locale === "vi" ? "Thiên Cơ Các" : "Oracle Pavilion"}
+              <span className="inline-flex items-center justify-center rounded-full bg-amber-500/20 border border-amber-400/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                🪙 +20 Xu
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={!session}
+              onClick={() => void openCheckin()}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#163d35] px-5 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#245748] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Check className="h-4 w-4"/> {latestCheckin ? "Edit Today’s Check-in" : "Today’s Quest · Check in"}
+            </button>
+          </div>
+        </div>
         <div id="hc-world" className="grid min-w-0 scroll-mt-24 gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,.75fr)]"><div className="min-w-0"><WellnessWorldMap questId={worldData.branches[0]?.topic_key || questId} checkinCount={worldData.checkins.length} unlocks={worldData.unlocks.map(item => item.unlock_key)} onRegionSelect={setMapQuest}/><div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Map view choices"><button type="button" className="rounded-full bg-[#183d36] px-4 py-2 text-xs font-bold text-white"><Map className="mr-1 inline h-3.5 w-3.5"/>Map View</button><button type="button" className="rounded-full border border-[#d4d9c9] bg-white px-4 py-2 text-xs font-bold" onClick={() => document.getElementById("hc-journey-list")?.scrollIntoView({ behavior: "smooth" })}>List / Timeline</button></div></div>
           <aside className="space-y-4"><section className="rounded-3xl border border-[#ddd8c2] bg-[#fbfaf4] p-5 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-xs font-black uppercase tracking-widest text-emerald-900">Today · {today}</p><h2 className="mt-1 text-xl font-black">Your active trail</h2></div><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e7efe3] text-emerald-900"><Compass className="h-5 w-5"/></span></div>{visibleEntries.length ? <div className="mt-4 space-y-2">{visibleEntries.map(entry => <div key={entry.id} className="rounded-xl border border-[#e5e4d7] bg-white p-3"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#edf2e7] text-emerald-900"><Sparkles className="h-4 w-4"/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{catalog.find(item => item.id === entry.catalog_item_id)?.name || "Personal tool"}</p><p className="text-xs text-[#778579]">{slots.find(row => row.id === entry.slot_key)?.title}</p></div><span className="text-[10px] font-bold uppercase text-emerald-800">{entry.status}</span></div><div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void manageToolkitEntry(entry, entry.status === "paused" ? "resume" : "pause")} className="rounded-lg border border-[#d5ddcf] px-3 py-1.5 text-xs font-bold">{entry.status === "paused" ? "Resume" : "Pause"}</button><button type="button" disabled={busy} onClick={() => { setReplaceFor(replaceFor === entry.id ? null : entry.id); setReplacementItemId(""); }} className="rounded-lg border border-[#d5ddcf] px-3 py-1.5 text-xs font-bold">Replace</button><button type="button" disabled={busy || entry.status === "paused"} onClick={() => { setScheduleFor(scheduleFor === entry.id ? null : entry.id); setScheduleTime(typeof entry.schedule.time === "string" ? entry.schedule.time : "08:00"); }} className="rounded-lg border border-[#d5ddcf] px-3 py-1.5 text-xs font-bold">Schedule</button>{scheduleFor === entry.id && <div className="w-full rounded-lg bg-[#f7f7ef] p-3"><label className="block text-xs font-bold" htmlFor={`hc-schedule-${entry.id}`}>Preferred local time · {worldData.world?.timezone || "UTC"}</label><input id={`hc-schedule-${entry.id}`} type="time" value={scheduleTime} onChange={event => setScheduleTime(event.target.value)} className="mt-2 min-h-10 rounded-lg border border-[#d5ddcf] bg-white px-3 text-sm"/><button type="button" disabled={busy} onClick={() => void manageToolkitEntry(entry, "schedule")} className="ml-3 rounded-lg bg-[#183d36] px-3 py-2 text-xs font-bold text-white">Save schedule</button></div>}{replaceFor === entry.id && <div className="w-full rounded-lg bg-[#f7f7ef] p-3"><label className="block text-xs font-bold" htmlFor={`hc-replace-${entry.id}`}>Choose any eligible tool for this Backpack position</label><select id={`hc-replace-${entry.id}`} value={replacementItemId} onChange={event => setReplacementItemId(event.target.value)} className="mt-2 min-h-10 w-full rounded-lg border border-[#d5ddcf] bg-white px-3 text-sm"><option value="">Choose a tool</option>{catalog.filter(item => item.recommendationEligible && item.id !== entry.catalog_item_id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button type="button" disabled={busy || !replacementItemId} onClick={() => void replaceToolkitPosition(entry)} className="mt-2 rounded-lg bg-[#183d36] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Confirm replacement</button><button type="button" onClick={() => setReplaceFor(null)} className="ml-3 px-2 py-2 text-xs font-bold underline">Cancel</button></div>}</div></div>)}</div> : <p className="mt-4 rounded-xl bg-white p-4 text-sm leading-relaxed text-[#64776c]">Your starting slots are open. Explore the Toolkit to choose tools when you are ready.</p>}<button type="button" onClick={() => void openCheckin()} className="mt-4 w-full rounded-xl border border-[#bbcab9] px-4 py-3 text-sm font-bold text-[#244c3e]">{latestCheckin ? "Review today’s notes" : "Begin a 30-second check-in"}</button></section>
           <section className="rounded-3xl bg-gradient-to-br from-[#dcebd7] to-[#f3e9c9] p-5"><p className="text-xs font-black uppercase tracking-widest text-[#3d6652]">Next checkpoint</p><h2 className="mt-1 text-lg font-black">{worldData.milestones.some(item => item.milestone_day === 7) ? "Trailblazer · Day 7" : "First Trail Marker · Day 7"}</h2><p className="mt-2 text-sm text-[#526b62]">Milestones mark elapsed journey time. You never need a perfect streak; missed days stay part of your story.</p><div className="mt-4 h-2 overflow-hidden rounded-full bg-white/70"><div className="h-full rounded-full bg-[#729c68]" style={{ width: `${Math.min(100, Math.round(worldData.checkins.length / 7 * 100))}%` }}/></div><p className="mt-2 text-xs font-bold text-[#53705d]">{worldData.checkins.length} days with a check-in · no missed-day penalty</p></section></aside></div>
@@ -608,6 +662,23 @@ export function WellnessWorldGame({ initialQuest, entryQuest, onboardingBackpack
         </section>
       ))}
       {checkinOpen && existingWorld && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#061c18]/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCheckinOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="hc-checkin-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-[2rem] bg-[#fbfaf4] p-5 shadow-2xl sm:rounded-[2rem] sm:p-7"><div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase tracking-widest text-emerald-900">Daily trail mark · {today}</p><h2 id="hc-checkin-title" className="mt-1 text-2xl font-black">How did today go?</h2><p className="mt-1 text-sm text-[#647469]">Choose a status only where you want to check in. No entry does not mean you skipped a tool.</p></div><button type="button" onClick={() => setCheckinOpen(false)} className="rounded-xl px-3 py-1 text-2xl" aria-label="Close check-in">×</button></div>{!checkinLoaded ? <p role="status" className="mt-5 rounded-xl bg-[#edf2e7] p-4 text-sm">Loading your private check-in…</p> : activeEntries.length ? <div className="mt-5 space-y-3">{activeEntries.map(entry => { const item = catalog.find(row => row.id === entry.catalog_item_id); return <article key={entry.id} className="rounded-2xl border border-[#e0dfd1] bg-white p-4"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e9efe4] text-emerald-900"><Sparkles className="h-4 w-4"/></span><div><p className="font-bold">{item?.name || "Personal tool"}</p><p className="text-xs text-[#778477]">{slots.find(slot => slot.id === entry.slot_key)?.title}</p></div></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{([ ["done","Tried / Used"], ["not_yet","Not Yet"], ["skipped","Skipped"], ["unsure","Don't Remember"], ["not_suitable","Not Suitable"] ] as Array<[UsageStatus,string]>).map(([status,label]) => <button key={status} type="button" aria-pressed={usageStatuses[entry.id] === status} onClick={() => setUsageStatuses(value => ({ ...value, [entry.id]: status }))} className={`min-h-10 rounded-lg border px-2 text-xs font-bold ${usageStatuses[entry.id] === status ? "border-emerald-800 bg-emerald-900 text-white" : "border-[#dfe3d7] bg-[#fafbf7]"}`}>{label}</button>)}</div>{usageStatuses[entry.id] === "done" && entry.slot_key === "practice" && <div className="mt-3 flex items-center gap-3"><label htmlFor={`hc-occ-${entry.id}`} className="text-xs text-[#657469]">Optional number of times (does not affect XP)</label><input id={`hc-occ-${entry.id}`} type="number" min={0} max={100} inputMode="numeric" value={occurrenceCounts[entry.id] ?? ""} onChange={event => setOccurrenceCounts(value => { const next = { ...value }; if (event.target.value === "") delete next[entry.id]; else next[entry.id] = Math.max(0, Math.min(100, Number(event.target.value))); return next; })} className="min-h-9 w-20 rounded-lg border border-[#d2d9cc] px-2 text-sm"/></div>}</article>; })}</div> : <div className="mt-5 rounded-2xl bg-[#edf2e7] p-5 text-sm">Your toolkit is open. You can still make a private reflection today.</div>}<label htmlFor="hc-checkin-note" className="mt-4 block text-sm font-bold">Optional private note</label><textarea id="hc-checkin-note" rows={3} maxLength={4000} value={privateNote} onChange={event => setPrivateNote(event.target.value)} placeholder="A small note for yourself…" className="mt-2 w-full rounded-xl border border-[#d4dacd] bg-white p-3 text-sm"/><p className="mt-1 text-xs text-[#788478]">Private by default. Never appears in community sharing or reminder emails.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setCheckinOpen(false)} className="rounded-xl border border-[#d3d8cb] px-4 py-3 text-sm font-bold">Cancel</button><button type="button" disabled={busy || !checkinLoaded} onClick={() => void submitCheckin()} className="rounded-xl bg-[#173f36] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">{busy ? "Saving…" : "Save check-in"}</button></div></section></div>}
+      {oracleOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 sm:p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Thiên Cơ Các - Bạch Hạc Tiên Sinh"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setOracleOpen(false);
+          }}
+        >
+          <div className="relative w-full max-w-[430px] max-h-[92vh] overflow-y-auto rounded-[32px] shadow-2xl border border-amber-500/30">
+            <ThienCoCacGameView
+              onClose={() => setOracleOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
     </main>
   </HealthCluesGameShell>;

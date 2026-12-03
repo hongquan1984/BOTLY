@@ -185,25 +185,46 @@ export function HerbalGardenModal({
 
       // 2. Add the goal to the authenticated account, not device storage.
       const progress = await fetchMobileProgress();
-      const goals: any[] = [...progress.goals];
+      const existingGoals: any[] = [...(progress.goals || [])];
+      const herbLabel = locale === "en" ? herb.englishName : herb.commonName;
+      const herbTitle = locale === "en" ? `Drink 1 cup of ${herbLabel}` : `Uống 1 tách ${herbLabel}`;
+
+      const alreadyExists = existingGoals.some(
+        (g) =>
+          (g.status === "active" || !g.status) &&
+          (g.id === `habit-herb-${herb.id}` ||
+            g.title.trim().toLowerCase() === herbTitle.toLowerCase() ||
+            g.title.toLowerCase().includes(herb.commonName.toLowerCase()) ||
+            g.title.toLowerCase().includes(herb.englishName.toLowerCase()))
+      );
+
+      if (alreadyExists) {
+        setBrewSuccessMsg(
+          locale === "en"
+            ? `"${herbLabel}" is already in your Journey!`
+            : `"${herbLabel}" đã có sẵn trong Hành Trình của bạn!`
+        );
+        setTimeout(() => setBrewSuccessMsg(null), 3500);
+        return;
+      }
+
       const newHabit = {
-        id: `habit-herb-${herb.id}-${Date.now()}`,
-        title: `Uống 1 tách ${herb.commonName}`,
-        category: "Dinh Dưỡng",
+        id: `habit-herb-${herb.id}`,
+        title: herbTitle,
+        category: locale === "en" ? "Nutrition" : "Dinh Dưỡng",
         status: "active",
         target: "1",
-        unit: "tách",
+        unit: locale === "en" ? "cup" : "tách",
         daysPerWeek: 7,
         expValue: 20,
-        description: `Dược thảo tự nhiên: ${herb.shortDesc}`,
+        description: locale === "en" ? `Natural herb: ${herb.shortDesc}` : `Dược thảo tự nhiên: ${herb.shortDesc}`,
         evidence: `PubMed PMID: ${herb.study.pmid}`,
       };
-      goals.push(newHabit);
-      await saveMobileGoals(goals);
+      existingGoals.push(newHabit);
+      await saveMobileGoals(existingGoals);
 
       // 3. Award EXP
       const expGain = 20;
-      const herbLabel = locale === "en" ? herb.englishName : herb.commonName;
       if (onAwardExp) {
         onAwardExp(
           expGain,
@@ -334,15 +355,15 @@ export function HerbalGardenModal({
         <View style={styles.modalCard}>
           {/* Header */}
           <View style={styles.headerRow}>
-            <View style={styles.headerTitleWrap}>
+            <View style={[styles.headerTitleWrap, { flex: 1, minWidth: 0, marginRight: 8 }]}>
               <View style={styles.headerIconRing}>
                 <Leaf size={18} color="#34d399" />
               </View>
-              <View>
-                <Text style={styles.headerTitle}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.headerTitle} numberOfLines={1}>
                   {locale === "en" ? "Herbal House" : "Nhà Thảo Mộc"}
                 </Text>
-                <Text style={styles.headerSub}>
+                <Text style={styles.headerSub} numberOfLines={2}>
                   {locale === "en"
                     ? "Evidence-Based Botanical & Herbal Knowledge"
                     : "Dược Liệu & Hoa Cỏ Khoa Học · Chuẩn Y Học Chứng Cứ"}

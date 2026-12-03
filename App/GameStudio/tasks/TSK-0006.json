@@ -1,0 +1,41 @@
+{
+  "id": "TSK-0006",
+  "parentId": "TSK-0001",
+  "title": "Tích hợp, QA độc lập và release gate",
+  "type": "qa",
+  "priority": "P1",
+  "status": "Blocked",
+  "owner": "qa-manager",
+  "skills": ["qa-verdict", "authenticated-e2e", "visual-device-qa", "release-audit"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:02:40.621Z",
+  "updatedAt": "2026-11-25T02:30:00.000Z",
+  "dependencies": [
+    "TSK-0002",
+    "TSK-0003",
+    "TSK-0004",
+    "TSK-0005",
+    "Tech Lead review of the rework and a fresh integrated Expo/API/migration candidate",
+    "Valid local QA account and current backend artifact",
+    "Native device or emulator"
+  ],
+  "writeScope": [
+    "GameStudio/reports/"
+  ],
+  "acceptanceCriteria": [
+    "Có bằng chứng tsc, contract, export mới và 2 viewport",
+    "Kiểm thử auth, scene, clue, notebook, solve, reload, 2nd client, DB readback và replay",
+    "QA verdict rõ ràng và xác nhận hash artifact được QA test"
+  ],
+  "verification": [
+    "Mobile TypeScript and contracts",
+    "Fresh web export + hash",
+    "Authenticated isolated end-to-end and native verification"
+  ],
+  "changedFiles": [],
+  "blockers": [
+    "Native device or emulator evidence unavailable (TSK-0005, missing Android SDK, adb, emulator, xcrun). Web/API/DB scope has fully passed with TSK-0002, TSK-0003, TSK-0004, TSK-0007 in Ready Release."
+  ],
+  "reports": ["reports/TSK-0006-2026-11-24-qa-rework.md","reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0007-2026-11-24-qa.md", "reports/TSK-0002-0003-2026-11-24-qa-integrated-gate.md", "reports/TSK-0007-TSK-0006-2026-11-24-release-audit-round-2.md", "reports/TSK-0006-2026-11-25-qa-integrated-rework-v2.md", "reports/TSK-0003-2026-11-25-release-audit.md", "reports/TSK-0001-TSK-0006-2026-11-25-tech-lead-integration-review.md", "reports/TSK-0001-TSK-0006-2026-11-25-integrated-qa-audit.md"]
+}

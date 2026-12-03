@@ -1,0 +1,59 @@
+{
+  "id": "TSK-0008",
+  "title": "World 2.5D · Bỏ lớp che và khóa di chuyển theo đường",
+  "type": "feature",
+  "priority": "P1",
+  "status": "Planned",
+  "owner": "mobile-frontend",
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-25T16:39:16.846Z",
+  "updatedAt": "2026-11-25T16:39:16.846Z",
+  "skills": [
+    "task-decomposition",
+    "gameplay-implementation",
+    "visual-device-qa",
+    "rework-loop"
+  ],
+  "contributors": [
+    "game-logic: waypoint and movement review",
+    "ui-ux: presentation review",
+    "qa-functional: route and touch verification",
+    "qa-visual-device: screenshot evidence",
+    "release-engineer: artifact identity if promoted"
+  ],
+  "dependencies": [
+    "Standalone Expo/React Native runtime in D:/botly/App/word25d",
+    "Keep assets/fantasy-world.png byte-for-byte; use authored worldMap.waypoints wp-01 through wp-08",
+    "Baseline TypeScript project includes node_modules.broken; narrow prototype typecheck scope without deleting the directory",
+    "Working Expo runtime plus a screenshot-capable browser or device; verify native separately before a native claim"
+  ],
+  "writeScope": [
+    "App/word25d/App.tsx",
+    "App/word25d/src/worldMap.ts",
+    "App/word25d/state.js and state.test.js",
+    "App/word25d/tsconfig.json if needed for local typecheck scope",
+    "App/word25d/src/GLBCharacter.web.tsx and GLBCharacter.native.tsx only for character visibility/fallback",
+    "App/word25d/README.md and QA_CHECKLIST.md for superseded behavior"
+  ],
+  "acceptanceCriteria": [
+    "No occluder config, state, clipped background overlay, mask or debug occluder indicator remains; actor stays visible over the old bridge area",
+    "Sound walks continuously through the original ordered waypoints, only along consecutive authored segments, and stops exactly at wp-08; off-road taps do not move it and repeated taps do not jump or start overlapping routes",
+    "Use the original fantasy image, preserve anchor mapping and render a single legible character with readable controls and status at 390×844 and 844×390",
+    "Independent QA supplies runtime screenshots plus timed movement evidence, commands and artifact identity for the exact candidate"
+  ],
+  "verification": [
+    "From word25d: npm run check",
+    "From word25d: node --test state.test.js",
+    "From word25d: node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "From word25d: rg -n -i 'occluder|occlusion|debugBand' App.tsx src state.js state.test.js (expect no matches, exit 1)",
+    "From word25d: node node_modules/expo/bin/cli export --platform web --output-dir ../GameStudio/reports/.tmp/TSK-0008/web",
+    "From word25d: npm run web -- --port 8086; npm run android if native claimed",
+    "From GameStudio: npm run validate"
+  ],
+  "changedFiles": [],
+  "blockers": [],
+  "reports": [
+    "reports/TSK-0008-2026-11-25-planning-handoff.json"
+  ]
+}

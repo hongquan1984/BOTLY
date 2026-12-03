@@ -189,3 +189,18 @@ Pending journey encryption requires a secure AES-256-GCM key derived from `HEALT
 ### Mobile detective account boundary — 2026-11-24
 
 Mobile detective campaign/progress, Journey economy and Toolkit data are account-scoped. The mobile client must send a real Supabase bearer token; demo/dev fallback sessions are not permitted. Detective conclusion state is stored server-side and is not recoverable from device storage.
+
+The mobile sign-in screen must ship without a shared demo identity, prefilled demo password or one-tap demo action. Release QA scans the exported candidate and exercises standard sign-in against isolated Supabase.
+
+The mobile game wallet stores an authenticated owner ID and game balance without creating a health profile or recording health-data consent. Only verified server operations access the wallet. HealthClues data purge removes the wallet balance even when the sign-in account is retained.
+
+The HealthClues purge transaction also removes the owner's solved detective progress, saved clues and conclusions, and XP ledger rows. The owner can still authenticate after the purge.
+## 2026-11-30 — Local password recovery preview boundary
+
+- Password recovery links in the local 8081 preview are restricted to the same preview origin and are not production account links. Mailpit is local test infrastructure only; do not treat its messages or tokens as production credentials.
+
+## 2026-11-30 — Local-only garden alert boundary
+
+- Garden-ready badges are derived from the player's existing local garden state and stored as local in-app read/unread state. They do not transmit health data, contact data, or notification content to a third party.
+- This implementation does not request OS notification permission or register a push token. Any future push-notification feature requires a separate consent, privacy, and delivery review.
+

@@ -67,10 +67,29 @@ Music_Voice/
 # Expo / React Native Mobile build artifacts
 .expo/
 **/.expo/
+**/.expo-export-*/
+**/.nongtrai-preview*/
 **/dist/
 **/dist-*/
 **/dist-web/
 **/.export-archive/
 *.log
+supabase/.temp/
+App/.tmp/
+**/.tmp/
+**/evidence/
+**/tmp-*/
+App/glb/
+App/3dhomemobile/
+App/Nongtrai/evidence/
+App/GameStudio/.tmp/
+App/GameStudio/reports/
+App/healthclues-mobile/reports/
+App/reports/
+App/word25d/
+App/healthclues-mobile/android/.gradle/
+App/healthclues-mobile/android/app/build/
+App/SkyStory/YTSave.to_*
+App/SkyStory/content/stories/
 
 

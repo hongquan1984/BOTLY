@@ -230,3 +230,199 @@ export function getBodyScienceTopicsForProfile(quest?: string, topic?: string): 
     return 0;
   });
 }
+
+const BODY_SCIENCE_EN_MAP: Record<
+  string,
+  {
+    title: string;
+    badge: string;
+    summary: string;
+    chapters: Record<
+      string,
+      {
+        title: string;
+        subtitle: string;
+        scientificConcept: string;
+        mechanismDetail: string;
+        actionableClue: string;
+      }
+    >;
+    dailyQuiz: {
+      question: string;
+      options: string[];
+      explanation: string;
+      clueRewardTitle: string;
+      clueRewardDescription: string;
+    };
+  }
+> = {
+  "sleep-neurobiology": {
+    title: "Sleep Mechanisms & Circadian Rhythm",
+    badge: "Sleep Biology & Brain",
+    summary:
+      "Discover how the brain regulates sleep pressure via Adenosine, light-synchronized circadian rhythms, and glymphatic toxin clearance during deep sleep.",
+    chapters: {
+      "ch-adenosine": {
+        title: "Sleep Pressure & Adenosine Molecule",
+        subtitle: "Why do you feel sleepy after a long day?",
+        scientificConcept: "Homeostatic Sleep Drive",
+        mechanismDetail:
+          "Every second you are awake, brain cells consume ATP energy molecules and release Adenosine as a byproduct. As Adenosine accumulates in cerebrospinal fluid, it binds to neural receptors, slowing cortical activity and building 'sleep pressure'. During full sleep, the glymphatic system clears Adenosine for a fresh day.",
+        actionableClue:
+          "Caffeine mimics Adenosine and occupies its receptors, temporarily masking fatigue. When caffeine wears off, all backed-up Adenosine floods in (Caffeine Crash). Stop caffeine intake at least 8 hours before sleep.",
+      },
+      "ch-circadian": {
+        title: "Circadian Clock & Pineal Melatonin Secretion",
+        subtitle: "The light-sensing mechanism governing day-night rhythm",
+        scientificConcept: "Circadian Rhythm & Suprachiasmatic Nucleus (SCN)",
+        mechanismDetail:
+          "Deep in the brain sits a cluster of ~20,000 neurons called the SCN—the body's master clock. The SCN receives direct signals from retinal photoreceptors. At dusk, the SCN signals the pineal gland to release Melatonin into the bloodstream, signaling all organs that it is time to rest.",
+        actionableClue:
+          "Blue screen light (~460nm) can suppress Melatonin release by up to 80%. Dim overhead lights at night and get 15 minutes of morning sunlight after waking to anchor your circadian rhythm.",
+      },
+      "ch-glymphatic": {
+        title: "Deep Sleep N3 & Glymphatic Self-Cleaning System",
+        subtitle: "How the brain washes away metabolic toxins during deep slumber",
+        scientificConcept: "Slow-Wave Sleep & Glymphatic Waste Clearance",
+        mechanismDetail:
+          "During slow-wave sleep (NREM Stage 3), neurons shrink by ~60%, expanding interstitial spaces. Cerebrospinal fluid (CSF) flushes through to clear accumulated metabolic waste proteins including Beta-Amyloid and Tau—linked to cognitive decline.",
+        actionableClue:
+          "Deep N3 sleep peaks during the first half of the night (before 2:00 AM). Going to bed before 11:00 PM optimizes your brain's nightly cleansing cycle.",
+      },
+    },
+    dailyQuiz: {
+      question: "Which molecule steadily accumulates in the brain while awake to build natural 'sleep pressure'?",
+      options: ["Melatonin", "Adenosine", "Cortisol", "Adrenaline"],
+      explanation:
+        "Correct! Adenosine is produced as brain cells burn ATP energy throughout the day. The longer you stay awake, the more Adenosine builds up, creating natural sleep drive.",
+      clueRewardTitle: "Biological Clue: Adenosine Receptors",
+      clueRewardDescription:
+        "Key evidence proving sleep cannot be forced—it relies on building natural biological sleep pressure.",
+    },
+  },
+  "stress-nervous-system": {
+    title: "Stress Response & Parasympathetic System",
+    badge: "HPA Axis & Vagus Nerve",
+    summary:
+      "Understand how the HPA axis secretes Cortisol under stress and why slow 4-7-8 exhalations activate the Vagus nerve to calm heart rate immediately.",
+    chapters: {
+      "ch-hpa-axis": {
+        title: "The HPA Axis & Stress Hormone Cortisol",
+        subtitle: "Ancient survival response vs. modern lifestyle paradox",
+        scientificConcept: "Hypothalamic-Pituitary-Adrenal (HPA) Axis",
+        mechanismDetail:
+          "When your brain perceives pressure (whether a predator or a work deadline), the hypothalamus signals the adrenal glands to release Cortisol and Adrenaline. Heart rate rises, pupils dilate, and blood sugar spikes. Chronic psychological stress keeps Cortisol elevated at night, causing 'tired-but-wired' alertness.",
+        actionableClue:
+          "Cortisol naturally peaks around 7:00 AM for alertness and bottoms out at midnight. Practice an evening wind-down ritual before bed.",
+      },
+      "ch-vagus-nerve": {
+        title: "The Vagus Nerve & Power of 4-7-8 Breathing",
+        subtitle: "Your body's biological heart-rate brake switch",
+        scientificConcept: "Parasympathetic Activation & Vagal Nerve Tone",
+        mechanismDetail:
+          "The Vagus nerve (cranial nerve X) is the primary highway of the Parasympathetic Nervous System (Rest & Digest). Extending your exhale (as in 4-7-8 breathing) stimulates chest baroreceptors, signaling the Vagus nerve to release Acetylcholine and slow heart rate within 60–90 seconds.",
+        actionableClue:
+          "Practicing 4 cycles of 4-7-8 breathing before bed shifts your body from sympathetic 'alarm' mode into parasympathetic 'safety' mode.",
+      },
+    },
+    dailyQuiz: {
+      question: "Which breathing technique activates the Vagus nerve to rapidly calm your heart rate?",
+      options: [
+        "Fast, shallow rapid breathing",
+        "Slow exhalation longer than inhalation (e.g. 4-7-8)",
+        "Holding breath continuously for 2 minutes",
+        "Shallow upper-chest breathing",
+      ],
+      explanation:
+        "Excellent! When exhalation is twice as long as inhalation, baroreceptors stimulate the Vagus nerve to release Acetylcholine, signaling the heart to slow down and muscles to relax.",
+      clueRewardTitle: "Biological Clue: The Vagal Brake",
+      clueRewardDescription:
+        "Physiological evidence showing extended exhalation is a natural switch to lower heart rate and dissolve stress.",
+    },
+  },
+  "metabolism-uric-acid": {
+    title: "Body Metabolism, Weight & Blood Glucose",
+    badge: "Blood Glucose, GLUT4 & Metabolic Balance",
+    summary:
+      "Explore how flattening the Glucose curve unlocks fat burning, how post-meal movement activates GLUT4 channels, and how the liver processes Purine into Uric Acid.",
+    chapters: {
+      "ch-insulin-curve": {
+        title: "The Insulin Curve & Fat-Burning Lock",
+        subtitle: "Flattening glucose spikes so the body burns fat for fuel",
+        scientificConcept: "Insulin Sensitivity & Lipolysis Regulation",
+        mechanismDetail:
+          "Fast-absorbing carbs and refined sugars spike blood glucose, forcing the pancreas to release large amounts of Insulin. High Insulin completely suppresses lipase—the enzyme that breaks down stored fat. Only when blood sugar stabilizes and Insulin drops can the body unlock fat stores.",
+        actionableClue:
+          "Optimal meal order: Fiber-rich vegetables first -> Proteins & Fats -> Starches last. Fiber forms a protective mesh that slows sugar absorption and prevents glucose spikes.",
+      },
+      "ch-glut4-muscle": {
+        title: "GLUT4 Channels & 15-Minute Post-Meal Walks",
+        subtitle: "Lowering blood sugar naturally via muscle contraction without insulin",
+        scientificConcept: "Exercise-Induced GLUT4 Translocation",
+        mechanismDetail:
+          "Normally, glucose needs Insulin to enter muscle cells. However, muscle contractions (like a light 15–20 minute walk after eating) raise intracellular calcium and AMPK, prompting GLUT4 transporters to move directly to cell membranes and pull glucose from blood independently of insulin.",
+        actionableClue:
+          "A gentle 15–20 minute walk after main meals (never lie down immediately) reduces post-meal glucose spikes by up to 30%.",
+      },
+      "ch-purine-cycle": {
+        title: "Purine Metabolism & Uric Acid Excretion",
+        subtitle: "Xanthine Oxidase enzyme and kidney clearance",
+        scientificConcept: "Purine Metabolism & Renal Uric Acid Clearance",
+        mechanismDetail:
+          "Uric acid is a natural breakdown product of purines (from cellular turnover and purine-rich foods like organ meats and red meat). Hepatic Xanthine Oxidase catalyzes this conversion, and ~70% is excreted by the kidneys. Dehydration or high-fructose corn syrup competes with renal uric acid clearance.",
+        actionableClue:
+          "Sip 2–2.5L of water evenly throughout the day alongside polyphenol-rich herbs (like Perilla or Hibiscus) to support natural renal uric acid clearance.",
+      },
+    },
+    dailyQuiz: {
+      question: "Which meal sequence is clinically proven to best flatten post-meal glucose spikes?",
+      options: [
+        "Sweet dessert first, then rice and main dishes",
+        "Fiber-rich vegetables first -> Protein/Fats -> Starches last",
+        "All starches first, then side dishes",
+        "Drinking sugary soda alongside the meal",
+      ],
+      explanation:
+        "Great job! Vegetable fiber coats the small intestine lining, slowing carbohydrate absorption into the bloodstream and preventing sharp insulin spikes.",
+      clueRewardTitle: "Biological Clue: Glucose Curve",
+      clueRewardDescription:
+        "Key insight into meal sequencing for blood sugar control and natural fat-burning balance.",
+    },
+  },
+};
+
+export function getLocalizedBodyScienceTopic(topic: BodyScienceTopic, locale: string = "vi"): BodyScienceTopic {
+  if (locale !== "en") return topic;
+  const en = BODY_SCIENCE_EN_MAP[topic.id];
+  if (!en) return topic;
+  return {
+    ...topic,
+    title: en.title,
+    badge: en.badge,
+    summaryVi: en.summary,
+    chapters: topic.chapters.map((ch) => {
+      const chEn = en.chapters[ch.id];
+      return chEn
+        ? {
+            ...ch,
+            title: chEn.title,
+            subtitle: chEn.subtitle,
+            scientificConcept: chEn.scientificConcept,
+            mechanismDetail: chEn.mechanismDetail,
+            actionableClue: chEn.actionableClue,
+          }
+        : ch;
+    }),
+    dailyQuiz: {
+      ...topic.dailyQuiz,
+      question: en.dailyQuiz.question,
+      options: en.dailyQuiz.options,
+      explanation: en.dailyQuiz.explanation,
+      clueReward: {
+        ...topic.dailyQuiz.clueReward,
+        title: en.dailyQuiz.clueRewardTitle,
+        description: en.dailyQuiz.clueRewardDescription,
+      },
+    },
+  };
+}

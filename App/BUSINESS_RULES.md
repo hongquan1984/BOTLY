@@ -729,3 +729,19 @@ The 2.5D Painterly Diorama layer (`worldDiorama25D.ts`) and custom typography up
 - Mobile Journey goals and their active/saved status are account-owned state stored through the authenticated `mobile-progress` route; AsyncStorage/localStorage is not a source of truth.
 - Mobile daily check-in status is private account state. The server stores one record per user/local date and awards XP through the append-only XP ledger with an idempotency key; retrying or switching devices must not duplicate the reward.
 - Detective solved-case progress and rewards are server-authoritative through the mobile detective campaign/solve APIs. Legacy launcher UI must not persist solved IDs or rewards locally.
+- The detective client uses the same authenticated campaign and solve contracts on iOS, Android and web. A solved case may award XP and Xu once per account. Retrying a committed result must preserve the account balance. Only in-progress presentation state can remain in the current investigation session.
+- A new account can earn detective Xu after mobile onboarding even if it has no health profile. The account wallet is initialized from the first credit. Existing balances are carried over from the mobile economy profile field.
+## 2026-11-30 — Recovery redirect boundary for local preview
+
+- Recovery email ở local preview không được điều hướng sang app/port khác. Proxy 8081 ép redirect về chính `/login` của preview; production redirect vẫn do cấu hình Auth được duyệt quản lý.
+- Không coi email trong Mailpit là email production; chỉ dùng để kiểm tra luồng reset mật khẩu local.
+
+## 2026-11-30 — In-app garden readiness and breath cue boundaries
+
+- A ready-herb alert is a local, deduplicated UI event keyed by the garden slot and planting timestamp. It must not create currency/EXP rewards by itself and must not be presented as an OS notification without a separate consented notification feature.
+- Breath audio cues are optional presentation feedback only. The shared mute/SFX preference is authoritative; disabling sound prevents the cue and cycle chime while the visual breathing timer continues.
+
+
+## 2026-12-01 — Thiền Đường · chuông theo chu kỳ
+
+Mỗi chu kỳ thở đã hoàn tất, kể cả chu kỳ cuối, phát một tiếng chuông theo tần số đang chọn (396, 432 hoặc 528 Hz) khi âm thanh được bật. Chọn chip cho nghe thử; tiếng mới thay thế tiếng đang ngân. Global mute, tắt hiệu ứng hoặc âm lượng hiệu ứng bằng 0 ngăn phát. Dừng hoặc làm lại trước khi chu kỳ hoàn tất không tính chuông hoàn tất hay EXP.

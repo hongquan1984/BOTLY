@@ -2121,78 +2121,6 @@
     "interactionMode": "walk_then_enter"
   },
   {
-    "type": "custom_model",
-    "name": "9111845d59db7180982f909907d1716f_2066",
-    "modelStorageKey": "model_9111845d59db7180982f909907d1716f_2066",
-    "position": [
-      -9.398,
-      3.5,
-      -13.282
-    ],
-    "rotation": [
-      0,
-      0,
-      0
-    ],
-    "scale": [
-      5,
-      5,
-      5
-    ],
-    "isCustomSpawn": true,
-    "isColorBlended": false,
-    "hasFunction": false,
-    "enabled": true,
-    "interactionAnchorLocal": [
-      0,
-      0,
-      2.5
-    ],
-    "labelAnchorLocal": [
-      0,
-      3.8,
-      0
-    ],
-    "interactionRadius": 2.5,
-    "interactionMode": "walk_then_enter"
-  },
-  {
-    "type": "custom_model",
-    "name": "ced05ec5688fa0becd4f7aedf904adcd_8510",
-    "modelStorageKey": "model_ced05ec5688fa0becd4f7aedf904adcd_8510",
-    "position": [
-      -4.836,
-      1.82,
-      -16.661
-    ],
-    "rotation": [
-      0,
-      0,
-      0
-    ],
-    "scale": [
-      5,
-      5,
-      5
-    ],
-    "isCustomSpawn": true,
-    "isColorBlended": false,
-    "hasFunction": false,
-    "enabled": true,
-    "interactionAnchorLocal": [
-      0,
-      0,
-      2.5
-    ],
-    "labelAnchorLocal": [
-      0,
-      3.8,
-      0
-    ],
-    "interactionRadius": 2.5,
-    "interactionMode": "walk_then_enter"
-  },
-  {
     "type": "extracted_asset",
     "name": "Momiji Maple (Cây phong đỏ trung tâm khu nghỉ)_4596_54_copy_7070",
     "assetUrl": "assets-extracted/trees/tree_momiji_maple.glb",
@@ -2472,42 +2400,6 @@
       1.037,
       1.037,
       1.037
-    ],
-    "isCustomSpawn": true,
-    "isColorBlended": false,
-    "hasFunction": false,
-    "enabled": true,
-    "interactionAnchorLocal": [
-      0,
-      0,
-      2.5
-    ],
-    "labelAnchorLocal": [
-      0,
-      3.8,
-      0
-    ],
-    "interactionRadius": 2.5,
-    "interactionMode": "walk_then_enter"
-  },
-  {
-    "type": "custom_model",
-    "name": "9111845d59db7180982f909907d1716f_2066_copy_1527",
-    "modelStorageKey": "model_9111845d59db7180982f909907d1716f_2066",
-    "position": [
-      -7.301,
-      3.5,
-      -15.166
-    ],
-    "rotation": [
-      0,
-      0,
-      0
-    ],
-    "scale": [
-      5,
-      5,
-      5
     ],
     "isCustomSpawn": true,
     "isColorBlended": false,

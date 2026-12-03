@@ -27,6 +27,21 @@ The mobile schema migration is a local artifact and has not been applied to prod
 - Added root migration `supabase/migrations/20261120130000_healthclues_detective_case_assets.sql` and source-data sync script `scripts/sync-detective-campaign-db.mjs`. The sync script requires explicit `SUPABASE_URL` plus service credentials; it was not run against production.
 - Added API integration test `healthclues-mobile/Gametrinhtham/tests/test-mobile-detective-api.mjs` plus `tests/local-db-contract-server.mjs`. The source-backed local contract server passes: 7 cases, Case 007 present, exactly 9 assets, and canonical clue fields. Browser/mobile viewport smoke passes Case 007 briefing → image scene → hotspot/closeup → hypotheses → submit/result. Real Supabase remains blocked by Docker host policy; isolated 3329 production artifact remains blocked by dependency/build environment.
 - Added clue-shape normalization for `title/shortDescription/detailedObservation/icon` and removed hardcoded `localhost:5173` from player 3D runtime; missing configured 3D URL now shows a graceful fallback.
+## 2026-11-25 — Deep Bilingual Localization Synchronization (English/Vietnamese)
+
+- **Comprehensive Bilingual Adaptation**: Synchronized language handling with `useLocale()` across the entire mobile detective lifecycle (`MobileDetectiveGame.tsx`).
+- **Complete Case Coverage**: Added complete English copies (`englishBriefingCopy`, `englishClueCopy`, `englishHandbookCopy`, `englishCandidateCopy`, `englishChecklistCopy`, `englishResolutionCopy`, `englishPuzzleCopy`, `englishPuzzleReasonCopy`) across all 4 playable cases:
+  * `case-sleep-001` (The Sleepless Night Mystery — An)
+  * `case-gout-002` (The Midnight Pain Mystery — Minh)
+  * `case-migraine-003` (The Hidden Headache Case — Lan)
+  * `case-cervical-007` (The Neck Pain & Numb Fingers Case — Mai)
+- **Deep Evidence Inspection & Detail Hotspots**: Localized closeup inspection titles, messages, and sub-area button titles (`detailHotspots`) into medical English.
+- **Deduction Workbench Puzzles & Synthesis**: Added English challenges and options for Contradiction Buster, Timeline Reconstruction, and Multi-Factor Synthesis.
+- **Eliminated Hardcoded Strings**: Localized loading state (`Loading Case Files...`), empty/error state (`No case data available.`), navigation back button (`Back to Village`), deduction workbench header/labels (`INVESTIGATION & DEDUCTION WORKBENCH`), conclusion prompt and requirement badges, action checklist items, evaluation outcome messages, and solved summary (`Case Solved Successfully`, star ratings, official medical mechanism, pearls, and patient thank-you messages).
+- **Type Safety**: `npx tsc --noEmit` from `App/healthclues-mobile` — PASS (0 errors).
+
+---
+
 ## 2026-11-23 — Web-parity implementation pass
 
 The mobile renderer now covers the web game's player-facing investigation states: library/briefing, scene inspection, evidence notebook, unlocked Medical Handbook, unified conclusion candidate evaluation with star penalties, action checklist, legacy puzzle/deduction cards, solve persistence payload, and solved summary with conclusion/medical pearls/rewards. It remains a native React Native renderer without iframe/WebView.
@@ -167,3 +182,31 @@ Visual follow-up: the mobile shell now adopts the web reference language (mahoga
 
 - Added the final English decoy label on the Case 001 deduction board and served the resulting export as `healthclues-mobile/dist-mobile-web-ux-round28` at `http://127.0.0.1:8100/world`.
 - No functional flow changed from round 27; the six-clue, Medical Field Guide, English conclusion and zero-error browser evidence remains valid, with this round closing the last visible mixed-language label.
+
+## Evidence areas and Medical Guide cross-reference round 32 — 2026-11-24
+
+- PASS: Case 007 player scene renders `Inspect 6 areas · 11 clues`; the contract remains 11 clue records over six top-level scene areas, with nested detail hotspots exposed from the selected area.
+- PASS: hotspot hit targets are 78px and use the same contained image coordinate system as the scene artwork; saved areas show green check feedback after collection.
+- PASS: every conclusion candidate renders a styled `Open Medical Guide` / `Xem Sổ Tay Y Khoa` action, and Chromium clicked one into `Medical Field Guide` successfully.
+- PASS: fresh export `healthclues-mobile/dist-mobile-web-ux-round32` is served at `http://127.0.0.1:8100/world`; Chromium completed the six-clue Case 001 path and visually inspected the scene and conclusion screenshots. Case 007 smoke verified the six-region/eleven-clue distinction and area coordinates.
+- Boundary: native Cốc Cốc Computer Use was stopped by Windows URL-policy enforcement; the hands-on evidence above uses independent Chromium mouse/DOM interaction against the same exported player UI. No production deployment or production Supabase data was used.
+
+## Local export connectivity recovery round 33 — 2026-11-24
+
+- PASS: `Failed to fetch` was reproduced as the export calling the unavailable `3329` origin. The QA export now uses same-origin API routing on `8100`, with local fixture responses for progress, World and detective campaign/solve.
+- PASS: `dataAdapter.normalizeScene` preserves nested `detailHotspots`, closing the data-normalization gap that hid Case 007's additional clue records.
+- PASS: fresh `dist-mobile-web-ux-round33` returns HTTP 200 for `/world`, `/api/healthclues/mobile-detective/campaign`, `/api/healthclues/mobile-progress` and `http://localhost:5173/?mode=player`. Chromium completed the Case 001 flow to conclusion and opened a per-candidate Medical Guide action with no captured errors.
+
+## Hands-on UX, hotspot and reward verification round 35 — 2026-11-24
+
+- PASS: after saving a clue, the corresponding scene target renders a green check over the image object; hotspot placement is calculated from natural image size plus the contained rendered frame/inset, with a 78px touch target rather than fixed screen coordinates.
+- PASS: each conclusion card exposes `Open Medical Guide` for its own `unlockByClueId`; the filtered notebook shows one relevant handbook entry and provides a `View all entries` escape hatch.
+- PASS: conclusion controls are visually anchored at the bottom-right beside the handbook action, leaving the evidence title/subtitle readable. The board remains one evidence card per row on the mobile breakpoint.
+- PASS: hands-on Chromium flow completed Case 001: six saved clues, correct four-cause conclusion, four-item checklist, solved screen with `+150 Xu`, HUD balance `100 → 250`, and Case 002 displayed as `CASE OPEN` in the library.
+- Persistence boundary: the production route/RPC persists found clues, selected conclusions, board state and XP under the authenticated user; coins use the authenticated `mobile-progress` route. The browser proof used the local fixture server for deterministic QA and is not evidence of a live Supabase writeback. No production deploy, commit or production data was touched.
+
+## Reward presentation polish round 37 — 2026-11-24
+
+- PASS: conclusion-card actions share the same bottom row: `Open Medical Guide` on the left and choose/exclude/mark controls on the right.
+- PASS: solved view now includes An's thank-you message, exact `+Xu` amount and a return invitation, inside a highlighted reward message card beneath the reward total.
+- PASS: Chromium visually verified the final solved state with `+150 Xu`, thank-you copy and HUD balance `250` in the local fixture. Fresh export: `healthclues-mobile/dist-mobile-web-ux-round37`.

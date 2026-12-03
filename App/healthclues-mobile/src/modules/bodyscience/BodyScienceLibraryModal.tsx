@@ -30,6 +30,7 @@ import { useLocale } from "@/localization";
 import {
   BODY_SCIENCE_TOPICS,
   getBodyScienceTopicsForProfile,
+  getLocalizedBodyScienceTopic,
   type BodyScienceChapter,
   type BodyScienceTopic,
 } from "./bodyScienceData";
@@ -161,12 +162,14 @@ export function BodyScienceLibraryModal({
       profile?.topic ||
       profile?.profile?.concernNote ||
       "";
-    return getBodyScienceTopicsForProfile(quest, topic);
-  }, [profile]);
+    return getBodyScienceTopicsForProfile(quest, topic).map((t) =>
+      getLocalizedBodyScienceTopic(t, locale)
+    );
+  }, [profile, locale]);
 
   const currentTopic = useMemo(() => {
-    return topics.find((t) => t.id === selectedTopicId) || topics[0] || BODY_SCIENCE_TOPICS[0];
-  }, [topics, selectedTopicId]);
+    return topics.find((t) => t.id === selectedTopicId) || topics[0] || getLocalizedBodyScienceTopic(BODY_SCIENCE_TOPICS[0], locale);
+  }, [topics, selectedTopicId, locale]);
 
   const currentChapter = useMemo(() => {
     if (!currentTopic) return null;
@@ -195,12 +198,16 @@ export function BodyScienceLibraryModal({
 
         // Award EXP
         const expGain = 20;
+        const expReason =
+          locale === "en"
+            ? "Solved Biology Quiz at Body Science Library"
+            : "Giải câu đố sinh học tại Thư Viện Tri Thức";
         if (onAwardExp) {
-          onAwardExp(expGain, "Giải câu đố sinh học tại Thư Viện Tri Thức");
+          onAwardExp(expGain, expReason);
         } else {
           DeviceEventEmitter.emit("AWARD_EXP", {
             amount: expGain,
-            reason: "Giải câu đố sinh học tại Thư Viện Tri Thức",
+            reason: expReason,
           });
         }
 
@@ -222,14 +229,24 @@ export function BodyScienceLibraryModal({
     profile?.profile?.topic ||
     profile?.topic ||
     profile?.profile?.concernNote ||
-    (profile?.quest === "sleep" ? "Mất ngủ & Khó ngủ" : "Sức khỏe toàn diện");
+    (profile?.quest === "sleep"
+      ? locale === "en"
+        ? "Insomnia & Sleep Quality"
+        : "Mất ngủ & Khó ngủ"
+      : locale === "en"
+      ? "Overall Wellness"
+      : "Sức khỏe toàn diện");
 
   const rawGoal = profile?.profile?.twoWeekGoal || profile?.twoWeekGoal;
   const userGoalText =
     rawGoal && !rawGoal.includes("Explore personal wellness")
       ? rawGoal
       : userConcernName
-      ? `Cải thiện & thấu hiểu về ${userConcernName}`
+      ? locale === "en"
+        ? `Improve & understand ${userConcernName}`
+        : `Cải thiện & thấu hiểu về ${userConcernName}`
+      : locale === "en"
+      ? "Understand your body deeply for a healthy, peaceful life"
       : "Hiểu sâu cơ thể để sống khỏe & an nhiên";
 
   return (
@@ -257,7 +274,7 @@ export function BodyScienceLibraryModal({
               onPress={onClose}
               style={styles.closeBtn}
               accessibilityRole="button"
-              accessibilityLabel="Đóng Thư Viện Tri Thức"
+              accessibilityLabel={locale === "en" ? "Close Body Science Library" : "Đóng Thư Viện Tri Thức"}
             >
               <X size={20} color="#94a3b8" />
             </TouchableOpacity>
@@ -268,15 +285,25 @@ export function BodyScienceLibraryModal({
             <View style={styles.mascotSpeechBubble}>
               <View style={styles.bubbleTagRow}>
                 <Sparkles size={13} color="#a78bfa" />
-                <Text style={styles.bubbleTagText}>TRI THỨC THEO VẤN ĐỀ QUIZ CỦA BẠN</Text>
+                <Text style={styles.bubbleTagText}>
+                  {locale === "en" ? "KNOWLEDGE TAILORED TO YOUR QUIZ" : "TRI THỨC THEO VẤN ĐỀ QUIZ CỦA BẠN"}
+                </Text>
                 <View style={{ backgroundColor: "rgba(129, 140, 248, 0.2)", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: "rgba(129, 140, 248, 0.4)" }}>
                   <Text style={{ fontSize: 10, fontWeight: "800", color: "#a5b4fc" }}>{userConcernName}</Text>
                 </View>
               </View>
               <Text style={styles.bubbleBodyText}>
-                Dành cho: <Text style={styles.highlightText}>"{userGoalText}"</Text> — Thư
-                viện đã tự động làm nổi bật các chương sinh lý học giúp bạn hiểu vì sao cơ thể
-                lại phản ứng như vậy và cách điều chỉnh lối sống từ gốc rễ.
+                {locale === "en" ? (
+                  <>
+                    For: <Text style={styles.highlightText}>"{userGoalText}"</Text> — The library automatically highlights physiological chapters explaining why your body responds this way and how to adjust habits at the root.
+                  </>
+                ) : (
+                  <>
+                    Dành cho: <Text style={styles.highlightText}>"{userGoalText}"</Text> — Thư
+                    viện đã tự động làm nổi bật các chương sinh lý học giúp bạn hiểu vì sao cơ thể
+                    lại phản ứng như vậy và cách điều chỉnh lối sống từ gốc rễ.
+                  </>
+                )}
               </Text>
             </View>
           </View>
@@ -326,7 +353,9 @@ export function BodyScienceLibraryModal({
 
             {/* Chapter Selector Tabs */}
             <View style={styles.chapterNavContainer}>
-              <Text style={styles.sectionSmallHeading}>CHỌN CHƯƠNG ĐỌC KHOA HỌC:</Text>
+              <Text style={styles.sectionSmallHeading}>
+                {locale === "en" ? "SELECT SCIENCE CHAPTER:" : "CHỌN CHƯƠNG ĐỌC KHOA HỌC:"}
+              </Text>
               <View style={styles.chapterList}>
                 {currentTopic.chapters.map((ch, idx) => {
                   const isActive = currentChapter?.id === ch.id;
@@ -373,13 +402,18 @@ export function BodyScienceLibraryModal({
                 <View style={styles.conceptPill}>
                   <Brain size={14} color="#818cf8" />
                   <Text style={styles.conceptPillText}>
-                    Khái niệm khoa học: {currentChapter.scientificConcept}
+                    {locale === "en" ? "Scientific Concept: " : "Khái niệm khoa học: "}
+                    {currentChapter.scientificConcept}
                   </Text>
                 </View>
 
                 {/* Mechanism Detail */}
                 <View style={styles.detailBlock}>
-                  <Text style={styles.detailLabel}>CƠ CHẾ SINH HỌC DIỄN RA TRONG CƠ THỂ:</Text>
+                  <Text style={styles.detailLabel}>
+                    {locale === "en"
+                      ? "BIOLOGICAL MECHANISM IN THE BODY:"
+                      : "CƠ CHẾ SINH HỌC DIỄN RA TRONG CƠ THỂ:"}
+                  </Text>
                   <Text style={styles.detailBodyText}>
                     {currentChapter.mechanismDetail}
                   </Text>
@@ -389,7 +423,9 @@ export function BodyScienceLibraryModal({
                 <View style={styles.actionableBlock}>
                   <View style={styles.actionableTitleRow}>
                     <Lightbulb size={16} color="#fbbf24" />
-                    <Text style={styles.actionableHeading}>MANH MỐI HÀNH ĐỘNG THỰC TẾ:</Text>
+                    <Text style={styles.actionableHeading}>
+                      {locale === "en" ? "PRACTICAL ACTIONABLE CLUE:" : "MANH MỐI HÀNH ĐỘNG THỰC TẾ:"}
+                    </Text>
                   </View>
                   <Text style={styles.actionableText}>
                     {currentChapter.actionableClue}
@@ -408,7 +444,9 @@ export function BodyScienceLibraryModal({
                   >
                     <ExternalLink size={12} color="#60a5fa" />
                     <Text style={styles.pubmedLinkText}>
-                      Xác thực trên PubMed NLM (PMID: {currentChapter.pmid})
+                      {locale === "en"
+                        ? `Verify on PubMed NLM (PMID: ${currentChapter.pmid})`
+                        : `Xác thực trên PubMed NLM (PMID: ${currentChapter.pmid})`}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -423,16 +461,20 @@ export function BodyScienceLibraryModal({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.quizSectionTitle}>
-                    Câu Đố Manh Mối Sinh Học Hôm Nay
+                    {locale === "en" ? "Today's Biology Clue Quiz" : "Câu Đố Manh Mối Sinh Học Hôm Nay"}
                   </Text>
                   <Text style={styles.quizSectionSub}>
-                    Trả lời đúng nhận +20 EXP & 1 Manh Mối Sinh Học dùng trong Văn Phòng Giải Mã
+                    {locale === "en"
+                      ? "Answer correctly to earn +20 EXP & 1 Biology Clue for the Detective Office"
+                      : "Trả lời đúng nhận +20 EXP & 1 Manh Mối Sinh Học dùng trong Văn Phòng Giải Mã"}
                   </Text>
                 </View>
                 {quizAnsweredToday && (
                   <View style={styles.quizDoneBadge}>
                     <CheckCircle2 size={13} color="#10b981" />
-                    <Text style={styles.quizDoneBadgeText}>Đã nhận +20 EXP</Text>
+                    <Text style={styles.quizDoneBadgeText}>
+                      {locale === "en" ? "Earned +20 EXP" : "Đã nhận +20 EXP"}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -497,14 +539,18 @@ export function BodyScienceLibraryModal({
                 >
                   <Zap size={14} color="#0f172a" />
                   <Text style={styles.submitQuizBtnText}>
-                    Xác nhận câu trả lời (+20 EXP)
+                    {locale === "en" ? "Submit Answer (+20 EXP)" : "Xác nhận câu trả lời (+20 EXP)"}
                   </Text>
                 </TouchableOpacity>
               ) : (
                 <View style={styles.explanationBox}>
                   <Text style={styles.explanationHeading}>
                     {selectedOption === currentTopic.dailyQuiz.correctIndex
-                      ? "🎉 Hoàn toàn chính xác!"
+                      ? locale === "en"
+                        ? "🎉 Absolutely right!"
+                        : "🎉 Hoàn toàn chính xác!"
+                      : locale === "en"
+                      ? "💡 Scientific explanation:"
                       : "💡 Giải thích khoa học:"}
                   </Text>
                   <Text style={styles.explanationBody}>
@@ -536,7 +582,9 @@ export function BodyScienceLibraryModal({
                     >
                       <Search size={14} color="#ffffff" />
                       <Text style={styles.openDetectiveBtnText}>
-                        Đến Văn Phòng Giải Mã Dùng Manh Mối Này Ngay
+                        {locale === "en"
+                          ? "Go to Detective Office to Use This Clue"
+                          : "Đến Văn Phòng Giải Mã Dùng Manh Mối Này Ngay"}
                       </Text>
                       <ChevronRight size={14} color="#ffffff" />
                     </TouchableOpacity>

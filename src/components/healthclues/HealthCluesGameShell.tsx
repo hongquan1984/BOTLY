@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Award, BookOpen, Compass, Map, UsersRound, Wrench } from "lucide-react";
+import { Award, BookOpen, Compass, Map, Sparkles, UsersRound, Wrench } from "lucide-react";
 import { HealthCluesGameIcon } from "./HealthCluesGameIcon";
 import styles from "./HealthCluesGameShell.module.css";
 import { HealthCluesLocaleControl, localeHealthCluesPath, useHealthCluesLocale } from "./HealthCluesLocaleProvider";
 
-type GameSection = "welcome" | "quest" | "world" | "toolkit" | "knowledge" | "community" | "profile" | "loading";
+type GameSection = "welcome" | "quest" | "world" | "oracle" | "toolkit" | "knowledge" | "community" | "profile" | "loading";
 
 const gameNav = [
   { id: "world", label: "WORLD", mobile: "WORLD", href: "/en/wellness/healthclues/world", Icon: Map, gameIcon: "nav:map" },
   { id: "quest", label: "QUESTS", mobile: "QUEST", href: "/en/wellness/healthclues/world#hc-plan", Icon: Compass, gameIcon: "quest:scroll" },
+  { id: "oracle", label: "THIÊN CƠ", mobile: "THIÊN CƠ", href: "/play/thien-co-cac", Icon: Sparkles, gameIcon: "achieve:sparkles" },
   { id: "toolkit", label: "TOOLKIT", mobile: "GEAR", href: "/en/wellness/healthclues/world#hc-toolkit", Icon: Wrench, gameIcon: "inv:backpack" },
   { id: "knowledge", label: "KNOWLEDGE", mobile: "LORE", href: "/en/wellness/healthclues/world#hc-knowledge", Icon: BookOpen, gameIcon: "inv:book" },
   { id: "community", label: "COMMUNITY", mobile: "COMM", href: "/en/wellness/healthclues/world#hc-community", Icon: UsersRound, gameIcon: "nav:camp" },

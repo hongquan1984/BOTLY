@@ -1,0 +1,151 @@
+{
+  "name": "SpritePilot Sound Effects Pack: Ambient loops",
+  "license": "CC0-1.0",
+  "source": "https://spritepilot.com/free-game-assets/sound-effects/ambient",
+  "sounds": [
+    {
+      "id": "rain",
+      "name": "Rain",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/rain.wav",
+        "ogg/ambient/rain.ogg",
+        "mp3/ambient/rain.mp3"
+      ]
+    },
+    {
+      "id": "wind",
+      "name": "Wind",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/wind.wav",
+        "ogg/ambient/wind.ogg",
+        "mp3/ambient/wind.mp3"
+      ]
+    },
+    {
+      "id": "campfire",
+      "name": "Campfire",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/campfire.wav",
+        "ogg/ambient/campfire.ogg",
+        "mp3/ambient/campfire.mp3"
+      ]
+    },
+    {
+      "id": "forest",
+      "name": "Forest",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/forest.wav",
+        "ogg/ambient/forest.ogg",
+        "mp3/ambient/forest.mp3"
+      ]
+    },
+    {
+      "id": "cave",
+      "name": "Cave",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/cave.wav",
+        "ogg/ambient/cave.ogg",
+        "mp3/ambient/cave.mp3"
+      ]
+    },
+    {
+      "id": "ocean",
+      "name": "Ocean",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/ocean.wav",
+        "ogg/ambient/ocean.ogg",
+        "mp3/ambient/ocean.mp3"
+      ]
+    },
+    {
+      "id": "river",
+      "name": "River",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/river.wav",
+        "ogg/ambient/river.ogg",
+        "mp3/ambient/river.mp3"
+      ]
+    },
+    {
+      "id": "night",
+      "name": "Night",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/night.wav",
+        "ogg/ambient/night.ogg",
+        "mp3/ambient/night.mp3"
+      ]
+    },
+    {
+      "id": "desert-wind",
+      "name": "Desert wind",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/desert-wind.wav",
+        "ogg/ambient/desert-wind.ogg",
+        "mp3/ambient/desert-wind.mp3"
+      ]
+    },
+    {
+      "id": "city-night",
+      "name": "City at night",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/city-night.wav",
+        "ogg/ambient/city-night.ogg",
+        "mp3/ambient/city-night.mp3"
+      ]
+    },
+    {
+      "id": "dungeon",
+      "name": "Dungeon",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/dungeon.wav",
+        "ogg/ambient/dungeon.ogg",
+        "mp3/ambient/dungeon.mp3"
+      ]
+    },
+    {
+      "id": "rain-roof",
+      "name": "Rain on a roof",
+      "group": "ambient",
+      "seconds": 13.2,
+      "loop": true,
+      "files": [
+        "wav/ambient/rain-roof.wav",
+        "ogg/ambient/rain-roof.ogg",
+        "mp3/ambient/rain-roof.mp3"
+      ]
+    }
+  ]
+}

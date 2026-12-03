@@ -14,12 +14,12 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Mail, Lock, ArrowLeft, ShieldCheck } from "lucide-react-native";
 import { colors, typography, spacing, radius } from "@/theme";
-import { t } from "@/localization";
+import { useLocale } from "@/localization";
 import { signUpWithEmailPassword } from "@/services/auth";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const strings = t();
+  const { strings } = useLocale();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -29,15 +29,15 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!email.trim() || !password || !confirmPassword) {
-      setError("Vui lòng điền đầy đủ các thông tin.");
+      setError(strings.auth.registerFillAll);
       return;
     }
     if (password.length < 6) {
-      setError("Mật khẩu cần ít nhất 6 ký tự.");
+      setError(strings.auth.registerPasswordMin6);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Mật khẩu xác nhận không trùng khớp.");
+      setError(strings.auth.registerPasswordMismatch);
       return;
     }
 
@@ -51,7 +51,7 @@ export default function RegisterScreen() {
         router.replace("/(game)/world");
       }
     } catch (err: any) {
-      setError(err.message || "Đăng ký không thành công.");
+      setError(err.message || strings.auth.registerFailed);
     } finally {
       setLoading(false);
     }
@@ -76,9 +76,9 @@ export default function RegisterScreen() {
           </TouchableOpacity>
 
           <View style={styles.header}>
-            <Text style={styles.title}>Tạo Tài Khoản Mới</Text>
+            <Text style={styles.title}>{strings.auth.registerTitle}</Text>
             <Text style={styles.subtitle}>
-              Bắt đầu hành trình khám phá sức khỏe cùng HealthClues
+              {strings.auth.registerSubtitle}
             </Text>
           </View>
 
@@ -92,16 +92,15 @@ export default function RegisterScreen() {
             {success ? (
               <View style={styles.successBox}>
                 <ShieldCheck size={28} color={colors.emeraldLight} />
-                <Text style={styles.successTitle}>Đăng ký thành công!</Text>
+                <Text style={styles.successTitle}>{strings.auth.registerSuccess}</Text>
                 <Text style={styles.successDesc}>
-                  Email xác nhận đã được gửi tới {email}. Vui lòng bấm vào liên kết
-                  trong email để kích hoạt tài khoản, sau đó quay lại đăng nhập.
+                  {strings.auth.registerSuccessDesc.replace("{email}", email)}
                 </Text>
                 <TouchableOpacity
                   style={styles.btnPrimary}
                   onPress={() => router.replace("/(auth)/login")}
                 >
-                  <Text style={styles.btnPrimaryText}>Đến màn hình Đăng nhập</Text>
+                  <Text style={styles.btnPrimaryText}>{strings.auth.goToLogin}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -123,7 +122,7 @@ export default function RegisterScreen() {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Mật khẩu</Text>
+                  <Text style={styles.inputLabel}>{strings.auth.passwordLabel}</Text>
                   <View style={styles.inputWrapper}>
                     <Lock size={18} color={colors.textSecondary} style={styles.inputIcon} />
                     <TextInput
@@ -138,12 +137,12 @@ export default function RegisterScreen() {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Xác nhận mật khẩu</Text>
+                  <Text style={styles.inputLabel}>{strings.auth.confirmPasswordLabel}</Text>
                   <View style={styles.inputWrapper}>
                     <Lock size={18} color={colors.textSecondary} style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      placeholder="Nhập lại mật khẩu"
+                      placeholder={strings.auth.registerConfirmPasswordPlaceholder}
                       placeholderTextColor={colors.textMuted}
                       value={confirmPassword}
                       onChangeText={setConfirmPassword}

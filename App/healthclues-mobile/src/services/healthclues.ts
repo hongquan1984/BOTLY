@@ -96,9 +96,23 @@ export interface CheckinResult {
   xp_total: number;
 }
 
+export type MobileCheckinMood = "energized" | "slept_well" | "okay" | "tired";
+
+export interface MobileCheckinEntry {
+  localDate: string;
+  statuses: Record<string, "done" | "not_yet" | "skipped">;
+  stars: number;
+  note: string;
+  mood?: MobileCheckinMood | null;
+  restDay?: boolean;
+  submitted: true;
+  timestamp: string;
+}
+
 export interface MobileProgressResponse {
   goals: Array<Record<string, any>>;
-  todayCheckin: { localDate: string; statuses: Record<string, "done" | "not_yet" | "skipped">; stars: number; note: string; submitted: true; timestamp: string } | null;
+  todayCheckin: MobileCheckinEntry | null;
+  checkins?: MobileCheckinEntry[];
   coins: number;
 }
 
@@ -123,13 +137,18 @@ export async function saveMobileGoals(goals: Array<Record<string, any>>): Promis
   return apiFetch<MobileProgressResponse>("/api/healthclues/mobile-progress", { method: "POST", body: JSON.stringify({ action: "save_goals", goals }) });
 }
 
-export async function saveMobileCheckin(payload: { localDate: string; statuses: Record<string, "done" | "not_yet" | "skipped">; stars: number; note?: string }): Promise<{ checkin: MobileProgressResponse["todayCheckin"]; xpTotal: number }> {
+export async function saveMobileCheckin(payload: { localDate: string; statuses: Record<string, "done" | "not_yet" | "skipped">; stars: number; note?: string; mood?: MobileCheckinMood | null; restDay?: boolean }): Promise<{ checkin: MobileProgressResponse["todayCheckin"]; xpTotal: number }> {
   return apiFetch<{ checkin: MobileProgressResponse["todayCheckin"]; xpTotal: number }>("/api/healthclues/mobile-progress", { method: "POST", body: JSON.stringify({ action: "save_checkin", ...payload }) });
 }
 
 export async function addMobileCoins(amount: number): Promise<number> {
   const result = await apiFetch<{ coins: number }>("/api/healthclues/mobile-progress", { method: "POST", body: JSON.stringify({ action: "add_coins", amount }) });
   return result.coins;
+}
+
+export async function addMobileXp(amount: number): Promise<number> {
+  const result = await apiFetch<{ xpTotal: number }>("/api/healthclues/mobile-progress", { method: "POST", body: JSON.stringify({ action: "add_xp", amount }) });
+  return result.xpTotal;
 }
 
 export async function spendMobileCoins(amount: number): Promise<boolean> {

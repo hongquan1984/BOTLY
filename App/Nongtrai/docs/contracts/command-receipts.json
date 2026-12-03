@@ -1,0 +1,26 @@
+[
+  {
+    "commandId": "cmd-harvest-0001",
+    "type": "harvest",
+    "status": "accepted",
+    "firstProcessedAtServer": "2026-11-26T10:01:00.000Z",
+    "responseHash": "sha256:fixture-harvest-0001",
+    "replayCount": 1
+  },
+  {
+    "commandId": "cmd-sell-0001",
+    "type": "sell_tea",
+    "status": "accepted",
+    "firstProcessedAtServer": "2026-11-26T10:02:00.000Z",
+    "responseHash": "sha256:fixture-sell-0001",
+    "replayCount": 0
+  },
+  {
+    "commandId": "cmd-stale-0001",
+    "type": "plant_seed",
+    "status": "rejected",
+    "firstProcessedAtServer": "2026-11-26T10:03:00.000Z",
+    "responseHash": "sha256:fixture-stale-0001",
+    "replayCount": 0
+  }
+]

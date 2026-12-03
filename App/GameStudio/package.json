@@ -1,0 +1,11 @@
+{
+  "name": "gamestudio-control-plane",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate-studio.mjs",
+    "task:new": "node scripts/new-task.mjs",
+    "report": "node scripts/report-task.mjs"
+  }
+}

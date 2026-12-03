@@ -1,0 +1,35 @@
+{
+  "id": "TSK-0007",
+  "parentId": "TSK-0001",
+  "title": "Lượt giải đầu tiên cho tài khoản mobile chưa có ví",
+  "type": "bug",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "backend-api",
+  "skills": ["api-contract-review", "migration-verification", "authenticated-e2e"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:37:55.569Z",
+  "updatedAt": "2026-11-24T13:37:55.580Z",
+  "dependencies": [
+    "Root-scoped Backend/API and DB/Data implementation",
+    "Dedicated owner wallet independent of health-data consent",
+    "Independent QA against migrated isolated Supabase"
+  ],
+  "acceptanceCriteria": [
+    "Fresh account completes the normal mobile login and onboarding flow, then Case 001 solve succeeds",
+    "XP and Xu and solved state commit together once, and a second session reads the same values",
+    "Wallet setup does not invent health-profile consent and does not lose existing balances"
+  ],
+  "verification": [
+    "Actual isolated browser session: login → onboarding → Case 001 → solve → reload → second client",
+    "Owner readback, replay, and profile-consent regression"
+  ],
+  "changedFiles": ["D:/botly/src/app/api/healthclues/mobile-progress/route.ts", "D:/botly/supabase/migrations/20261124150000_healthclues_detective_wallet.sql"],
+  "blockers": [],
+  "reports": [
+    "reports/TSK-0001-2026-11-24-rework-integration.md",
+    "reports/TSK-0007-2026-11-24-integration.md",
+    "reports/TSK-0007-2026-11-24-qa.md"
+  ]
+}

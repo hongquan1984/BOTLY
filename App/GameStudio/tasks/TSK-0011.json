@@ -1,0 +1,54 @@
+{
+  "id": "TSK-0011",
+  "title": "SkyStory · Thiết kế tích hợp World và đa ngôn ngữ",
+  "type": "feature",
+  "priority": "P1",
+  "status": "Planned",
+  "owner": "pm-mobile",
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-28T15:40:45.946Z",
+  "updatedAt": "2026-11-28T15:40:45.946Z",
+  "skills": [
+    "task-decomposition",
+    "acceptance-design",
+    "api-contract-review",
+    "migration-verification",
+    "authenticated-e2e",
+    "visual-device-qa",
+    "release-audit"
+  ],
+  "dependencies": [
+    "Control Tower dispatches Product/Game Design first; implementation follows approved Product/Tech Lead contract",
+    "Product confirms affected World variants, retained Knowledge access, locale/editorial policy, and scope of progress",
+    "Release supplies real non-production API/DB, Auth sessions, HTTPS VPS/CDN media inventory and supported playback formats",
+    "Independent QA and Release require the exact integrated candidate and target devices"
+  ],
+  "writeScope": [
+    "Phase 1: GameStudio task, design/schema and handoff documents only",
+    "Future change proposal: SkyStory module, explicit World landmark dispatch, backend API and additive DB migration, as approved in contract review"
+  ],
+  "acceptanceCriteria": [
+    "SKY-01 World SkyStory and old Knowledge regression",
+    "SKY-02 Database catalog and HTTPS VPS/CDN playback",
+    "SKY-03 Localized UI and catalog/story/chapter fallback",
+    "SKY-04 Same-locale dubbing or source-video fallback, independent localized captions",
+    "SKY-05 Owner-only progress, resume, retry and two-client isolation",
+    "SKY-06 Real authenticated runtime, accessibility, immutable manifest and release readiness"
+  ],
+  "verification": [
+    "GameStudio npm run validate (planning)",
+    "Implementation: mobile tsc/noEmit and scoped API/DB/game logic tests, fresh candidate export/build",
+    "QA: real staged Auth/API/DB/CDN with video, two locale profiles and independent accounts/clients, portrait/landscape evidence",
+    "Release: candidate manifest/checksums, migration and rollback smoke, QA Manager PASS"
+  ],
+  "changedFiles": [],
+  "blockers": [],
+  "reports": [
+    "reports/TSK-0011-2026-11-28-planning-handoff.json"
+  ],
+  "designRefs": [
+    "docs/SKYSTORY_DESIGN.md",
+    "docs/SKYSTORY_SCHEMA.md"
+  ]
+}

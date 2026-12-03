@@ -132,9 +132,13 @@ export function Home3DStage({
       ) : (
         <View style={styles.nativeFallback}>
           <Home size={38} color="#f59e0b" />
-          <Text style={styles.fallbackTitle}>Biệt Thự Chalet 3D</Text>
+          <Text style={styles.fallbackTitle}>
+            {locale === "en" ? "Chalet 3D Villa" : "Biệt Thự Chalet 3D"}
+          </Text>
           <Text style={styles.fallbackDesc}>
-            Chạm vào các phòng bên dưới để tham quan không gian nghỉ dưỡng
+            {locale === "en"
+              ? "Tap the rooms below to explore the wellness retreat space"
+              : "Chạm vào các phòng bên dưới để tham quan không gian nghỉ dưỡng"}
           </Text>
         </View>
       )}

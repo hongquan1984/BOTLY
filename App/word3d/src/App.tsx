@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+
+THREE.Cache.enabled = true;
 import { createFloatingIsland, FloatingIslandResult } from './systems/floatingIsland';
 import { createSkyEnvironment, SkyEnvironmentResult } from './systems/skyEnvironment';
 import { buildVillage, VillageBuildResult } from './systems/villageBuilder';
@@ -53,10 +55,10 @@ export const App: React.FC = () => {
     scene: THREE.Scene;
     cameraCtrl: CameraControllerResult;
     sky: SkyEnvironmentResult;
-    island: FloatingIslandResult;
-    castleVillage: VillageBuildResult;
+    island?: FloatingIslandResult | null;
+    castleVillage?: VillageBuildResult | null;
     cozyVillage: CozyVillageBuildResult;
-    castleNavMesh: IslandNavMesh;
+    castleNavMesh?: IslandNavMesh | null;
     cozyNavMesh: IslandNavMesh;
     character: CharacterControllerResult;
     levelEditor: LevelEditorResult;
@@ -98,12 +100,10 @@ export const App: React.FC = () => {
     const sky = createSkyEnvironment(scene, cameraCtrl.camera);
     scene.add(sky.group);
 
-    // 5. World A: BlackSpire Castle Village Scene & Base
-    const island = createFloatingIsland();
-    const castleVillage = buildVillage();
-    scene.add(island.group);
-    scene.add(castleVillage.group);
-    const castleNavMesh = new IslandNavMesh(castleVillage.colliders);
+    // 5. World A: BlackSpire Castle Village (Lazy loaded on demand to speed up startup)
+    let island: FloatingIslandResult | null = null;
+    let castleVillage: VillageBuildResult | null = null;
+    let castleNavMesh: IslandNavMesh | null = null;
 
     // 6. World B: Medieval Village Pack - Cozy Fantasy Diorama
     const cozyVillage = buildCozyVillage();
@@ -111,8 +111,6 @@ export const App: React.FC = () => {
     const cozyNavMesh = new IslandNavMesh(cozyVillage.colliders);
 
     // Initial visibility: default to Cozy Village
-    island.group.visible = false;
-    castleVillage.group.visible = false;
     cozyVillage.group.visible = true;
 
     // 7. Player Character Controller (starting at Cozy Village bridge entrance [0, 1.82, 4.2])
@@ -152,11 +150,18 @@ export const App: React.FC = () => {
     (window as any).__CHARACTER__ = character;
     (window as any).__SYSTEMS__ = systemsRef.current;
 
-    // Wait for models to complete loading, then load saved custom layout
+    // Release loading screen quickly so the user can interact immediately
+    const safetyTimer = setTimeout(() => {
+      setLoading(false);
+    }, 4000);
+
+    // Wait for core models to complete loading, then load saved custom layout
     Promise.all([
       cozyVillage.readyPromise,
       character.readyPromise,
     ]).then(async () => {
+      clearTimeout(safetyTimer);
+      setLoading(false);
       try {
         await levelEditor.loadSavedLayout();
         const blds = levelEditor.getLoadedBuildings();
@@ -164,8 +169,6 @@ export const App: React.FC = () => {
         console.log('[App] Loaded saved layout and registered active landmarks:', blds.length);
       } catch (err) {
         console.error('[App] Error in loadSavedLayout:', err);
-      } finally {
-        setLoading(false);
       }
     });
 
@@ -244,9 +247,9 @@ export const App: React.FC = () => {
 
         // Raycast against active world's walkable surface
         const currentMode = systemsRef.current.cozyVillage.group.visible ? 'cozy' : 'castle';
-        const activePlane = currentMode === 'cozy'
+        const activePlane = (currentMode === 'cozy'
           ? systemsRef.current.cozyVillage.walkableRaycastPlane
-          : systemsRef.current.island.walkableRaycastPlane;
+          : systemsRef.current.island?.walkableRaycastPlane) ?? systemsRef.current.cozyVillage.walkableRaycastPlane;
 
         const intersects = raycaster.intersectObject(activePlane, false);
 
@@ -382,8 +385,8 @@ export const App: React.FC = () => {
         if (isCozy) {
           cozyVillage.update(timeInSec);
         } else {
-          island.update(timeInSec);
-          castleVillage.update(timeInSec);
+          systemsRef.current.island?.update(timeInSec);
+          systemsRef.current.castleVillage?.update(timeInSec);
         }
       }
 
@@ -478,7 +481,8 @@ export const App: React.FC = () => {
     setActiveTargetId(null);
 
     if (!systemsRef.current) return;
-    const { island, castleVillage, cozyVillage, character, cozyNavMesh, castleNavMesh, cameraCtrl, levelEditor } = systemsRef.current;
+    const { cozyVillage, character, cozyNavMesh, cameraCtrl, levelEditor, scene } = systemsRef.current;
+    let { island, castleVillage, castleNavMesh } = systemsRef.current;
 
     // Turn off editor mode when switching scenes
     if (levelEditor.isEnabled()) {
@@ -488,13 +492,25 @@ export const App: React.FC = () => {
     }
 
     if (targetMode === 'cozy') {
-      island.group.visible = false;
-      castleVillage.group.visible = false;
+      if (island) island.group.visible = false;
+      if (castleVillage) castleVillage.group.visible = false;
       cozyVillage.group.visible = true;
 
       character.setNavMesh(cozyNavMesh);
       character.group.position.set(0.0, 1.82, 4.2);
     } else {
+      if (!island || !castleVillage || !castleNavMesh) {
+        island = createFloatingIsland();
+        castleVillage = buildVillage();
+        castleNavMesh = new IslandNavMesh(castleVillage.colliders);
+        scene.add(island.group);
+        scene.add(castleVillage.group);
+        if (systemsRef.current) {
+          systemsRef.current.island = island;
+          systemsRef.current.castleVillage = castleVillage;
+          systemsRef.current.castleNavMesh = castleNavMesh;
+        }
+      }
       cozyVillage.group.visible = false;
       island.group.visible = true;
       castleVillage.group.visible = true;

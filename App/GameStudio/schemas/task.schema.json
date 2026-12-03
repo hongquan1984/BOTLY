@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GameStudio Task",
+  "type": "object",
+  "required": ["id", "title", "type", "priority", "status", "owner", "createdAt", "skills", "acceptanceCriteria", "verification"],
+  "properties": {
+    "id": {"type":"string", "pattern":"^TSK-[0-9]{4,}$"},
+    "title": {"type":"string", "minLength": 3},
+    "type": {"type":"string", "enum":["feature","bug","design","data","security","qa","release","research"]},
+    "priority": {"type":"string", "enum":["P0","P1","P2","P3"]},
+    "status": {"type":"string", "enum":["Backlog","Planned","In Progress","Review","QA","Rework","Ready Release","Done","Blocked","Cancelled"]},
+    "owner": {"type":"string", "minLength": 2},
+    "skills": {"type":"array", "items":{"type":"string", "pattern":"^[a-z0-9-]+$"}, "minItems":1},
+    "reviewer": {"type":"string"},
+    "qaLane": {"type":"string"},
+    "createdAt": {"type":"string"},
+    "updatedAt": {"type":"string"},
+    "dependencies": {"type":"array", "items":{"type":"string"}},
+    "acceptanceCriteria": {"type":"array", "items":{"type":"string"}},
+    "verification": {"type":"array", "items":{"type":"string"}},
+    "changedFiles": {"type":"array", "items":{"type":"string"}},
+    "blockers": {"type":"array", "items":{"type":"string"}},
+    "reports": {"type":"array", "items":{"type":"string"}}
+  },
+  "additionalProperties": true
+}

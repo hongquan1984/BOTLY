@@ -9,9 +9,10 @@ export type VillageTourStep =
   | "daily_checkin"            // Step 3A: On Daily Care -> Focus 1-tap check-in seal & EXP/Xu rewards
   | "daily_to_home"            // Step 3B: On Daily Care -> Tab 'home' glows
   | "home_gift"                // Step 4A: On Home -> Golden Key Celebration modal unlocks 3D Chalet
-  | "home_chalet_lore"         // Step 4B: On Home -> 3D Chalet empty furniture lore & shop
-  | "world_detective_lore"     // Step 4C: On World/Home -> Doctorless village lore & 'Phá Án' button glows
-  | "detective_modal"          // Step 5: Opens Detective Game (Webview /detective) -> Tour finishes with +50 Xu
+  | "home_chalet_lore"         // Step 4: On Home -> Herb Garden & Tea crafting
+  | "world_realms"             // Step 5: On World -> Zen, Sound, Herbs, Sky Stories, Oracle
+  | "world_detective_lore"     // Step 6: On World -> Doctorless village lore & 'Phá án' landmark
+  | "detective_modal"          // Completed: Detective intro / finish
   // Legacy aliases for backward compatibility
   | "journey"
   | "daily_care"

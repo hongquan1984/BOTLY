@@ -106,16 +106,46 @@ export function PostTourRoadmapModal({
         // Generate AI suggested goals
         let profileForGoals: MobileHealthProfile;
         if (loadedProfile?.profile?.adaptiveDiscovery) {
-          profileForGoals = loadedProfile.profile;
+          profileForGoals = {
+            ...loadedProfile.profile,
+            adaptiveDiscovery: {
+              ...loadedProfile.profile.adaptiveDiscovery,
+              focusLabel:
+                locale === "en" && loadedProfile.profile.adaptiveDiscovery.focusLabel === "Sức khỏe tổng thể"
+                  ? "General healthy living"
+                  : loadedProfile.profile.adaptiveDiscovery.focusLabel,
+              concernDetail:
+                locale === "en" && loadedProfile.profile.adaptiveDiscovery.concernDetail === "Sức khỏe tổng thể"
+                  ? "General healthy living"
+                  : loadedProfile.profile.adaptiveDiscovery.concernDetail,
+            },
+          };
         } else if (loadedProfile?.adaptiveDiscovery) {
-          profileForGoals = loadedProfile;
+          profileForGoals = {
+            ...loadedProfile,
+            adaptiveDiscovery: {
+              ...loadedProfile.adaptiveDiscovery,
+              focusLabel:
+                locale === "en" && loadedProfile.adaptiveDiscovery.focusLabel === "Sức khỏe tổng thể"
+                  ? "General healthy living"
+                  : loadedProfile.adaptiveDiscovery.focusLabel,
+              concernDetail:
+                locale === "en" && loadedProfile.adaptiveDiscovery.concernDetail === "Sức khỏe tổng thể"
+                  ? "General healthy living"
+                  : loadedProfile.adaptiveDiscovery.concernDetail,
+            },
+          };
         } else {
-          const concernLabel =
+          const rawConcern =
             loadedProfile?.title ||
             loadedProfile?.category ||
             loadedProfile?.topic ||
             loadedProfile?.concernNote ||
-            "Sức khỏe toàn diện";
+            "";
+          const concernLabel =
+            !rawConcern || (locale === "en" && rawConcern === "Sức khỏe tổng thể")
+              ? (locale === "en" ? "Overall Wellness" : "Sức khỏe tổng thể")
+              : rawConcern;
           profileForGoals = {
             topic: concernLabel,
             contentPreferences: [],
@@ -181,7 +211,7 @@ export function PostTourRoadmapModal({
     profile?.profile?.concernNote ||
     profile?.concernNote ||
     profile?.title ||
-    "Sức khỏe cá nhân";
+    (locale === "en" ? "Personal Wellness" : "Sức khỏe cá nhân");
 
   const selectedCount =
     goals.filter((g) => selectedMap[g.goalId]).length + extraHabits.length;
@@ -221,27 +251,31 @@ export function PostTourRoadmapModal({
         const chosenOption = opt === "A" ? g.optionA : g.optionB;
         const customText = customActionText[g.goalId]?.trim();
 
-        const title = customText || chosenOption.action.vi || chosenOption.title.vi;
+        const title =
+          customText ||
+          (locale === "en"
+            ? chosenOption.action.en || chosenOption.title.en || chosenOption.action.vi || chosenOption.title.vi
+            : chosenOption.action.vi || chosenOption.title.vi);
         convertedGoals.push({
           id: `goal-${g.goalId}-${Date.now().toString(36)}`,
           title,
           category:
             g.category === "hydration"
-              ? "Uống Nước"
+              ? locale === "en" ? "Hydration" : "Uống Nước"
               : g.category === "movement"
-              ? "Vận Động"
+              ? locale === "en" ? "Movement" : "Vận Động"
               : g.category === "nutrition"
-              ? "Dinh Dưỡng"
+              ? locale === "en" ? "Nutrition" : "Dinh Dưỡng"
               : g.category === "sleep"
-              ? "Giấc Ngủ"
-              : "Sống Khỏe",
+              ? locale === "en" ? "Sleep" : "Giấc Ngủ"
+              : locale === "en" ? "Wellness" : "Sống Khỏe",
           status: "active",
-          target: "Hằng ngày",
-          unit: "lần/ngày",
+          target: locale === "en" ? "Daily" : "Hằng ngày",
+          unit: locale === "en" ? "times/day" : "lần/ngày",
           daysPerWeek: 7,
           expValue: 15,
-          description: g.relevanceReason.vi,
-          evidence: g.advisorProof || "Khuyến nghị từ AI HealthClues",
+          description: locale === "en" ? (g.relevanceReason.en || g.relevanceReason.vi) : g.relevanceReason.vi,
+          evidence: g.advisorProof || (locale === "en" ? "Suggested by HealthClues AI" : "Khuyến nghị từ AI HealthClues"),
         });
       });
 
@@ -250,14 +284,17 @@ export function PostTourRoadmapModal({
         convertedGoals.push({
           id: `extra-custom-${Date.now()}-${idx}`,
           title: habitText,
-          category: "Thói Quen Tự Chọn",
+          category: locale === "en" ? "Custom Habit" : "Thói Quen Tự Chọn",
           status: "active",
-          target: "Tự chọn",
-          unit: "hằng ngày",
+          target: locale === "en" ? "Custom" : "Tự chọn",
+          unit: locale === "en" ? "daily" : "hằng ngày",
           daysPerWeek: 7,
           expValue: 15,
-          description: `Thói quen cá nhân hóa thiết lập theo mục tiêu "${userConcernName}".`,
-          evidence: "Người dùng tự thiết lập",
+          description:
+            locale === "en"
+              ? `Personalized habit tailored to "${userConcernName}".`
+              : `Thói quen cá nhân hóa thiết lập theo mục tiêu "${userConcernName}".`,
+          evidence: locale === "en" ? "User-defined" : "Người dùng tự thiết lập",
         });
       });
 
@@ -322,7 +359,7 @@ export function PostTourRoadmapModal({
             <TouchableOpacity
               onPress={onClose}
               style={styles.closeBtn}
-              accessibilityLabel="Đóng gợi ý thói quen"
+              accessibilityLabel={locale === "en" ? "Close habit suggestions" : "Đóng gợi ý thói quen"}
             >
               <X size={18} color="#94a3b8" />
             </TouchableOpacity>
@@ -331,10 +368,21 @@ export function PostTourRoadmapModal({
           {/* Intro Guidance Speech */}
           <View style={styles.introCard}>
             <Text style={styles.introSpeechText}>
-              Chào bạn! Dựa trên mối quan tâm{" "}
-              <Text style={{ color: "#34d399", fontWeight: "800" }}>"{userConcernName}"</Text>,
-              AI Advisor đề xuất <Text style={{ color: "#fbbf24", fontWeight: "800" }}>4 thói quen cụ thể</Text>{" "}
-              dưới đây để bạn bắt đầu ngay hôm nay. Hãy chọn, tùy chỉnh hoặc tự điền thêm thói quen riêng của bạn nhé!
+              {locale === "en" ? (
+                <>
+                  Hello! Based on your focus on{" "}
+                  <Text style={{ color: "#34d399", fontWeight: "800" }}>"{userConcernName}"</Text>,
+                  AI Advisor suggests <Text style={{ color: "#fbbf24", fontWeight: "800" }}>{goals.length} actionable habits</Text>{" "}
+                  below to get started today. Select, customize, or add your own habits!
+                </>
+              ) : (
+                <>
+                  Chào bạn! Dựa trên mối quan tâm{" "}
+                  <Text style={{ color: "#34d399", fontWeight: "800" }}>"{userConcernName}"</Text>,
+                  AI Advisor đề xuất <Text style={{ color: "#fbbf24", fontWeight: "800" }}>{goals.length} thói quen cụ thể</Text>{" "}
+                  dưới đây để bạn bắt đầu ngay hôm nay. Hãy chọn, tùy chỉnh hoặc tự điền thêm thói quen riêng của bạn nhé!
+                </>
+              )}
             </Text>
           </View>
 
@@ -343,7 +391,9 @@ export function PostTourRoadmapModal({
             <View style={styles.successBanner}>
               <CheckCircle2 size={18} color="#ffffff" />
               <Text style={styles.successBannerText}>
-                Đã thêm thành công {selectedCount} thói quen vào mục Hành Trình!
+                {locale === "en"
+                  ? `Successfully added ${selectedCount} habits to your Daily Journey!`
+                  : `Đã thêm thành công ${selectedCount} thói quen vào mục Hành Trình!`}
               </Text>
             </View>
           )}
@@ -381,17 +431,17 @@ export function PostTourRoadmapModal({
                       </View>
                       <View style={{ flex: 1, paddingRight: 6 }}>
                         <Text style={[styles.goalTitle, !isSelected && styles.goalTitleDim]}>
-                          {idx + 1}. {g.title.vi}
+                          {idx + 1}. {locale === "en" ? (g.title.en || g.title.vi) : g.title.vi}
                         </Text>
                         <View style={styles.categoryTag}>
                           <Text style={styles.categoryTagText}>
                             {g.category === "hydration"
-                              ? "💧 Uống Nước"
+                              ? (locale === "en" ? "💧 Hydration" : "💧 Uống Nước")
                               : g.category === "movement"
-                              ? "🚶 Vận Động"
+                              ? (locale === "en" ? "🚶 Activity" : "🚶 Vận Động")
                               : g.category === "nutrition"
-                              ? "🥗 Dinh Dưỡng"
-                              : "✦ Thói Quen"}
+                              ? (locale === "en" ? "🥗 Nutrition" : "🥗 Dinh Dưỡng")
+                              : (locale === "en" ? "✦ Lifestyle" : "✦ Thói Quen")}
                           </Text>
                         </View>
                       </View>
@@ -400,7 +450,7 @@ export function PostTourRoadmapModal({
                     <TouchableOpacity
                       style={styles.editToggleBtn}
                       onPress={() => setEditingGoalId(isEditing ? null : g.goalId)}
-                      accessibilityLabel="Tự điều chỉnh nội dung thói quen"
+                      accessibilityLabel={locale === "en" ? "Customize habit action" : "Tự điều chỉnh nội dung thói quen"}
                     >
                       <Edit3 size={15} color={isEditing ? "#34d399" : "#94a3b8"} />
                     </TouchableOpacity>
@@ -408,7 +458,9 @@ export function PostTourRoadmapModal({
 
                   {/* Scientific Relevance Reason */}
                   <View style={styles.reasonBox}>
-                    <Text style={styles.reasonText}>{g.relevanceReason.vi}</Text>
+                    <Text style={styles.reasonText}>
+                      {locale === "en" ? (g.relevanceReason.en || g.relevanceReason.vi) : g.relevanceReason.vi}
+                    </Text>
                   </View>
 
                   {/* Inline Option A vs Option B Selector */}
@@ -427,7 +479,7 @@ export function PostTourRoadmapModal({
                           currentOpt === "A" && isSelected && styles.optionPillLabelActive,
                         ]}
                       >
-                        Tùy chọn A
+                        {locale === "en" ? "Option A" : "Tùy chọn A"}
                       </Text>
                       <Text
                         style={[
@@ -436,7 +488,7 @@ export function PostTourRoadmapModal({
                         ]}
                         numberOfLines={2}
                       >
-                        {g.optionA.action.vi}
+                        {locale === "en" ? (g.optionA.action.en || g.optionA.action.vi) : g.optionA.action.vi}
                       </Text>
                     </TouchableOpacity>
 
@@ -454,7 +506,7 @@ export function PostTourRoadmapModal({
                           currentOpt === "B" && isSelected && styles.optionPillLabelActive,
                         ]}
                       >
-                        Tùy chọn B
+                        {locale === "en" ? "Option B" : "Tùy chọn B"}
                       </Text>
                       <Text
                         style={[
@@ -463,7 +515,7 @@ export function PostTourRoadmapModal({
                         ]}
                         numberOfLines={2}
                       >
-                        {g.optionB.action.vi}
+                        {locale === "en" ? (g.optionB.action.en || g.optionB.action.vi) : g.optionB.action.vi}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -472,15 +524,17 @@ export function PostTourRoadmapModal({
                   {isEditing && (
                     <View style={styles.inlineEditWrap}>
                       <Text style={styles.inlineEditLabel}>
-                        Tự chỉnh sửa thói quen theo ý bạn:
+                        {locale === "en" ? "Customize habit action:" : "Tự chỉnh sửa thói quen theo ý bạn:"}
                       </Text>
                       <TextInput
                         style={styles.inlineEditInput}
-                        value={customActionText[g.goalId] || (currentOpt === "A" ? g.optionA.action.vi : g.optionB.action.vi)}
+                        value={customActionText[g.goalId] || (currentOpt === "A"
+                          ? (locale === "en" ? (g.optionA.action.en || g.optionA.action.vi) : g.optionA.action.vi)
+                          : (locale === "en" ? (g.optionB.action.en || g.optionB.action.vi) : g.optionB.action.vi))}
                         onChangeText={(txt) =>
                           setCustomActionText((prev) => ({ ...prev, [g.goalId]: txt }))
                         }
-                        placeholder="Nhập điều chỉnh riêng của bạn..."
+                        placeholder={locale === "en" ? "Enter your personalized adjustment..." : "Nhập điều chỉnh riêng của bạn..."}
                         placeholderTextColor="#64748b"
                       />
                     </View>
@@ -508,12 +562,14 @@ export function PostTourRoadmapModal({
             {/* Add Custom Habit Toggle & Form */}
             {showAddCustom ? (
               <View style={styles.addCustomCard}>
-                <Text style={styles.addCustomHeading}>Thêm Thói Quen Riêng Của Bạn</Text>
+                <Text style={styles.addCustomHeading}>
+                  {locale === "en" ? "Add Your Custom Habit" : "Thêm Thói Quen Riêng Của Bạn"}
+                </Text>
                 <TextInput
                   style={styles.addCustomInput}
                   value={newCustomInput}
                   onChangeText={setNewCustomInput}
-                  placeholder="Ví dụ: Đo đường huyết lúc 7h sáng, Uống trà thảo mộc..."
+                  placeholder={locale === "en" ? "E.g.: Morning hydration, herbal tea..." : "Ví dụ: Đo đường huyết lúc 7h sáng, Uống trà thảo mộc..."}
                   placeholderTextColor="#64748b"
                   autoFocus
                 />
@@ -522,13 +578,13 @@ export function PostTourRoadmapModal({
                     style={styles.addCustomCancelBtn}
                     onPress={() => setShowAddCustom(false)}
                   >
-                    <Text style={styles.addCustomCancelText}>Hủy</Text>
+                    <Text style={styles.addCustomCancelText}>{locale === "en" ? "Cancel" : "Hủy"}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.addCustomConfirmBtn}
                     onPress={handleAddExtra}
                   >
-                    <Text style={styles.addCustomConfirmText}>Thêm Ngay</Text>
+                    <Text style={styles.addCustomConfirmText}>{locale === "en" ? "Add Now" : "Thêm Ngay"}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -540,7 +596,7 @@ export function PostTourRoadmapModal({
               >
                 <Plus size={16} color="#34d399" />
                 <Text style={styles.addHabitDashedText}>
-                  + Tự Điền / Thêm Thói Quen Riêng Của Bạn
+                  {locale === "en" ? "+ Add Your Custom Habit" : "+ Tự Điền / Thêm Thói Quen Riêng Của Bạn"}
                 </Text>
               </TouchableOpacity>
             )}
@@ -563,7 +619,9 @@ export function PostTourRoadmapModal({
                 <>
                   <Sparkles size={16} color="#ffffff" />
                   <Text style={styles.saveBtnText}>
-                    Lưu Vào Hành Trình Nhắc Nhở Hàng Ngày ({selectedCount})
+                    {locale === "en"
+                      ? `Save to Daily Journey (${selectedCount})`
+                      : `Lưu Vào Hành Trình Nhắc Nhở Hàng Ngày (${selectedCount})`}
                   </Text>
                 </>
               )}
@@ -574,7 +632,7 @@ export function PostTourRoadmapModal({
               onPress={handleNavigateToJourney}
               activeOpacity={0.7}
             >
-              <Text style={styles.skipBtnText}>Xem Mục Hành Trình Ngay</Text>
+              <Text style={styles.skipBtnText}>{locale === "en" ? "View Journey Now" : "Xem Mục Hành Trình Ngay"}</Text>
               <ArrowRight size={13} color="#38bdf8" />
             </TouchableOpacity>
           </View>

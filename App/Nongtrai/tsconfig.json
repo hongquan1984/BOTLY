@@ -1,0 +1,28 @@
+{
+  "extends": "../healthclues-mobile/node_modules/expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"],
+      "react-native": ["../healthclues-mobile/node_modules/react-native"],
+      "expo-av": ["./node_modules/expo-av", "../healthclues-mobile/node_modules/expo-av"],
+      "expo-router": ["../healthclues-mobile/node_modules/expo-router"]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "node_modules.partial-install",
+    "evidence",
+    "docs"
+  ]
+}

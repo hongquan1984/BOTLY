@@ -1,0 +1,98 @@
+{
+  "id": "TSK-0010",
+  "title": "Lumi Daily Check-in Chat & Player Knowledge Memory",
+  "type": "feature",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "mobile-frontend",
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-27T00:18:00.000Z",
+  "updatedAt": "2026-11-27T01:05:00.000Z",
+  "skills": [
+    "task-decomposition",
+    "acceptance-design",
+    "migration-verification",
+    "api-contract-review",
+    "gameplay-implementation",
+    "authenticated-e2e",
+    "visual-device-qa"
+  ],
+  "contributors": [
+    "product-game-design: spec and acceptance criteria (DEC-LUMI-MEMORY-001)",
+    "tech-lead: contract review, architectural boundaries, lock and migration safety",
+    "db-data: migration 20261127100000, schema, RLS, purge RPC integration",
+    "backend-api: 4 routes under /api/healthclues/lumi/* with Zod strict contracts and idempotency",
+    "mobile-frontend: lumiMemory service, PermanentMascotHelper 2-state modal flow, nickname onboarding & profile edit",
+    "qa-functional & qa-visual-device: runtime verification across AC-LUMI-* and non-regression"
+  ],
+  "dependencies": [
+    "Product specification: docs/LUMI_DAILY_MEMORY_SPEC.md (DEC-LUMI-MEMORY-001)",
+    "Existing mascot assets: PermanentMascotHelper.tsx and MASCOT_SPRITES in healthclues-mobile",
+    "Existing auth and profile schema: healthclues_profiles and auth.users",
+    "Existing account purge RPC: healthclues_purge_due_data_deletions_v1",
+    "Existing journey goals contract: saveMobileGoals and MobileWellnessGoal in healthclues-mobile"
+  ],
+  "writeScope": [
+    "supabase/migrations/20261127100000_healthclues_lumi_daily_memory.sql",
+    "src/app/api/healthclues/lumi/daily-prompt/route.ts",
+    "src/app/api/healthclues/lumi/reply/route.ts",
+    "src/app/api/healthclues/lumi/nickname/route.ts",
+    "src/app/api/healthclues/lumi/reset-memory/route.ts",
+    "App/healthclues-mobile/src/services/lumiMemory.ts",
+    "App/healthclues-mobile/src/modules/mascot/PermanentMascotHelper.tsx",
+    "App/healthclues-mobile/app/(game)/profile.tsx",
+    "App/healthclues-mobile/src/localization/"
+  ],
+  "acceptanceCriteria": [
+    "AC-LUMI-ASSET-01: Modal Lumi Đồng Hành tái sử dụng chính xác asset sprite Lumi hiện có (PermanentMascotHelper.tsx / MASCOT_SPRITES trong assets/game/characters/healthclues-sprout-rabbit-*.png), không dùng sprite lệch phong cách",
+    "AC-LUMI-NICK-01: Khi display_name / nickname đang null/rỗng, mở check-in lần đầu Lumi hiển thị màn hình hỏi tên thân mật (1–30 ký tự) duy nhất 1 lần; lưu vào healthclues_profiles.profile.nickname và không bao giờ hỏi lại trong các lần check-in sau",
+    "AC-LUMI-NICK-02: Người chơi có thể sửa tên thân mật tại Tab Cá Nhân (app/(game)/profile.tsx); lần check-in tiếp theo Lumi gọi đúng tên thân mật mới",
+    "AC-LUMI-FLOW-01 (Bước 1 - Chỉ Hỏi & Lắng Nghe): Trạng thái STATE_QUESTION_INPUT chỉ hiển thị Mascot + câu hỏi thân mật gắn cốt truyện Làng Mây + Quick Chips (2-4 nút) + ô nhập 1 dòng (<= 140 ký tự) + nút 'Để sau' (snooze 2h) + nút 'Bật hướng dẫn từng bước'; Card 'Lumi gợi ý hôm nay' bị ẩn hoàn toàn (không render trong DOM)",
+    "AC-LUMI-FLOW-02 (Bước 2 - Phản Hồi & Vào Chơi Tiếp): Ngay sau khi gửi câu trả lời, modal chuyển sang STATE_FEEDBACK_NUDGE, ẩn form hỏi và quick chips; hiển thị lời phản hồi của Lumi, Card '✨ Lumi gợi ý hôm nay' (kèm nút '[+ Thêm vào Hành Trình]' gọi saveMobileGoals nếu có thói quen đề xuất), và nút chính 'Xong, vào chơi tiếp'",
+    "AC-LUMI-CAD-01: Giới hạn tối đa 2 lần check-in thành công / ngày (sáng 6h-11h59, chiều/tối 17h-22h); lần thứ 3 mở app không hiện prompt check-in",
+    "AC-LUMI-CAD-02: Khoảng cách tối thiểu giữa 2 lần check-in là 4 giờ; chưa đủ 4h không kích hoạt prompt tiếp theo",
+    "AC-LUMI-CAD-03: Bấm 'Để sau' hoặc nút đóng ×, Lumi snooze không hỏi lại trong ít nhất 2 giờ",
+    "AC-LUMI-INP-01: Chọn Quick Chip gửi câu trả lời lên server và trích xuất đúng category vào healthclues_player_knowledge",
+    "AC-LUMI-INP-02: Free text giới hạn <= 140 ký tự; client chặn nhập hoặc server từ chối 400 nếu vượt quá",
+    "AC-LUMI-MEM-01: Dữ liệu phân bổ chính xác 1 trong 4 ngăn (baseline_safety, active_conditions, lifestyle_patterns, recent_signals)",
+    "AC-LUMI-MEM-02: Ngăn recent_signals có TTL 72 giờ; sau 72h tự động hết hạn và bị loại khỏi context nhắc nhở",
+    "AC-LUMI-MEM-03: Đề xuất thói quen hợp lệ khi chia sẻ triệu chứng mới; bấm '[+ Thêm vào Hành Trình]' lưu thói quen vào app/(game)/journey.tsx",
+    "AC-LUMI-SAF-01: Quét từ khóa cấp cứu nguy cấp, Lumi từ chối đề xuất thói quen/thảo dược và trả về cảnh báo khẩn cấp màu đỏ ngay lập tức",
+    "AC-LUMI-SAF-02: Dữ liệu dị ứng trong baseline_safety là rào chắn cứng; không gợi ý bất kỳ món ăn/thảo mộc nào vi phạm dị ứng",
+    "AC-LUMI-ISO-01: RLS Supabase phân quyền chặt chẽ (user_id = auth.uid()), người dùng A không đọc/ghi đè được dữ liệu của người dùng B",
+    "AC-LUMI-IDEM-01: Idempotency theo (user_id, request_id); gửi trùng request chỉ lưu đúng 1 bản ghi duy nhất",
+    "AC-LUMI-RST-01: Nút 'Làm mới trí nhớ Lumi' tại Profile xóa sạch tri thức về 0, giữ nguyên Level, Xu, XP, Inventory",
+    "AC-LUMI-PUR-01: Tích hợp xóa triệt để healthclues_lumi_chats và healthclues_player_knowledge trong RPC healthclues_purge_due_data_deletions_v1",
+    "AC-LUMI-I18N-01: 100% chuỗi UI, chip, placeholder, cảnh báo và phản hồi của Lumi tuân thủ ngôn ngữ của người dùng (locale = 'vi' hoặc 'en') qua useLocale()",
+    "AC-LUMI-NON-REG-01: Tuyệt đối không làm hỏng hay ảnh hưởng các tính năng hiện có: World 2.5D, Game Trinh Thám, Thảo Mộc, Âm Thanh, Thiền, Túi Đồ, Hành Trình, Đăng nhập, Quên mật khẩu"
+  ],
+  "verification": [
+    "From GameStudio: npm run validate",
+    "Typecheck Next.js API routes: npx tsc --noEmit in root",
+    "Typecheck Expo mobile: npx tsc --noEmit in App/healthclues-mobile",
+    "Migration test: apply 20261127100000 on isolated test database, verify RLS and purge RPC",
+    "API contract tests for /api/healthclues/lumi/*: daily-prompt, nickname, reply, reset-memory",
+    "Automated E2E / component checks: 1-time nickname modal, 2-state flow transition, snooze, gout keyword -> habit addition",
+    "Non-regression check across World, Detective, Herbal, Sound, Profile, Journey"
+  ],
+  "changedFiles": [
+    "supabase/migrations/20261127100000_healthclues_lumi_daily_memory.sql",
+    "src/app/api/healthclues/lumi/daily-prompt/route.ts",
+    "src/app/api/healthclues/lumi/nickname/route.ts",
+    "src/app/api/healthclues/lumi/reply/route.ts",
+    "src/app/api/healthclues/lumi/reset-memory/route.ts",
+    "App/healthclues-mobile/src/services/lumiMemory.ts",
+    "App/healthclues-mobile/src/modules/mascot/PermanentMascotHelper.tsx",
+    "App/healthclues-mobile/app/(game)/profile.tsx",
+    "App/healthclues-mobile/src/localization/worldAndScreens.ts",
+    "App/healthclues-mobile/tests/test-lumi-memory-api-contract.mjs"
+  ],
+  "blockers": [],
+  "reports": [
+    "reports/TSK-0010-2026-11-27-db-data-lumi-memory-migration.md",
+    "reports/TSK-0010-2026-11-27-qa-functional-lumi-memory.md",
+    "reports/TSK-0010-2026-11-27-qa-manager-verdict.md",
+    "reports/TSK-0010-2026-11-27-release-manifest.md"
+  ]
+}

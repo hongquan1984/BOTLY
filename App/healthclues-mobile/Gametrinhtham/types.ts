@@ -20,6 +20,15 @@ export interface MobileHotspot {
   y: number;
   radius?: number;
   polygon?: Array<{ x: number; y: number }>;
+  detailHotspots?: Array<{
+    id: string;
+    associatedClueId?: string;
+    title?: string;
+    observation?: string;
+    discoveredIcon?: string;
+    x?: number;
+    y?: number;
+  }>;
 }
 
 export interface MobileScene {
@@ -113,4 +122,11 @@ export interface DetectiveCampaignPayload {
   progress?: MobileProgress[];
   rankTitle?: string;
   totalSolved?: number;
+}
+
+export interface DetectiveSolveResult {
+  success: true;
+  expAwarded: number;
+  coinsAwarded: number;
+  unlockedNextCaseId: string | null;
 }

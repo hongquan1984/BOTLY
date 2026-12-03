@@ -1,0 +1,29 @@
+{
+  "id": "TSK-0004",
+  "parentId": "TSK-0001",
+  "title": "Loại thông tin đăng nhập demo",
+  "type": "security",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "auth-security",
+  "skills": ["contract-review", "authenticated-e2e"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:02:40.621Z",
+  "updatedAt": "2026-11-25T02:20:00.000Z",
+  "dependencies": [],
+  "writeScope": [
+    "healthclues-mobile/app/(auth)/login.tsx"
+  ],
+  "acceptanceCriteria": [
+    "Bản export không có flow hay thông tin đăng nhập demo",
+    "Login thật giữ nguyên, lỗi xác thực dừng luồng"
+  ],
+  "verification": [
+    "Mobile TypeScript",
+    "Fresh bundle scan"
+  ],
+  "changedFiles": ["healthclues-mobile/app/(auth)/login.tsx"],
+  "blockers": [],
+  "reports": ["reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0002-0004-0007-2026-11-24-qa-review.md"]
+}

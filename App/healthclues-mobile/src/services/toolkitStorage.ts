@@ -7,7 +7,32 @@ type ToolkitType = "herb" | "sound" | "breath";
 type ToolkitState = { herbs: string[]; sounds: string[]; breaths: string[] };
 
 async function loadToolkit(): Promise<ToolkitState> {
-  return apiFetch<ToolkitState>("/api/healthclues/mobile-toolkit");
+  try {
+    const res: any = await apiFetch<any>("/api/healthclues/mobile-toolkit");
+    return {
+      herbs: Array.isArray(res?.herbs)
+        ? res.herbs
+        : Array.isArray(res?.data?.herbs)
+        ? res.data.herbs
+        : ["matricaria-chamomilla", "passiflora-incarnata", "gymnema-sylvestre"],
+      sounds: Array.isArray(res?.sounds)
+        ? res.sounds
+        : Array.isArray(res?.data?.sounds)
+        ? res.data.sounds
+        : [],
+      breaths: Array.isArray(res?.breaths)
+        ? res.breaths
+        : Array.isArray(res?.data?.breaths)
+        ? res.data.breaths
+        : [],
+    };
+  } catch {
+    return {
+      herbs: ["matricaria-chamomilla", "passiflora-incarnata", "gymnema-sylvestre"],
+      sounds: [],
+      breaths: [],
+    };
+  }
 }
 
 async function mutateToolkit(action: "save" | "remove", itemType: ToolkitType, itemId: string): Promise<string[]> {

@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "requestId": "req-catalog-0001",
+  "data": {
+    "catalogVersion": "nt-catalog-2026-11-26.1",
+    "generatedAtServer": "2026-11-26T08:00:00.000Z",
+    "catalogCount": 6,
+    "isPartial": true,
+    "herbs": [
+      { "herbId": "tia_to", "seedId": "tia_to_seed", "displayName": "Tía tô", "unlocked": true, "rarity": "common", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection"], "unlock": { "type": "starter" }, "knowledgeEntryId": "knowledge-tia-to" },
+      { "herbId": "diep_ca", "seedId": "diep_ca_seed", "displayName": "Diếp cá", "unlocked": true, "rarity": "common", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection"], "unlock": { "type": "check_in" }, "knowledgeEntryId": "knowledge-diep-ca" },
+      { "herbId": "que", "seedId": "que_seed", "displayName": "Quế", "unlocked": true, "rarity": "rare", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection", "npc_affinity"], "unlock": { "type": "coin_purchase", "coinPrice": 80 }, "knowledgeEntryId": "knowledge-que" },
+      { "herbId": "bac_ha", "seedId": "bac_ha_seed", "displayName": "Bạc hà", "unlocked": true, "rarity": "common", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection"], "unlock": { "type": "discovery", "requiredContentId": "discovery-bac-ha" }, "knowledgeEntryId": "knowledge-bac-ha" },
+      { "herbId": "hoa_cuc", "seedId": "hoa_cuc_seed", "displayName": "Hoa cúc", "unlocked": false, "rarity": "rare", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection"], "unlock": { "type": "discovery", "requiredContentId": "discovery-hoa-cuc" }, "knowledgeEntryId": "knowledge-hoa-cuc" },
+      { "herbId": "gung", "seedId": "gung_seed", "displayName": "Gừng", "unlocked": false, "rarity": "rare", "growthSeconds": 3600, "leavesPerHarvest": 5, "leavesPerTea": 5, "gameplayTags": ["relaxation", "collection", "npc_affinity"], "unlock": { "type": "quest", "requiredContentId": "quest-gung" }, "knowledgeEntryId": "knowledge-gung" }
+    ],
+    "teas": [
+      { "teaId": "tea_tia_to", "herbId": "tia_to", "displayName": "Trà Tía tô", "leavesRequired": 5, "sellPriceCoins": 20, "gameplayTags": ["relaxation", "collection"], "knowledgeEntryId": "knowledge-tia-to" },
+      { "teaId": "tea_diep_ca", "herbId": "diep_ca", "displayName": "Trà Diếp cá", "leavesRequired": 5, "sellPriceCoins": 20, "gameplayTags": ["relaxation", "collection"], "knowledgeEntryId": "knowledge-diep-ca" },
+      { "teaId": "tea_que", "herbId": "que", "displayName": "Trà Quế", "leavesRequired": 5, "sellPriceCoins": 60, "gameplayTags": ["relaxation", "collection", "npc_affinity"], "knowledgeEntryId": "knowledge-que" },
+      { "teaId": "tea_bac_ha", "herbId": "bac_ha", "displayName": "Trà Bạc hà", "leavesRequired": 5, "sellPriceCoins": 25, "gameplayTags": ["relaxation", "collection"], "knowledgeEntryId": "knowledge-bac-ha" },
+      { "teaId": "tea_hoa_cuc", "herbId": "hoa_cuc", "displayName": "Trà Hoa cúc", "leavesRequired": 5, "sellPriceCoins": 55, "gameplayTags": ["relaxation", "collection"], "knowledgeEntryId": "knowledge-hoa-cuc" },
+      { "teaId": "tea_gung", "herbId": "gung", "displayName": "Trà Gừng", "leavesRequired": 5, "sellPriceCoins": 65, "gameplayTags": ["relaxation", "collection", "npc_affinity"], "knowledgeEntryId": "knowledge-gung" }
+    ],
+    "knowledge": [
+      { "knowledgeEntryId": "knowledge-tia-to", "title": "Tía tô", "summary": "Thông tin tham khảo về cây tía tô.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/36998613/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "approved", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." },
+      { "knowledgeEntryId": "knowledge-diep-ca", "title": "Diếp cá", "summary": "Thông tin tham khảo về cây diếp cá.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "needs_review", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." },
+      { "knowledgeEntryId": "knowledge-que", "title": "Quế", "summary": "Thông tin tham khảo về cây quế.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "needs_review", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." },
+      { "knowledgeEntryId": "knowledge-bac-ha", "title": "Bạc hà", "summary": "Thông tin tham khảo về cây bạc hà.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "needs_review", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." },
+      { "knowledgeEntryId": "knowledge-hoa-cuc", "title": "Hoa cúc", "summary": "Thông tin tham khảo về cây hoa cúc.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "needs_review", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." },
+      { "knowledgeEntryId": "knowledge-gung", "title": "Gừng", "summary": "Thông tin tham khảo về cây gừng.", "citationUrl": "https://pubmed.ncbi.nlm.nih.gov/", "reviewedAt": "2026-11-26T08:00:00.000Z", "reviewState": "needs_review", "safetyCopy": "Thông tin tham khảo trong game; không thay thế thuốc, chẩn đoán hoặc tư vấn y tế." }
+    ]
+  }
+}

@@ -443,7 +443,7 @@ export const SmartLandmarkOverlay: React.FC<SmartLandmarkOverlayProps> = ({
                   letterSpacing: '0.8px',
                 }}
               >
-                📍 Đã Đến Nơi
+                {language === 'en' ? '📍 Arrived' : '📍 Đã Đến Nơi'}
               </div>
               <div
                 style={{
@@ -458,7 +458,9 @@ export const SmartLandmarkOverlay: React.FC<SmartLandmarkOverlayProps> = ({
               >
                 {arrivedBuilding.config.displayName[language] || arrivedBuilding.config.displayName.vi}
               </div>
-              {arrivedBuilding.config.descriptionVi && (
+              {(language === 'en'
+                ? (arrivedBuilding.config.descriptionEn || arrivedBuilding.config.descriptionVi)
+                : (arrivedBuilding.config.descriptionVi || arrivedBuilding.config.descriptionEn)) && (
                 <div
                   style={{
                     fontSize: '11px',
@@ -467,7 +469,9 @@ export const SmartLandmarkOverlay: React.FC<SmartLandmarkOverlayProps> = ({
                     lineHeight: 1.25,
                   }}
                 >
-                  {arrivedBuilding.config.descriptionVi}
+                  {language === 'en'
+                    ? (arrivedBuilding.config.descriptionEn || arrivedBuilding.config.descriptionVi)
+                    : (arrivedBuilding.config.descriptionVi || arrivedBuilding.config.descriptionEn)}
                 </div>
               )}
             </div>
@@ -492,7 +496,7 @@ export const SmartLandmarkOverlay: React.FC<SmartLandmarkOverlayProps> = ({
                 onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.05)')}
                 onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1.0)')}
               >
-                🚪 Vào
+                {language === 'en' ? '🚪 Enter' : '🚪 Vào'}
               </button>
 
               {onDismissArrival && (
@@ -511,7 +515,7 @@ export const SmartLandmarkOverlay: React.FC<SmartLandmarkOverlayProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
-                  title="Đóng"
+                  title={language === 'en' ? 'Close' : 'Đóng'}
                 >
                   ✕
                 </button>

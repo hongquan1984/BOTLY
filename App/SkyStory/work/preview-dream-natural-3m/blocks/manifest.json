@@ -1,0 +1,27 @@
+{
+  "source": "D:\\botly\\App\\SkyStory\\work\\translations\\dream-vi-segments.json",
+  "cutoff": 180,
+  "blocks": [
+    {
+      "index": 1,
+      "start": 0,
+      "end": 55.519999999999996,
+      "text": "Chào mừng bạn đến với Get Sleepy, podcast nơi chúng ta lắng nghe, thư giãn và chìm vào giấc ngủ. Tôi là Thomas, người dẫn chuyện của bạn. Cảm ơn bạn đã lắng nghe, ủng hộ chúng tôi và hy vọng biến podcast này thành một phần quen thuộc trong thói quen đi ngủ của bạn. Tối nay, chúng ta sẽ nghe kể lại một truyện dân gian Nhật Bản xưa. Chúng ta sẽ ngược dòng thời gian về Nhật Bản thời phong kiến, nơi mỗi miền đất đều chan chứa những câu chuyện. Mỗi con đường ghi dấu bước chân từng được một nhà thơ đi qua. Mỗi tòa thành cất giữ trong những bức tường của mình một thiên sử thi hùng tráng, còn mỗi ngôi đền gìn giữ mười nghìn lời nguyện cầu.",
+      "file": "01.wav"
+    },
+    {
+      "index": 2,
+      "start": 56.72,
+      "end": 134.96,
+      "text": "Nhưng câu chuyện của chúng ta nhỏ bé hơn: chuyện về một người nông dân giản dị và giấc mơ phi thường của ông vào một buổi chiều mưa. Vì thế, mong bạn đang cảm thấy bình yên, mãn nguyện và sẵn sàng cho một giấc ngủ ngon. Dù bạn vẫn chưa hoàn toàn đạt đến trạng thái ấy cũng không sao. Chỉ cần thả mình lắng nghe câu chuyện tối nay, nó sẽ giúp bạn thư giãn một cách tự nhiên. Hãy để tâm trí tập trung vừa đủ vào một câu chuyện dịu êm, để nó vẫn có thể dần lắng xuống. Vậy hãy hít vào một hơi thật sâu rồi thở ra, cảm nhận sức nặng của cơ thể mình, chìm sâu thêm một chút vào giường. Và nếu bạn chưa làm vậy, hãy để đôi mắt mình khép lại thật tự nhiên",
+      "file": "02.wav"
+    },
+    {
+      "index": 3,
+      "start": 137.84,
+      "end": 178.88,
+      "text": "rồi thả lỏng các cơ trên mặt và quai hàm. Khi bạn chỉ lặng ngắm bóng tối sau đôi mi khép, tôi muốn bạn hình dung một cánh bướm. Hãy nhìn đường viền của đôi cánh mỏng manh khi chúng chậm rãi vỗ lên rồi hạ xuống. Hãy để ý màu sắc rực rỡ của nó và cách nó nhẹ nhàng lướt qua không trung.",
+      "file": "03.wav"
+    }
+  ]
+}

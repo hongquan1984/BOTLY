@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "requestId": "req-garden-0001",
+  "data": {
+    "gardenId": "garden-user-a",
+    "ownerUserId": "user-a",
+    "revision": 12,
+    "serverNow": "2026-11-26T10:00:00.000Z",
+    "slots": [
+      { "slotId": "slot-1", "herbId": "tia_to", "seedId": "tia_to_seed", "status": "ready", "plantedAtServer": "2026-11-26T09:00:00.000Z", "readyAtServer": "2026-11-26T10:00:00.000Z", "leafCount": 5 },
+      { "slotId": "slot-2", "herbId": "diep_ca", "seedId": "diep_ca_seed", "status": "growing", "plantedAtServer": "2026-11-26T09:30:00.000Z", "readyAtServer": "2026-11-26T10:30:00.000Z", "leafCount": 0 },
+      { "slotId": "slot-3", "herbId": null, "seedId": null, "status": "empty", "plantedAtServer": null, "readyAtServer": null, "leafCount": 0 },
+      { "slotId": "slot-4", "herbId": null, "seedId": null, "status": "empty", "plantedAtServer": null, "readyAtServer": null, "leafCount": 0 },
+      { "slotId": "slot-5", "herbId": null, "seedId": null, "status": "empty", "plantedAtServer": null, "readyAtServer": null, "leafCount": 0 },
+      { "slotId": "slot-6", "herbId": null, "seedId": null, "status": "empty", "plantedAtServer": null, "readyAtServer": null, "leafCount": 0 }
+    ],
+    "inventory": {
+      "seeds": { "tia_to_seed": 5, "diep_ca_seed": 1 },
+      "leaves": { "tia_to": 4 },
+      "teaPackages": { "tia_to": 2 }
+    },
+    "collection": { "unlockedHerbIds": ["tia_to", "diep_ca", "que", "bac_ha"], "unlockedRecipeIds": ["tea_tia_to", "tea_diep_ca", "tea_que", "tea_bac_ha"], "unlockedContentIds": [] },
+    "economy": { "coins": 120, "xpTotal": 250, "ledgerRevision": 44 },
+    "updatedAtServer": "2026-11-26T10:00:00.000Z",
+    "catalogVersion": "nt-catalog-2026-11-26.1"
+  }
+}

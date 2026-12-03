@@ -23,3 +23,11 @@ For every HealthClues task, first read `App/HEALTHCLUES_CONTEXT.md`, `App/CURREN
 Before coding, name the affected user flow, business rule, use case, UI, schema/security boundary and acceptance case. Keep product-approved, planned, implemented, automated-test verified and browser-verified states distinct. Preserve all eight Overworld IDs/artwork; only Sleep Valley and HealthClues Realm are currently playable. Do not treat approved requirements as shipped behavior.
 
 After a material change, update only affected canonical specs, implementation/progress/test evidence and `App/CURRENT_STATE.md`. Run focused relevant tests and `npm run docs:healthclues:check -- --files <changed paths> --docs <documents actually updated>`. The guard only detects likely omissions; review content manually. Never stage, commit, push, deploy or touch production automatically. Do not record secrets or use production Supabase for test data.
+
+## Control Tower agent tracking
+
+- When Control Tower dispatches work to an agent, it owns coordination until the work is verified complete or requires user intervention.
+- After dispatch, keep the coordination turn open and call `wait_threads`. A timeout is not completion: preserve the last processed cursor, inspect agent status, and call `wait_threads` again while any assigned agent remains active.
+- When an agent reports a result or blocker, review the evidence, update the coordination state, and continue tracking all remaining agents. Rework is part of the same assignment and must be followed until it returns a verified result.
+- Do not dispatch duplicate work while the same assignment or rework is still active. Use commentary for meaningful progress updates.
+- Send a final response only when all work is verified complete, the user asks to stop, or remaining work requires user intervention after all independent work is handled. When finalizing, state the exact blocker or PASS evidence and the path of this file if it was changed.

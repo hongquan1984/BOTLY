@@ -1,3 +1,226 @@
+## 2026-12-01 — TSK-0012 · Thiên Cơ Các (Expo Mobile + Supabase DB + Lifetime AI Codex + EN Cultural Localization + 3-Lane QA) Ready Release Web/API/DB
+
+- **Mobile Game (`App/healthclues-mobile`) Integration PASS.** Ported and integrated Thiên Cơ Các (`ThienCoCacModal.tsx`, `LifetimeChartOverlay.tsx`, `lifetimeChartEngine.ts`, `oracleService.ts`, `baziMobileEngine.ts`, bundled video/avatar/background under `assets/thien-co-cac/`) directly into React Native / Expo (`World25DCanvas.tsx` portal + reminder pill + separated bottom activeCard clearance, `app/(game)/world.tsx` modal mount, `app/(game)/daily-care.tsx` Daily Oracle Reminder Card, `ORACLE_TEXT` bilingual `vi`/`en` via `useLocale()`). Exported `dist-web-oracle` (`entry-db65221305fea8c9fcdcd02d6d9813bf.js`), `tsc --noEmit` 0 errors in Oracle/mobile scope.
+- **Database, Lazy Dual-Language AI Reading & Edit Policy PASS (`127.0.0.1:54322` / `54321` / `3329`).** Applied `supabase/migrations/20261130120000_healthclues_oracle_thien_co_cac.sql` and `20261201120000_healthclues_oracle_lifetime_ai_and_edits.sql` (`healthclues_oracle_profiles` extended with `edit_count`, `lifetime_reading jsonb` storing Lazy Dual-Language AI cache `{ vi, en }` via `ensureLifetimeForLocale` + `inflightLifetimeGen` concurrency dedup, `lifetime_ai_source`, `lifetime_generated_at`, owner RLS, revoked `authenticated` direct `INSERT`/`UPDATE`, atomic `healthclues_save_oracle_profile_v1` enforcing 2 free edits then `-50 Xu`, atomic `+20 Xu` daily claim & `-30 Xu` ask RPCs, and purge RPC cleanup).
+- **EN Cultural Localization (`cultural-localization` skill) + Multi-Screen QA PASS (Web/API/DB Scope).**
+  - **Studio Skill:** Added `App/GameStudio/.agents/skills/cultural-localization/SKILL.md` (indexed in `SKILL_INDEX.md`) defining Dual-Lens Eastern/Western archetype framing, banned bare literal calques in `en` (`7 Killings`, `Hurting Officer`, `Rob Wealth`, `Weak Body`), and zero bilingual element leakage (`Leo (Fire)`, `Water feeds Wood`, etc.).
+  - **Lane 1 (`qa-api-data`) & Lifetime DB Suite:** 10/10 contract tests PASS + 7/7 Lifetime DB, Lazy Dual-Language DB Cache (`{ vi, en }` at `0 Xu` / `0` edits on first language switch) & 2-free-edit/50-Xu atomic tests PASS (`aiSource: Google Gemini Live AI (gemini-3.1-flash-lite-preview)`).
+  - **Lane 2 (`qa-functional`) & Multi-Screen Audit:** 8/8 authenticated Expo Web E2E PASS + 7/7 multi-screen CDP screenshots directly inspected (`/world`, `/daily-care`, `ZenBreathModal`, `/home`, Oracle Daily EN, Lifetime Codex EN — 0 runtime errors, 0 banned calques).
+  - **Security & Release Gate:** `scan-secrets.mjs --all` PASS + `npm --prefix App/GameStudio run validate` PASS. Native physical/emulator APK/IPA verification remains `BLOCK` (`adb devices` empty, no `xcrun`). [Release Audit](GameStudio/reports/TSK-0012-release-audit.md)
+
+## 2026-12-01 — Thiền Đường rework vòng 3 · QA độc lập
+
+- **Release gate BLOCK**, entry `c9c669d5…d5dcb` trên cổng 8131. Ở 360×640 EN, hàng Pause / Start over tại y=251–281 px che mặt Aura ở cả trạng thái chờ và đang đếm. 390×844 VI qua phần nhìn mặt. Cả hai lượt Web qua MP4, 396/432/528 Hz, BGM và global mute, 6 chuông/6 chu kỳ, GET/POST `mobile-progress` HTTP 200 và 0 lỗi console. Lượt tuần tự hoàn tất, native haptics NOT VERIFIED. [Verdict, ảnh và trace](GameStudio/reports/zen-breath-rework-qa-manager/ROUND_3.md)
+
+## 2026-12-01 — Thiền Đường rework vòng 2 · QA độc lập
+
+- **Release gate BLOCK**, entry `41c8479c…fafcb6` trên cổng 8130. 360×640 EN còn che mặt Aura bằng CTA và chỉ dẫn khi chờ và khi chạy. 390×844 VI đạt phần nhìn mặt. Hai lượt Web qua MP4, dock 396/432/528, BGM và global mute, 6 chuông/6 chu kỳ, GET/POST `mobile-progress` 200 và 0 lỗi console. Native NOT VERIFIED. [Verdict, ảnh và trace](GameStudio/reports/zen-breath-rework-qa-manager/README.md)
+
+## 2026-12-01 — Thiền Đường video14 · QA độc lập
+
+- **PASS Web local** trên đúng entry `7ccce7e9…df05` ở 390×844 và 360×640. Mở từ World thấy lời chào Aura và bốn bài, detail phát MP4 full-screen và dock tần số nằm trên Túi Đồ/Hành Trình. Bộ đếm, Back và đóng/mở lại qua. Native chưa xác minh. [Verdict và ảnh](GameStudio/reports/zen-breath-video14-qa-manager/README.md)
+
+## 2026-12-01 — Thiên Cơ Các (White Crane Sage) integrated into main mobile game & verified
+
+- **Main game integration complete.** Integrated "Thiên Cơ Các" (Bạch Hạc Tiên Sinh / Oracle Pavilion) into the main mobile game `/play` and `WellnessWorldGame.tsx`.
+- **Navigation & Daily Reminders.**
+  - Added primary navigation item `oracle` ("THIÊN CƠ") with Sparkles icon to `HealthCluesGameShell.tsx`.
+  - Added quick-access action button `✨ Thiên Cơ Các (🪙 +20 Xu)` and prominent Daily Oracle Reminder Banner `🪶 Lời Nhắn Của Bạch Hạc Tiên Sinh Hôm Nay` to `WellnessWorldGame.tsx`.
+- **Core Engine & Anti-Generic Astrology.**
+  - Implemented `src/features/healthclues/oracle/bazi-expert-engine.ts` with authentic technical Bát Tự & Tử Vi analysis: Day Master (Nhật Chủ), seasonal strength (Thân Vượng / Thân Nhược), Dụng Thần / Kỵ Thần, and Lục Xung / Lục Hợp interactions with today's Can Chi (Lưu Nhật).
+  - Updated `src/app/api/healthclues/oracle/route.ts` and `src/app/api/healthclues/oracle/ask/route.ts` to connect with Google Gemini live generation and fall back to the Bát Tự expert engine, providing 3 concrete sections: `[CĂN CỨ BÁT TỰ & THẾ CỤC HÔM NAY]`, `[PHÂN TÍCH THỰC CHIẾN]`, and `[SÁCH LƯỢC HÀNH ĐỘNG CỤ THỂ]`.
+- **UI/UX & Video Animation.**
+  - On both "Khai Mở Bản Mệnh" (Natal Overview) and "Thỉnh An Tiên Sinh" (Q&A), the finger-clicking video animation takes over 100% full-screen of the mobile phone.
+  - Upon calculation, the video smoothly shrinks to the upper 26%, and an antique gold-bordered popup drawer pushes up from the bottom (74% height) with an elegant, centered header (`✨ TỨ TRỤ TIÊN THIÊN` / `✨ BÁT TỰ THỰC CHIẾN`) and comfortable 12.5px font size.
+  - Retained single currency (Xu) system: +20 Xu daily reward toast and 30 Xu Q&A deduction without gems.
+- **Verification evidence.** Verified responsive layout and full lifecycle in headless Chrome CDP (`verified_natal_video_fullscreen.png`, `verified_natal_popup_tall.png`, `clean_ask_popup_tall.png`). `npm run validate` passes with 14 roles, 11 gates, 11 task packets.
+
+## 2026-11-30 — Local Auth recovery UI fixed after browser retest
+
+- **Root cause fixed.** `healthclues-mobile/src/services/api.ts` previously returned the baked HTTPS Supabase URL before checking the local browser origin. On `127.0.0.1`, recovery requests therefore bypassed the `8081` proxy and the UI reported an error despite the local mail service receiving the message.
+- **Browser evidence PASS.** Fresh browser test at `http://127.0.0.1:8081/login` with `hongquan0508@gmail.com` now shows the Vietnamese success banner. The request reaches `/auth/v1/recover` on `8081`, returns HTTP 200, and the newest Mailpit message redirects to `http://127.0.0.1:8081/login`.
+- **Release boundary.** This verifies the local preview recovery request and redirect only; no production Supabase or password update was touched.
+
+## 2026-11-30 — Local Auth recovery redirect fixed for 8081 preview
+
+- **Recovery redirect PASS.** `healthclues-mobile/src/services/auth.ts` now sends GoTrue `redirect_to` as the recovery query parameter, and `serve_dist_8081.mjs` normalizes recovery requests to the current preview `/login` so stale bundles cannot fall back to the old 3D-office port 3000.
+- **Runtime evidence.** After rebuilding `healthclues-mobile/.tmp/skystory-vi-export`, `/login` returns HTTP 200, recovery through 8081 returns HTTP 200, and the newest Mailpit message points to `http://127.0.0.1:8081/login`. Older messages with port 3000 are stale and must not be reused.
+
+## 2026-11-30 — TSK-0011 · Vietnamese playback made locale-exclusive
+
+- **Fix PASS locally.** The two Vietnamese renditions were rebuilt and replaced after the earlier output still contained the centered English source voice. `vi` now uses one clean Vietnamese rendition only; `en` continues to use the unchanged supplied English media. No player path mixes both locale voice URLs.
+- **Media/DB evidence.** Dream `vi.mp4` is 5,647.60s and Sleepy `vi.mp4` is 18,000.00s; both are H.264/AAC. The local SQL seed byte sizes and SHA-256 values were updated for the four replaced Vietnamese files. The supplied English files were not modified.
+- **Pipeline rule updated.** `SkyStory/SKYSTORY_MASTER_RULES.md` and `SkyStory/ARCHITECTURE.md` now require future locale voice renditions to use a clean, newly created music/ambient bed plus the new locale voice. Source audio with another language must be muted/removed for that rendition; no channel subtraction or partial ducking is a production-quality fallback. Existing files were intentionally not rerendered in this documentation-only update.
+- **Release boundary.** Local 8081 preview only; rights review, VPS/CDN, native device playback and production publication remain pending.
+
+## 2026-11-29 — TSK-0011 · Second SkyStory local package
+
+- **Story package added.** `SkyStory/content/stories/a-dream-inside-a-dream/` now contains `story.json`, a generated cover/poster, the supplied `audio.m4a`, and a one-chapter `video.mp4` (about 94m10s). The package stays `draft` with `rightsStatus: pending_review`.
+- **DB/API integration PASS.** `SkyStory/db/seed-local-a-dream-inside-a-dream.sql` registers the second story in the local `local-skystory` catalog. The 8081 loader now reads all active stories from the local DB and maps story-scoped media keys; catalog returns 2 stories, and both stories pass detail/playback/media checks.
+- **Regression PASS.** The new cover/poster return HTTP 200, the new video returns HTTP 206 for Range requests, and the original story still passes detail/playback/cover/video Range checks. Focused SkyStory tests remain 21/21 and server syntax check passes.
+- **QA boundary.** API/media QA passed. UI QA confirmed bundle/API wiring but could not directly control the browser in its environment, so browser visual verification remains unclaimed. Local preview is available at `http://127.0.0.1:8081/world`; production/VPS publication still requires rights review, approved HTTPS media, and native acceptance.
+
+## 2026-11-29 — TSK-0011 · SkyStory DB-backed local preview + Khu vườn default acceptance
+
+- **Local DB integration PASS.** Owner Demo Supabase now contains the idempotent local-only seed `SkyStory/db/seed-local-sleepy-journey.sql`: catalog `local-skystory`, story `sleepy-journey-world-above`, one published chapter, cover/poster and local-preview MP4 media. `healthclues-mobile/serve_dist_8081.mjs` reads the active published views from the local PostgreSQL container at request time and maps storage keys to loopback media URLs; it does not call VPS.
+- **Khu vườn entry PASS.** `healthclues-mobile/app/index.tsx` and authenticated entry redirects now use `/(game)/home`; localhost preview selects the existing preview gateway so `/` renders Khu vườn directly instead of waiting on the optional API proxy. World remains available as the Thế Giới tab.
+- **Preview persistence PASS.** `healthclues-mobile/src/modules/herb-garden/mockGateway.ts` persists the preview-only garden snapshot in AsyncStorage. QA rework passed gieo → Preview +30 giây → thu hoạch → đóng trà → reload, retaining hạt/lá/Xu/EXP and thành phẩm. Production gateway and shared server ledger are unchanged.
+- **Acceptance evidence PASS.** QA agents passed DB/API (catalog/detail/playback, cover/poster 200, video Range 206), visual (hard reload `/` → Khu vườn, six beds, non-overflowing bag) and functional rework (state persistence and tea product). Focused SkyStory tests: 21/21; server syntax check PASS; Expo Web export PASS at `healthclues-mobile/.tmp/skystory-db-export`.
+- **Release boundary unchanged.** This is local Owner Demo/loopback evidence. The supplied story remains `draft` with `rightsStatus: pending_review`; HTTPS media origin, rights review, native device acceptance and staging/VPS verification are still required before production release. One web-only `useNativeDriver` warning remains non-blocking.
+
+## 2026-11-29 — TSK-0011 · SkyStory local runtime retest
+
+- **Local Owner Demo flow PASS through playback admission.** A local QA account authenticated through the preview proxy, then World → Nhà Kiến Thức → Sky Stories opened Lumi welcome, loaded the DB-backed catalog, opened story/chapter detail, and received HTTP 200 from preferences, catalog, detail, progress and playback. A checkpoint write/readback and idempotent retry also passed in the Functional QA lane. This is isolated local evidence, not staging or production acceptance.
+- **Preview harness fixed.** `healthclues-mobile/serve_dist_8081.mjs` now proxies `/auth/v1/*` to the isolated Supabase Auth service and forwards `apikey`/client headers; `/api/healthclues/*` continues to proxy to the isolated API. This fixes the previous JSON parse failure caused by Expo Web resolving Auth to the current origin.
+- **Remaining BLOCK.** The local catalog uses signed URLs with a placeholder media origin, so actual video bytes, Range/CORS, signed-URL renewal, device/native layout and VPS/CDN acceptance remain unverified. Release/native lanes remain BLOCK until approved HTTPS media and a staging/device run exist. No production was touched or deployed.
+
+## 2026-11-29 — TSK-0011 · SkyStory Release preflight retest
+
+- **Web PASS preflight, release BLOCK.** Cây 164 tệp rehash khớp 28/11. Preview phục vụ đúng entry, Auth health 200, catalog v1 vô danh 401 và v2 404. Staging Auth/playback còn thiếu hai phiên QA và story published. Native chưa có gói/thiết bị. [Retest và manifest](GameStudio/reports/TSK-0011-2026-11-29-release-preflight.md)
+
+## 2026-11-28 — TSK-0011 · SkyStory Release preflight
+
+- **Web build PASS, phát hành BLOCK.** Expo Web loopback mới có 164 tệp định danh và qua quét demo/secret theo mẫu. Android chưa tạo APK do JVM thiếu bộ nhớ; iOS thiếu Xcode. Flag-off World → Body Science đã qua kiểm tra source. API staging, HTTPS media, Auth hai owner, native và rollback runtime còn thiếu. [Release preflight](GameStudio/reports/TSK-0011-2026-11-28-release-preflight.md)
+
+## 2026-11-28 — TSK-0011 · SkyStory Backend/API checkpoint
+
+- **QA workspace retest.** Repository/domain/backend contract 20/20, mobile/backend TypeScript và flag regression qua. Runtime vẫn BLOCK vì API QA `3367` từ chối kết nối và chưa có manifest staging, media/Auth hai owner hoặc thiết bị. [Báo cáo SKY-01–06](GameStudio/reports/TSK-0011-2026-11-28-qa-no-staging-retest.md)
+- **Auth/Security retest · release BLOCK.** Adapter đã dùng active views và RPC service-only. 6/6 test hợp đồng qua. Còn hạn dùng vé, xử lý phiên cũ và phản hồi trạng thái xóa sai dạng, cùng bằng chứng Auth/CDN trên staging. [Verdict sau rework](GameStudio/reports/TSK-0011-2026-11-28-auth-api-retest.md)
+
+- Catalog, chapter, playback và progress handlers đã vào source. Adapter dùng các view catalog active chỉ cấp cho service role, kiểm tra namespace media theo story/release và gọi RPC owner qua server role. TypeScript tập trung và 6/6 HTTP contract test đạt. Smoke Next cô lập port 3367 sau khi cấu hình đúng project trả anonymous 401 JSON và API v2 404 JSON.
+- Nghiệm thu Auth hai phiên, CAS/purge, publish động và media HTTPS còn BLOCK. DB chưa cấp ba RPC và publication writer, staging chưa có gateway/media đã duyệt và hai session QA. Mobile preferences cần API/DB riêng trước khi bật flow đầy đủ. [Bằng chứng Backend/API](GameStudio/reports/TSK-0011-2026-11-28-backend-api.md)
+
+## 2026-11-28 — TSK-0011 · SkyStory Mobile Frontend checkpoint
+
+Standalone SkyStory now has a session-bound API adapter and one flag-gated World 2.5D Knowledge entry. Typecheck and three focused tests passed. Authenticated API/CDN playback, approved art and native acceptance remain blocked on staging. See [the frontend checkpoint](SkyStory/MOBILE_FRONTEND_CHECKPOINT.md).
+
+## 2026-11-28 — Audio mute hardening
+
+- Native BGM startup is generation-guarded so a late async load cannot restart after mute.
+- The shared mute event also stops the independent soundscape mixer.
+- TypeScript and the rebuilt web export pass.
+
+## 2026-11-28 — SkyStory · phase 1 design
+
+- **DB/Data rework · DB RPC PASS, staging BLOCK.** Ba migration chạy trong giao dịch rollback trên PostgreSQL Owner Demo. RPC service-only đã qua readback với hai owner QA, retry/CAS, purge thật và chặn vé trước purge. Adapter dùng `active_catalogs`. Chờ media staging có quyền, hạn dùng/ràng buộc session của vé và readback qua hai phiên Auth. [Bằng chứng DB/Data](GameStudio/reports/TSK-0011-2026-11-28-db-data.md)
+
+- **Game Logic TSK-0011.** Đã triển khai domain rules trong `SkyStory/domain` cho mốc nghe theo chapter, resume/replay, seek, CAS/retry, đổi timeline và fallback locale/track. 7/7 domain test và TypeScript strict PASS. Chờ tích hợp player/API/DB và xác minh Auth, media HTTPS và thiết bị trên staging. [Hợp đồng Game Logic và bằng chứng](GameStudio/reports/TSK-0011-2026-11-28-game-logic.md).
+
+- **QA đã chuẩn bị ma trận SKY-01–06.** Chưa chạy runtime. Chờ khóa World entry, VPS/CDN staging, nội dung được duyệt, Auth/API/DB, ứng viên và thiết bị native để nghiệm thu. [Ma trận QA](GameStudio/reports/TSK-0011-2026-11-28-qa-acceptance-matrix.md)
+- Đã ghi hợp đồng đa ngôn ngữ cho manifest/ingestion, catalog/chapter/progress, URL ký, Nhà Kiến Thức và lifecycle BGM. Pha này là thiết kế. Staging VPS, story QA có quyền sử dụng và spike player Expo SDK 52 còn chờ để bắt đầu xác minh tích hợp. [Architecture checkpoint](SkyStory/ARCHITECTURE.md)
+- **Auth/Security · API BLOCK, Rework.** Route và migration SkyStory đã có, nhưng adapter đọc bảng catalog bị khóa và migration progress chưa tạo RPC service-only hoặc tích hợp CAS/purge. 6/6 test hợp đồng qua. Smoke trên 3367 trả `404` thay vì `401`, chưa xác minh được ứng viên runtime bật SkyStory. [Verdict và tiêu chí retest](GameStudio/reports/TSK-0011-2026-11-28-auth-api-verdict.md)
+
+## 2026-11-27 — Nongtrai · Túi làm vườn
+
+- **Visual polish qua kiểm tra Frontend.** Hạt giống và Nguyên liệu dùng sprite theo ID, với biểu tượng trung tính cho cây chưa có hình. Tab đang chọn dùng nền teal. Chromium ở 390×844 và 844×390 qua đổi tab, đóng gói và bán. Harness riêng xác minh tọa độ crop cả tám ô. [Bằng chứng visual polish](GameStudio/reports/NONGTRAI-2026-11-27-herb-icon-polish.md).
+
+- **Preview Web rework đã qua Chromium 390×844 và 844×390.** Farm đóng chỉ có HUD, ảnh v2, sáu vùng chạm trong suốt và nút Túi làm vườn. Hạt giống mở mua/trồng. Nguyên liệu đóng gói 5 lá cùng loại thành 1 túi. Thành phẩm hiển thị và bán túi đã đóng. Test 13/13, smoke và typecheck qua. Browser dùng bundle audit của screen và gateway preview hiện hữu vì dependency Expo trong thư mục prototype chưa đủ cho export trực tiếp. [Bàn giao Nongtrai](GameStudio/reports/NONGTRAI-2026-11-27-garden-bag-frontend.md).
+
+## 2026-11-26 — TSK-0009 · World 2.5D Mobile Integration PASS
+
+- **Tích hợp hoàn tất World 2.5D vào app mobile (`healthclues-mobile`).** Màn hình `app/(game)/world.tsx` đã được thay thế sạch sẽ bằng component thuần React Native `World25DCanvas` (ZERO WebView / ZERO iframe).
+- **Bảo toàn 100% hệ thống Modal & Điều hướng hiện có:**
+  - Chạm địa danh `Thảo mộc` hoặc nút `Vào khám phá ▶` $\rightarrow$ Mở `HerbalGardenModal` (`Nhà Thảo Mộc`).
+  - Chạm địa danh `Âm thanh` $\rightarrow$ Mở `SoundGardenModal` (`Nhà Âm Thanh`).
+  - Chạm địa danh `Thiền` $\rightarrow$ Mở `ZenBreathModal`.
+  - Chạm địa danh `Kiến thức` $\rightarrow$ Mở `BodyScienceLibraryModal`.
+  - Chạm địa danh `Nhiệm vụ` $\rightarrow$ Điều hướng `/(game)/daily-care`.
+  - Chạm địa danh `Về làng` $\rightarrow$ Mở `PostTourRoadmapModal` / điều hướng `/(game)/home`.
+  - Menu RPG 6 nút: `Túi đồ` (`/inventory`), `Hành trình` (`/journey`), `Nhiệm vụ` (`/daily-care`), `Phá án` (`DetectiveWebViewModal`), `Tài khoản` (`/profile`), `Home` (`/home`).
+- **Giao diện chuẩn Mobile 100% Full-bleed:** Menu dưới ẩn hoàn toàn theo mặc định, toàn bộ màn hình là khung cảnh game 2.5D; chạm nút mũi tên `ᐱ` để trượt mở menu 6 thẻ fantasy viền vàng chạm khắc.
+- **Dijkstra & Tọa độ chính xác:** T1 (`0.465, 0.418`) và T2 (`0.520, 0.368`) ôm trọn đường đá uốn lượn; vùng tự do sân chính `PLAZA_BOUNDS` bao trọn thềm đá quảng trường.
+- **Nghiệm thu độc lập:** Subagent Browser QA đã kiểm thử trực tiếp trên viewport mobile `390x844` tại server Expo Web, xác nhận PASS toàn bộ luồng hiển thị, menu, di chuyển nhân vật và mở/đóng modal.
+
+## 2026-11-25 — TSK-0008 · World 2.5D waypoint
+
+- **Frontend rework sẵn sàng cho retest.** Bản Web `6a4fefc4…dcdcc8` qua Chromium ở 390×844, 844×390 và 360×640. Nhãn nằm hai bên ảnh khi màn ngang đủ rộng, Kiến thức và Về làng cách nhau 8 px tại 360×640, Debug cao 44 px và các waypoint có vùng hiển thị riêng. Nền và tuyến giữ nguyên. [Bàn giao rework](GameStudio/reports/TSK-0008/frontend-label-rework-handoff.md).
+
+- **QA chính thức BLOCK, trả Rework.** Functional Web qua trên tree `aca490b7…0251e`. Visual cùng hash xác nhận GLB và waypoint Debug lấn nhãn Về làng ở landscape, hai hitbox chồng ở 360×640. Tech Lead yêu cầu cập nhật README/checklist và khóa typecheck. Native BLOCK riêng vì không có thiết bị/AVD. [Phán quyết QA](GameStudio/reports/TSK-0008/2026-11-25-qa-manager-verdict.md).
+- **Frontend sẵn sàng cho review.** Prototype `word25d` giữ nguyên ảnh nền, hiển thị một nhân vật GLB trên Web hoặc sprite dự phòng và bỏ lớp che khỏi giao diện. Chromium touch qua ba viewport, trace đủ bảy đoạn từ `wp-01` tới `wp-08`, kể cả đổi kích thước giữa đường. Scene landscape giữ toàn ảnh và nút Âm thanh trong khung. Expo Web tree `aca490b7…0251e`. Chờ QA độc lập và kiểm tra trên thiết bị native. [Bàn giao TSK-0008](GameStudio/reports/TSK-0008/2026-11-25-frontend-handoff.md).
+
+## 2026-11-25 — TSK-0001 Rework · QA readiness
+
+- **Release audit v2 · BLOCK.** Hai manifest Frontend và QA khác hash riêng nhưng trỏ cùng Expo tree 95 tệp, backend World 12 file và bảy migration. QA PASS tour và puzzle rework trên Expo Web cô lập. Probe entry v2 qua proxy vẫn 404. Thiếu direct browser Auth, legacy readback, ca request cũ sau purge commit, native và recovery sau cutover. [Release audit v2](GameStudio/reports/TSK-0006-2026-11-25-release-audit-rework-v2.md).
+
+- **Tour replay và Case 002 landscape đã qua Chromium trên bản sửa.** Bản đối chứng mở lại tour ở 8/8 và hotspot điện thoại bị chặn. Bản mới mở lại 1/8, một chạm lên 2/8 và ví giữ 0 Xu. Case 002 thu đủ sáu manh mối ở 390×844 và 844×390, giải án và đọc lại ba nhóm puzzle từ phiên Auth độc lập. Case 001 landscape qua hồi quy. Manifest `1e397e65…629a2` chờ QA độc lập và native. [Bàn giao và bằng chứng](GameStudio/reports/TSK-0006-2026-11-25-navigation-fix-handoff.md).
+
+- **QA manifest rework v2 `fdeacd65…b6dd`.** Tour Continue 1/8 đi đủ 8 bước, replay sau hoàn tất trở về 1/8, ví giữ 0 Xu. Case 001/002 qua cả hai viewport, gồm timeline và phiên Auth thứ hai đọc đúng puzzle. Reward/replay, owner isolation và purge đồng thời qua API/DB. Còn native, legacy, request cũ sau purge commit và xác minh delivery/Auth browser trực tiếp. [QA tích hợp v2](GameStudio/reports/TSK-0006-2026-11-25-qa-integrated-rework-v2.md)
+- **QA sau phục hồi Owner Demo.** Continue qua đủ 8 bước và tour giữ ví 0 Xu trong lượt hoàn tất, nhưng một lần lặp timeout khi mở replay. Case 001 qua portrait/landscape, Case 002 qua portrait gồm timeline và readback, còn landscape timeout khi thu manh mối. Concurrent/replay `0/0`, owner isolation và hai thứ tự purge qua API/DB. Legacy, request cũ sau purge commit, native và ổn định web còn mở. [Retest QA](GameStudio/reports/TSK-0006-2026-11-25-qa-owner-demo-retest.md)
+- World API đã được bổ sung vào runtime test và qua HTTP 401 khi chưa đăng nhập. Auth Owner Demo và Mailpit timeout. QA chưa có manifest mới để chạy Continue 1/8, tour, puzzle, reward/replay, readback và purge. Native vẫn BLOCK riêng. [QA readiness](GameStudio/reports/TSK-0006-2026-11-25-qa-rework-readiness.md)
+
+## 2026-11-25 — TSK-0006 · Tái hiện timeout Tour và Giải Mã
+
+- **BLOCK tại Auth Owner Demo.** Proxy test-only `3317` trả đúng Expo entry của manifest `e8817a23…176bfb` và campaign ẩn danh trả `401`. Hai nhánh chẩn đoán dừng ở `54321/auth/v1/health` với `ECONNREFUSED` trước khi vào browser. TypeScript, hai contract và quét lại 95 tệp đều qua. Chưa xác định regression UI. [Báo cáo rework](GameStudio/reports/TSK-0006-2026-11-25-navigation-rework.md).
+
+## 2026-11-24 — TSK-0001 Rework · Giải Mã mobile
+
+- **QA sau khôi phục proxy `3317`.** Manifest `e8817a23…76bfb` qua Auth/onboarding, skip và mở lại tour với ví 0 Xu. Hoàn tất tour và vào Giải Mã vẫn timeout trong browser. Reward/replay, owner readback và hai thứ tự purge PASS qua proxy của đúng manifest. Native vẫn BLOCK riêng. [Retest QA](GameStudio/reports/TSK-0006-2026-11-24-qa-restored-proxy-retest.md)
+- **TSK-0006 release rework · BLOCK.** Retest trên đúng manifest xác nhận proxy tạm, Auth thật, World và ví 0 Xu sau skip. Replay vẫn timeout trước puzzle UI. Rollback transaction trên Owner Demo đã khôi phục baseline 7 progress, 7 XP ledger và 1.915 Xu. Recovery sau cutover có commit, QA PASS và native PASS vẫn thiếu. [Release rework retest](GameStudio/reports/TSK-0006-2026-11-24-release-rework-retest.md).
+
+- **QA tích hợp cuối BLOCK.** Expo bundle mới qua proxy QA tạm, đăng nhập thật và vào World; ví owner mới giữ 0 Xu sau skip. Replay timeout trước puzzle UI. Reward, owner readback và hai thứ tự purge PASS qua API/DB của manifest. Legacy, request cũ sau purge commit và native vẫn mở. [Verdict trên manifest](GameStudio/reports/TSK-0006-2026-11-24-final-integration-qa.md)
+- **TSK-0006 final release audit · BLOCK.** Expo Web mới sau cleanup đã được đối chiếu đủ 95 tệp và ghép với API/DB cô lập vào manifest SHA-256 `e8817a23ab4b60f31e5958177840a7edfe23bc20b9bd23dcfffdce49db176bfb`. Quét demo/secret theo mẫu qua. Proxy QA `3317` vẫn refused khi chốt, chưa có QA Manager PASS cùng hash hoặc native PASS. Recovery sau cutover vẫn mở. [Final release audit](GameStudio/reports/TSK-0006-2026-11-24-final-release-audit.md).
+
+- **TSK-0006 Expo Web sau cleanup đã xuất và định danh.** Cây 95 tệp có SHA-256 `f7c547f68e72c9156b5a4be2d8a50cddcd1a0a3b3a5d79e4ee25ad9fd01161b2`. Quét bundle không còn caller cộng 50 Xu hoặc nhãn thưởng tour. Proxy QA `3317` từ chối kết nối tại lần kiểm tra này. Còn chờ runtime QA có xác thực và manifest tích hợp với backend, migration ledger và các gói native. [Bàn giao Expo Web](GameStudio/reports/TSK-0006-2026-11-24-final-expo-web-handoff.md).
+
+- **TSK-0006 chốt audit · BLOCK.** Cleanup tour 0 Xu đã vào source. Inventory chưa có export tích hợp sau cleanup gắn với hash backend và migration ledger, gói native hoặc QA PASS trên cùng artifact. Export checkpoint vòng 2 vẫn là bản web mới nhất được định danh trong audit. [Báo cáo chốt release](GameStudio/reports/TSK-0006-2026-11-24-release-audit-closeout.md).
+
+- **TSK-0006 release audit.** Đã lập manifest SHA-256 cho đúng Expo Web checkpoint QA và đối chiếu riêng sáu source file backend cùng bảy migration. Quét demo/secret theo mẫu qua trong phạm vi đã ghi. Ứng viên tích hợp sau cleanup tour 0 Xu, bằng chứng recovery sau cutover, QA PASS cùng manifest và native PASS vẫn thiếu. TSK-0006 giữ **Blocked**. [Release candidate audit](GameStudio/reports/TSK-0006-2026-11-24-release-candidate-audit.md).
+
+- **TSK-0003 Mobile Frontend sẵn sàng cho Review.** Working tree đã bỏ cả hai lệnh cộng 50 Xu và nhãn thưởng tân thủ VI/EN. Các đường hoàn tất, bỏ qua, xem lại, về làng và nhận chìa khóa qua kiểm tra contract. TypeScript và hai contract qua. Expo web/native và đối chiếu ví có xác thực vẫn chờ QA trên ứng viên tích hợp. [Handoff Mobile Frontend](GameStudio/reports/TSK-0003-2026-11-24-mobile-tour-reward-handoff.md)
+- **QA TSK-0002/0003/0006 BLOCK tại lần kiểm tra ứng viên trước đó.** Chưa có manifest ứng viên mới, proxy `3317` từ chối kết nối và thiếu môi trường native. [Verdict ứng viên](GameStudio/reports/TSK-0002-0003-0006-2026-11-24-qa-candidate-verdict.md)
+- **QA chéo TSK-0003.** API rework `3429` chạy lại. QA độc lập xác nhận chặn credit, reward/replay đúng một lần, owner readback và cả hai thứ tự giữ khóa purge trên DB cô lập. Lane vẫn **BLOCK** ở thưởng tour, detective legacy, request solve cũ đến RPC sau purge, ứng viên tích hợp và native. [Báo cáo QA](GameStudio/reports/TSK-0003-2026-11-24-qa-cross-review.md)
+- **QA ứng viên tích hợp BLOCK.** Proxy `3317` và API rework `3429` trả `ECONNREFUSED`. TSK-0002 chờ kiểm tra Sổ/Sổ Tay và `puzzleStates` trên ứng viên duy nhất. TSK-0003 chờ reward, owner readback, replay và purge trên ứng viên đó, gồm cả hai thứ tự khóa solve/purge. Native tiếp tục BLOCK. [Báo cáo QA gate](GameStudio/reports/TSK-0002-0003-2026-11-24-qa-integrated-gate.md)
+- **QA vòng 2.** TSK-0002 qua source/contract và gửi/đọc lại hai nhóm `puzzleStates` qua API/DB có xác thực. Còn nghiệm thu thao tác trên Expo ứng viên mới. TSK-0003 purge qua runtime độc lập với solve thật, xóa progress/XP/ví và giữ Auth. Lane TSK-0003 còn chặn ở thưởng tour 50 Xu và đọc lại detective legacy. Release vẫn **BLOCK**, gồm kiểm thử native và xác nhận artifact. [Báo cáo QA vòng 2](GameStudio/reports/TSK-0002-0003-2026-11-24-qa-retest.md)
+- **Release audit vòng 2.** Expo Web sau rework xuất thành công và qua quét demo/secret theo mẫu. Hash web và route ví khác bản QA vòng trước. DB/Data đã xác minh migration, purge commit giữ Auth và rollback transaction trên Owner Demo cô lập. Tech Lead vòng 2 giữ TSK-0003 ở Rework vì thưởng tour, ranh giới solve/purge và readback legacy. TSK-0001/0006 vẫn **BLOCK**. Cần QA Manager PASS cho đúng manifest ứng viên tích hợp, có bằng chứng native, và Release Engineer xác nhận migration, artifact cùng diễn tập recovery sau cutover. [Release audit vòng 2](GameStudio/reports/TSK-0007-TSK-0006-2026-11-24-release-audit-round-2.md).
+
+- **TSK-0002 đã sửa ở source.** Case 001 và 002 đi qua bảng suy luận từ Hiện trường hoặc Sổ. Trả lời đủ từng thử thách sẽ mở bảng kết luận. Sổ Manh Mối và Sổ Tay Y Khoa giữ lựa chọn khi quay về bảng suy luận. Kiểm tra tương tác component với catalog Case 001–003, TypeScript và contract đã qua. Vẫn chờ QA độc lập trên Expo candidate mới và đọc lại `puzzleStates` sau solve có xác thực. [Bằng chứng triển khai](GameStudio/reports/TSK-0002-2026-11-24-puzzle-rework.md).
+
+- **Release audit TSK-0006/0007.** Expo Web export mới với cấu hình QA cô lập khớp SHA-256 toàn bộ 95 file của artifact QA TSK-0007 và bản tích hợp TSK-0006 `web-local`. Quét demo/secret trong các export QA qua. QA PASS của TSK-0007 áp dụng cho web/API/DB cô lập. TSK-0006 và publish vẫn **BLOCK** trong khi chờ QA tích hợp, xác minh native và artifact phát hành. [Release audit](GameStudio/reports/TSK-0007-TSK-0006-2026-11-24-release-audit.md).
+
+- Rà soát QA độc lập xác nhận **TSK-0004 PASS** cho export Expo Web và **TSK-0007 PASS** cho Web/API/PostgreSQL cô lập. **TSK-0002 BLOCK** ở tiêu chí giữ puzzle vì Case 001 và 002 có cấu hình kết luận đi thẳng qua bảng kết luận, bỏ qua màn chọn đáp án puzzle. Quay từ Sổ giữ manh mối, đổi kết luận buộc đánh giá lại và solve retry đã qua trên Chromium. TSK-0001 còn phải xử lý puzzle, kiểm tra xoay native và xác nhận artifact. [Báo cáo QA](GameStudio/reports/TSK-0002-0004-0007-2026-11-24-qa-review.md)
+- Source mobile của TSK-0002/0003/0004/0005 đã được tích hợp trong bản export kiểm thử. Luồng Sổ giữ trạng thái tại hiện trường. Đổi kết luận buộc kiểm tra lại. Lỗi lưu có thể thử lại tại chỗ, còn màn hoàn thành lấy kết quả và phần thưởng từ server. Adapter dùng cùng API có xác thực trên iOS, Android và web. Đã gỡ luồng đăng nhập demo khỏi UI.
+- TypeScript mobile, hai contract test và web deduction test qua. Expo Web export có fingerprint `entry-44d72d63359eb2b608247cd5c336733d.js`. Expo config ghi nhận hướng ngang và dọc cho iPhone, MainActivity Android ở `unspecified`, còn stack khóa portrait ngoài modal. Xác nhận thiết bị native và luồng solve/reload qua DB là các gate riêng.
+- Theo dõi verdict và bằng chứng QA tại [GameStudio Board](GameStudio/BOARD.md). Supabase Owner Demo tại loopback đã qua preflight. Không dùng production cho thử nghiệm.
+- TSK-0007 **QA PASS** trên Supabase cô lập. Ví theo owner được khởi tạo ở lần cấp Xu đầu tiên và không ghi hồ sơ sức khỏe/consent. Chromium xác nhận tài khoản mới onboarding, solve, retry, replay, reload ở 390×844 và phục hồi manh mối/số dư trong phiên 844×390. Solve đồng thời và đọc chéo owner đã được kiểm tra. Release TSK-0001 vẫn **BLOCK** vì chưa có kiểm tra native và xác nhận của Release Engineer. [Báo cáo TSK-0007](GameStudio/reports/TSK-0007-2026-11-24-integration.md).
+
+## 2026-11-25 — Chuẩn hoá đa ngôn ngữ sâu (Song ngữ Anh - Việt) cho Game Phá Án (Gametrinhtham), Làng Nổi 3D, Roadmap Modal & HUD Mobile
+**Status: 100% HOÀN TẤT & ĐỒNG BỘ TOÀN DIỆN, PASSED TYPESCRIPT STRICT TYPE CHECKS (`word3d` & `healthclues-mobile`).**
+
+- **1. Yêu cầu & Hiện trạng kiểm tra:**
+  - Người dùng yêu cầu đồng bộ ngôn ngữ toàn diện cho toàn bộ ứng dụng, đặc biệt là phân hệ **Game Phá Án (Gametrinhtham / MobileDetectiveGame)** khi chuyển đổi giữa Tiếng Việt và Tiếng Anh (`locale === 'en'`).
+  - Khảo sát & phát hiện các điểm rò rỉ ngôn ngữ (language leakage) còn sót lại:
+    * **Soi vật chứng chi tiết (`inspectDetail` & `detailHotspots`):** Trước đây khi soi chi tiết phụ tại hiện trường, `detail.title` và `detail.observation` ghi đè tiếng Việt lên vật chứng; nút bấm vùng chi tiết không dịch theo tên manh mối tiếng Anh.
+    * **Thử thách suy luận (`puzzles`):** Tiêu đề thử thách (`Thử Thách A: Lật Tẩy Mâu Thuẫn...`, `Thử Thách B: Tái Dựng Dòng Thời Gian...`) và hướng dẫn thao tác chưa có dictionary tiếng Anh.
+    * **Đáp án & Bẫy suy luận (`contradictionReasonOptions` & `factors`):** Các phương án đối chất mâu thuẫn thời gian dùng máy, tái dựng mốc thời gian bệnh học gout cấp và ma trận đa yếu tố hiển thị tiếng Việt thô từ payload.
+    * **Sổ Tay Y Khoa Vụ Án Cổ Vai Gáy (`case-cervical-007`):** Thiếu 6 mục tra cứu Sổ Tay Y Khoa tiếng Anh (`hb-pillow-height`, `hb-tech-neck`, `hb-ulnar-nerve`, `hb-bed-screen`, `hb-mai-ac-misconception`, `hb-mai-healthy-lunch`).
+    * **Lỗi biến cục bộ `HerbalGardenModal.tsx`:** Trùng lặp khai báo `herbLabel` gây lỗi biên dịch TypeScript.
+
+- **2. Các giải pháp kỹ thuật đã hoàn thành:**
+  - **Game Phá Án (`MobileDetectiveGame.tsx`):**
+    * Bổ sung từ điển `englishPuzzleCopy`: Dịch toàn bộ tiêu đề và hướng dẫn cho tất cả các dạng thử thách suy luận (Contradiction Buster, Timeline Reconstruction, Multi-Factor Synthesis).
+    * Bổ sung từ điển `englishPuzzleReasonCopy`: Dịch 100% các đáp án đối chất mâu thuẫn, chuỗi nhân quả và bẫy ngụy biện của Case 001 và Case 002.
+    * Bổ sung đầy đủ 6 mục Sổ Tay Y Khoa cho Case 007 (`englishHandbookCopy`): Chuẩn hóa nguyên lý khoa học, thông số tải trọng cột sống (lên tới 22kg khi cúi 45°), hội chứng chèn ép thần kinh trụ (cạnh bàn cứng) và đính chính các hiểu lầm về máy lạnh/thịt gà.
+    * Chuẩn hóa `localizeClue`: Đồng bộ cả `inspectionTitle` và `inspectMessage` sang tiếng Anh khi soi vật chứng.
+    * Chuẩn hóa `inspectDetail` và danh sách nút `detailHotspots`: Tự động tra cứu tên vật chứng tiếng Anh thay thế cho chuỗi tiếng Việt.
+    * Bản địa hóa thông báo lỗi tải hồ sơ (`Could not load investigation data.`).
+  - **Sửa lỗi cú pháp module Thảo Mộc (`HerbalGardenModal.tsx`):**
+    * Loại bỏ biến khai báo trùng `herbLabel`, đảm bảo toàn bộ project mobile compile sạch.
+  - **Làng Nổi 3D (`word3d`):**
+    * Đồng bộ `lang=${language}` từ mobile vào URL iframe (`http://localhost:5173/?mode=player&lang=${language}`).
+    * Bản địa hóa thanh điều khiển dưới đáy, lời thoại Lumi Companion, thẻ điểm đến SmartLandmarkOverlay và mô tả công trình (`descriptionEn`).
+  - **Roadmap Modal (`PostTourRoadmapModal.tsx`):**
+    * 100% bản địa hóa AI Advisor, danh mục thói quen, lý do khoa học, nút thêm thói quen và nút lưu lộ trình.
+
+- **3. Kết quả kiểm tra & Trạng thái dịch vụ (Verification):**
+  - `npx tsc --noEmit` tại `healthclues-mobile`: **0 errors (PASS)**.
+  - `npx tsc --noEmit` tại `word3d`: **0 errors (PASS)**.
+  - Hệ thống 3 cổng dịch vụ nền tảng:
+    * Cổng `8081` (healthclues-mobile): **LISTENING**
+    * Cổng `5173` (word3d): **LISTENING**
+    * Cổng `3355` (Dao3D): **LISTENING**
+
+---
+
 ## 2026-11-24 — Sửa lỗi tích hợp Làng Nổi 3D vào giao diện ứng dụng chính & Căn chỉnh cổng dịch vụ
 **Status: 100% HOÀN THIỆN, PASSED BROWSER VERIFICATION (CDP SCREENSHOT `lang_noi_3d_verified.png`) & ALIGNED PORTS.**
 
@@ -6280,3 +6503,232 @@ One real server-side Gemini Advisor invocation was made against the isolated loc
 - Fresh Expo web export PASS to `healthclues-mobile/dist-mobile-runtime-retest-20261124` (3,204 modules, 5.54 MB bundle).
 - Release remains BLOCKED for authenticated campaign → solve → reload/cross-device proof: local Supabase `54321` refuses connections and Docker Linux engine is unavailable. No mock or fallback was used to claim runtime PASS.
 
+## 2026-11-24 — Detective evidence-area and cross-reference UX round 32
+
+- Fixed the Case 007 player evidence model: the scene now reports `6 areas · 11 clues`; each visible area can expose nested detail clues, so six clickable regions are no longer mistaken for eleven independent hotspots.
+- Enlarged invisible hotspot hit targets to 78px and mapped them to the contained artwork bounds, keeping edge clues reachable on mobile while preserving hidden-until-touched feedback and green saved checks.
+- Added a Medical Guide action to every conclusion candidate and kept Journal/Medical Guide access available from the scene and notebook. Added English labels for Case 007 clue names.
+- Fresh export `healthclues-mobile/dist-mobile-web-ux-round32` is served at `http://127.0.0.1:8100/world`. Independent Chromium completed the real Case 001 flow and clicked a per-candidate Medical Guide action; Case 007 smoke reached the correct `6 areas · 11 clues` state and verified six enlarged regions. Native Cốc Cốc Computer Use was blocked by Windows URL-policy enforcement. No production deploy, commit or production data was touched.
+
+## 2026-11-24 — Local export connectivity recovery round 33
+
+- Fixed the local QA export's `Failed to fetch` path by serving the mobile API fixture through the same `8100` origin and exporting with `EXPO_PUBLIC_API_URL=http://127.0.0.1:8100`; no production environment value was changed.
+- `dataAdapter.normalizeScene` now preserves nested `detailHotspots`, so the player can actually reach the extra Case 007 clue records instead of silently dropping them during API normalization.
+- Fresh export `healthclues-mobile/dist-mobile-web-ux-round33` is live at `http://127.0.0.1:8100/world`; HTTP checks returned 200 for the player, campaign API and World 3D. Independent Chromium completed Case 001 through conclusion and Medical Guide with no captured page/console errors.
+
+## 2026-11-24 — Detective hands-on UX, hotspot and reward verification round 35
+
+- Fixed the saved-hotspot marker regression: the 78px hit target is now visible when a clue is saved, with a green check rendered over the corresponding artwork object. The coordinate transform remains image-relative: it uses the image natural dimensions, rendered contained frame and inset, never absolute screen coordinates.
+- Conclusion cards now keep the title and evidence text clear, place the choose/exclude/mark controls at the lower-right edge beside the per-card `Open Medical Guide` action, and route each guide action to only the handbook entry unlocked by that candidate clue. The notebook offers `View all entries` after a filtered view.
+- Reward handling now captures the server-returned coin balance in the HUD. Solving Case 001 in the local authenticated fixture showed `+150 Xu`, balance `100 → 250`, and Case 002 changed to `CASE OPEN` on return to the library. The production path remains DB-backed through authenticated detective solve/RPC plus `mobile-progress`; the local fixture only simulates that API boundary.
+- Hands-on Chromium checks passed: save one clue and observe the green tick; open the related one-entry Medical Field Guide; save all six clues; open the conclusion board; select four true causes; complete the checklist; claim reward; return to the library and verify the next case unlock. TypeScript and the mobile detective renderer contract pass. No production deploy, commit or production data was touched.
+
+## 2026-11-24 — Detective reward presentation polish round 37
+
+- Conclusion-card actions now share one bottom row: `Open Medical Guide` is anchored on the left and choose/exclude/mark controls on the right, so the actions no longer render on separate rows.
+- Solved cases now show a reward message card with An's thank-you dialogue, the exact coin amount received and an invitation to return for the next investigation. The HUD balance remains updated from the economy API response.
+- Fresh export `healthclues-mobile/dist-mobile-web-ux-round37` was manually exercised in Chromium: conclusion cards were visually checked, Case 001 was solved, `+150 Xu` and the thank-you message were visible, and the HUD showed 250 coins in the local fixture.
+
+
+## 2026-11-24 — TSK-0003 Backend/API reward contract
+
+- Affected flow: authenticated mobile detective campaign → solve/replay → owner campaign and wallet readback. The solve endpoint requires confirmed RPC XP and Xu values. The mobile progress endpoint detects stale profile writes and returns 409 so a concurrent solve credit stays in the wallet.
+- Isolated HTTP evidence: real passwordless sign-in, 7 campaign cases, duplicated concurrent Case 001 solves returned 70 XP/150 Xu once and 0/0 on replay. The concurrent stale wallet write returned 409 and owner readback showed the clues, conclusions and 150 Xu. Tech Lead/QA review remains pending. See `GameStudio/reports/TSK-0003-2026-11-24-backend-api-verification.md`.
+
+
+## 2026-11-24 — TSK-0003 DB/Data verification
+
+- Four detective migrations applied successfully on the isolated Owner Demo. SQL verified owner-only progress readback and service-role-only solve execution. The canonical Case 003 solve awarded 100 XP and 175 Xu once, concurrent replay awarded zero, and a second Auth session read back the same solved state and wallet. A missing wallet rolled back the solve and XP. The local DB has no legacy object rows, and native two-device QA is pending. See `GameStudio/reports/TSK-0003-2026-11-24-db-data-verification.md`.
+
+## 2026-11-24 — TSK-0003 rework: server-verified Xu rewards
+
+- Mobile progress rejects client-requested credits with HTTP 403 after authentication, and the wallet adjustment RPC is called only for owner debits from that route. Detective solve continues to credit verified first clears in the same transaction as progress and XP.
+- Isolated QA: a rejected credit kept the balance at 465 Xu. Concurrent first clear and replay credited 120 XP/300 Xu once, and a sequential replay returned zero. The old tour submits an amount from device state and has no verified reward event. See `GameStudio/reports/TSK-0003-2026-11-24-backend-api-rework.md`.
+
+
+## 2026-11-24 — TSK-0003 P1 detective purge rework
+
+- Migration `20261124160000` applied on the isolated Owner Demo. Verified the old purge left four solved rows, the new purge waits for an in-flight solve and clears progress, XP and wallet together, and rollback restores the original data. On a separate OTP-confirmed QA account, a committed purge cleared the state from a real solve and a new sign-in still resolved to the same Auth ID. No legacy object rows were available for runtime readback. See `GameStudio/reports/TSK-0003-2026-11-24-db-data-purge-rework.md`.
+
+## 2026-11-24 — TSK-0003 Product acceptance for mobile tour Xu
+
+- Product removed both 50 Xu tour bonuses from the release criteria because neither completion has server-verifiable eligibility. The verified first clear of a detective case remains eligible for its configured XP/Xu. Mobile Frontend still needs to remove the two award calls and starter-coin copy, and QA still needs to exercise both tour paths and compare the owner wallet on the release candidate. See `ACCEPTANCE_TESTS.md` and `GameStudio/reports/TSK-0003-2026-11-24-product-tour-acceptance.md`.
+
+## 2026-11-24 — TSK-0003 solve/purge race verification
+
+- Migration `20261124170000` applied on Owner Demo. Reproduced the old purge-first race, then verified both lock orders with committed purges. A late solve is rejected during purge. A solve that already holds the lock commits before purge removes its progress and rewards. Both tests leave zero progress, XP and wallet rows for the purged owner, preserve sign-in and leave the control owner unchanged. See `GameStudio/reports/TSK-0003-2026-11-24-db-data-purge-race.md`.
+
+## 2026-11-24 — TSK-0003 tour reward Product decision applied
+
+- Both mobile tour completion callbacks now finish without requesting wallet credit. Removed the 50 Xu starter bonus copy from the tour and house gift in both supported languages. Product excluded these rewards from acceptance; verified first detective clears still credit the owner once.
+- The isolated API rejected direct credit and awarded 160 XP/450 Xu once across concurrent Case 006 solves. An independent login read the same progress and wallet balance. Integrated Expo tour QA remains open. See `GameStudio/reports/TSK-0003-2026-11-24-tour-product-rework.md`.
+
+## 2026-11-25 — Standalone World 2.5D prototype navigation acceptance
+
+- Product specified the baseline artwork, six anchors, walking route to the Sounds pavilion, Debug waypoints and `idle` → `walking` → `stopped`. The bridge uses the supplied artwork with no occluder layer. This decision applies to `word25d`.
+- Source and asset review found a rendered bridge mask, an off-path waypoint, an elevated stop point, free-position stage taps and landscape cropping. The prototype structure check and standalone state test passed. Device interaction remains pending. [Expected/actual checklist](GameStudio/reports/WORLD25D-2026-11-25-product-navigation-acceptance.md).
+
+## 2026-11-27 — Nongtrai garden bag Product acceptance
+
+- Expo Web preview showed six plots and no fixed action menu while the bag was closed. Browser interaction verified the three tabs, close and backdrop at mobile viewport sizes, and the full mock buy → plant → harvest → craft → sell loop. All 13 domain/gateway tests passed.
+- Product verdict **FAIL** for the current preview layout. Crafting is reachable under Thành phẩm while Nguyên liệu only shows leaf counts. The accepted layout puts crafting next to the matching material and selling under Thành phẩm. [Matrix, runtime trace and screenshots](GameStudio/reports/NONGTRAI-2026-11-27-product-garden-bag-acceptance.md).
+
+## 2026-11-28 — Nongtrai reference-image acceptance
+
+- **Functional PASS** on the later React Native Web preview verified by UI QA at 390×844 and 844×390. Crafting now runs under Nguyên liệu, selling under Thành phẩm, and the six-plot loop and bag controls passed on that artifact. The 27 November Product report records the earlier candidate.
+- **Visual FAIL** against the three supplied references. Runtime screenshots show an inset farm, separate header and resource cards, a small bag button, a different panel hierarchy and only partial use of the supplied artwork. Mobile Frontend needs to rework these areas. Product sign-off awaits a new Mobile candidate and UI QA screenshots at both viewports. [Updated matrix and evidence](GameStudio/reports/NONGTRAI-2026-11-28-product-visual-rework.md).
+- Round 2 supersedes those baseline observations. The new Mobile candidate and independent UI QA screenshots confirm the functional loop, portrait coverage, six-plot layout, bag control and recipe panel. **Visual remains FAIL** for the two blurred landscape bands, three herb placeholders, shared growing/ready artwork and border/tea artwork fidelity. Further sign-off requires a new candidate and screenshots at both viewports. [Round 2 matrix](GameStudio/reports/NONGTRAI-2026-11-28-product-visual-rework.md).
+- On the final React Native Web candidate (8123), **Visual PASS** at 390×844 and 844×390. Product reviewed Mobile and independent UI/UX screenshots showing intact Vietnamese diacritics and the raised navy–gold panel rim and teal selected tab. **Functional PASS** separately on the same candidate for bag navigation, 5:1 crafting and sale. Expo export and native remain unverified. [Final Product verdict](GameStudio/reports/NONGTRAI-2026-11-28-product-visual-rework.md).
+
+## 2026-11-28 — Nongtrai herb knowledge catalog DB slice
+
+- The seed/material `?` actions now open the complete knowledge card; seed rows place `?` directly beside `Mua`.
+- Herb knowledge/catalog content has a reviewer-gated Supabase table and read endpoint. The standalone preview remains fixture-backed by design until the authenticated garden state/command adapter is integrated; it must not be treated as production DB/economy evidence.
+
+## 2026-11-28 — Mobile Home routed to Khu vườn
+
+- The main Expo mobile Home tab now renders the authenticated `HerbGardenScreen`; the Island screen is intentionally excluded from the Home entry point for this rollout.
+- The World 2.5D “Về làng” anchor is renamed “Khu vườn” and navigates to Home. Other tabs and existing feature screens remain unchanged.
+- Mobile TypeScript and Expo Web export pass. The authoritative garden migration/API is prepared but not applied to production. See `reports/MOBILE-HOME-GARDEN-2026-11-28.md`.
+- Local test export on port 8126 uses the explicit `EXPO_PUBLIC_HERB_GARDEN_PREVIEW=1` fixture flag and passed plant → +30s → harvest with 5 Lá and 5 EXP. Production remains API/DB-backed.
+- The 2.5D World sound toggle now controls the shared BGM/SFX settings plus procedural footsteps/ambient audio, persists via `AsyncStorage`, and restores its muted state after reload. Browser verification passed.
+
+## 2026-11-28 — Sky Stories Phase 1 Product design
+
+- SS-PD-001 defines the Knowledge House entry, Lumi welcome, Maren library, story detail and chapter playback. It proposes a folder-driven catalog, localized metadata/audio/subtitles, owner-scoped resume and completion, and optional autoplay. Existing Body Science access is an acceptance gate.
+- Design is ready for PM/Tech Lead review. Product inspected the current World entry and three reference images. No implementation, migration or runtime acceptance was carried out. [Product spec, proposed schema and acceptance](SkyStory/PRODUCT_SPEC.md).
+
+## 2026-11-28 — Sky Stories implementation checkpoint and locale split
+
+- The feature slice now has a session-bound React Native host, API contract adapter, DB migration/RPC verification, owner-scoped progress rules, and a feature-flagged World Knowledge entry. Existing Body Science/Knowledge paths remain available when the flag is off or through the chooser.
+- UI dictionaries are separated under `SkyStory/locales/` (`vi.ts`, `en.ts`, `index.ts`) with exact → base → English → Vietnamese fallback. Story/chapter metadata, voice and subtitles remain API/DB locale data, so adding a content language does not require a mobile rebuild once the backend catalog publishes it.
+- Evidence: SkyStory repository 4/4, domain 7/7, backend contract 6/6, mobile TypeScript and GameStudio validation PASS. Runtime remains BLOCK pending an isolated authenticated staging API, authorized HTTPS media with Range support, two QA accounts, and device/browser visual evidence. QA Functional, QA API, QA Visual and Release threads could not run because their agents hit the platform usage limit; this is not treated as a PASS.
+- Backend/Auth rework then raised the contract evidence to 9/9: payload-fingerprint idempotency, safe-integer revisions, 30-minute bearer-bound tickets, stale-session/purge rejection, and fail-closed deletion checks are now covered. CDN expiry/HTTP Range and authenticated device/browser playback remain unverified because no authorized staging media/API/QA sessions were supplied; the local 8124 server returned 404 for the SkyStory route and is not the isolated candidate.
+- Functional QA then found and Backend fixed the missing owner preferences route used by the Lumi welcome flow. `GET/PATCH /me/preferences` now has bearer ownership, CAS and purge/deletion handling; direct backend contract evidence is 10/10. Visual QA opened the entry at 390×844 and 844×390 and verified Back, but content loading remains BLOCK without the isolated API/media candidate. Release Expo Web preflight is PASS; Android APK is BLOCK on native JVM memory and iOS needs macOS/Xcode.
+
+## 2026-11-28 — TSK-0011 · SkyStory progress rework
+
+- Đã đồng bộ revision và thêm định danh payload cho retry. TypeScript, 7/7 contract test và PostgreSQL Owner Demo rollback-only PASS. Auth/CDN staging chưa được kiểm tra trong rework. [Bằng chứng rework](GameStudio/reports/TSK-0011-2026-11-28-backend-progress-rework.md)
+
+## 2026-11-28 — TSK-0011 · SkyStory API Auth rework
+
+- Progress ticket hết hạn sau 30 phút và ràng buộc bearer đã xác thực. Lookup yêu cầu xóa trả 503 nếu phản hồi sai schema. CDN expiry và Range vẫn chờ bằng chứng staging. [Bằng chứng Auth rework](GameStudio/reports/TSK-0011-2026-11-28-backend-auth-rework.md)
+
+## 2026-11-28 — TSK-0011 · SkyStory preferences
+
+- Backend đã thêm GET/PATCH preferences, CAS theo owner và chặn PATCH tiếp nhận trước purge. Nghiệm thu Auth HTTP staging vẫn chờ ứng viên tích hợp. [Báo cáo Preferences](GameStudio/reports/TSK-0011-2026-11-28-backend-preferences.md)
+
+## 2026-11-29 — TSK-0011 · Sky Stories Product/UX checklist
+
+- Product compared the approved mockup with the current host and the Owner Demo retest. The checklist covers Lumi, Maren, a four-chapter detail, inline player, loading/error/empty, and Body Science entry regression. Owner Demo reached story/chapter detail. Full visual and playback QA still require the four-chapter candidate and authorized playable media. [Mobile and QA handoff](GameStudio/reports/TSK-0011-2026-11-29-product-ux-checklist.md).
+
+## 2026-11-29 — SkyStory visual rework acceptance
+
+- **Visual fixture PASS.** Mobile Frontend implemented the navy/cream/gold SkyStory rework in `SkyStory/SkyStory.tsx`; UI/UX and Product lanes completed their review checklists; QA Visual independently measured 76 checks at 390×844 and 844×390. All rendered controls are at least 44×44 CSS px, with no overlap or horizontal overflow. Evidence: `SkyStory/evidence/visual-rework/result.json` and `GameStudio/reports/TSK-0011-2026-11-29-visual-rework.md`.
+- **Integrated release BLOCK.** Local authenticated flow reaches the DB-backed catalog/detail/progress/playback admission, but the seeded media origin is intentionally a placeholder. Approved Maren/ornamental artwork, real HTTPS/VPS media, Range/CORS/signed playback, native device acceptance and staging regression remain outstanding. No production was touched or deployed.
+
+## 2026-11-29 — SkyStory reference visual rework 2
+
+- **Visual fixture PASS.** Supplied storyboard/atlas/Lumi assets are used by real Pressable controls. QA Visual clicked the key actions and retested Welcome, Library, Detail and Player at 390×844 and 844×390: 76 measurements, minimum hit-area edge 46 CSS px, no overlap/trailing width. Maren crop, ornate title padding and reference-art fallback were corrected. [Acceptance](GameStudio/reports/TSK-0011-2026-11-29-reference-rework-acceptance.md)
+- **Release remains BLOCK only for integration dependencies.** Real authenticated HTTPS/VPS media, signed playback/Range/CORS and native Android/iOS acceptance are still unverified; no production was changed.
+- **Product fidelity REWORK; functional PARTIAL.** The fixture layout passed its geometry checks. Product reviewed the Mobile screenshots against the approved reference and found the Welcome composition, Maren library, cover/poster and player still incomplete. Existing evidence covers CTA navigation and proxy Back/Close. Real Play/Pause/Next, context-preserving retry and Body Science regression still need a playable candidate. [Product verdict and matrix](GameStudio/reports/TSK-0011-2026-11-29-product-visual-rework-verdict.md).
+
+## 2026-11-29 — Sky Stories first content package
+
+- **Local content package PASS.** Added a generated portrait cover and a 5-hour static-cover MP4 from the user-provided `.m4a` under `SkyStory/content/stories/sleepy-journey-world-above/`, with bilingual `story.json`. Media verified as H.264 940×1672 + AAC, duration 18,000.108844s. [Content report](GameStudio/reports/TSK-0011-2026-11-29-sleepy-journey-content.md)
+- **Publish BLOCK.** Manifest remains `draft`/`rightsStatus: pending_review` because the source filename indicates a YouTube download. Rights confirmation is required before DB publication, VPS upload, or production release. No production was touched.
+## 2026-11-29 — TSK-0011 · SkyStory error-screen retest
+
+- **Route normalization fixed in the isolated smoke backend.** Next 16 provided the optional catch-all `segments` parameter as a JSON string in this preview; `D:\botly\App\.tmp\skystory-backend\http-smoke\src\app\api\healthclues\skystory\[[...segments]]\route.ts` now normalizes both string and array forms. Anonymous catalog now returns the expected `401 unauthenticated` instead of an incorrect `404`.
+- **Local browser retest PASS for catalog load.** The 3367 smoke backend now uses the same isolated owner-demo Supabase runtime as the 8196 browser session and the correct local service-role key. World → Nhà Kiến Thức → Sky Stories now opens Lumi and the library; the catalog returns the Vietnamese story `Sổ tay mây` with `Mở truyện`. No production data was changed. Playback media remains a separate placeholder-origin/release blocker.
+
+## 2026-11-29 — TSK-0011 · SkyStory 8081 local playback fix
+
+- **Local preview PASS.** `healthclues-mobile/serve_dist_8081.mjs` now exposes the first local Sky Stories package as a preview-only catalog, cover/poster and Range-capable MP4 media route when the optional API is offline. The route is not used by production Next/VPS playback.
+- **Cache/process issue fixed.** The previous 8081 test was hitting a stale loopback listener while a second server owned `0.0.0.0:8081`; the stale listener was stopped, the preview server is pinned to `127.0.0.1:8081`, and the rebuilt Expo export is served from `healthclues-mobile/.tmp/skystory-fix-export4`. `SkyStoryHost` adds a local-only cache-busting query and `no-store` fetch policy; production URLs remain HTTPS-only through `mediaUrl`.
+- **Browser evidence.** `http://localhost:8081/world?fresh=3` passed World → Nhà Kiến Thức → Sky Stories → Lumi → catalog → story detail → playback. The local story title and cover loaded, chapter duration displayed `300:00`, Play changed to Pause and advanced to `00:16`; final browser error log was empty. API smoke returned catalog/story/playback 200 and MP4 `206 Partial Content` for bytes `0–1023`.
+- **Release boundary unchanged.** This is local preview evidence only. The supplied package remains `draft`/`rightsStatus: pending_review`; no Supabase/VPS/production publication was performed. Native device acceptance and approved HTTPS media remain release gates.
+
+## 2026-11-29 — TSK-0011 · SkyStory player seek + landscape cover
+
+- **Player interaction PASS.** `SkyStory/SkyStory.tsx` now exposes the player timeline as a real touch/drag control and a web click fallback. In the rebuilt preview, clicking the middle of the timeline changed the playhead from `00:00` to `46:56` while the chapter continued playing; the same control keeps the mobile PanResponder path and debounced `seek` checkpoint save.
+- **Landscape media PASS.** The second story uses `cover-landscape.png` and `poster-landscape.png` (16:9) in the DB-backed local catalog. The generated MP4 was rebuilt from the landscape poster; local 8081 returns the media paths from DB and the video supports HTTP Range `206` (`bytes 0-1023/92718731`).
+- **8081 bundle updated.** `healthclues-mobile/.tmp/skystory-db-export` was rebuilt from the fixed source and the local server was restarted. `http://127.0.0.1:8081/world` now serves the same bundle that passed browser verification: World → Kiến thức → Sky Stories → second story → play → seek.
+- **Focused evidence.** SkyStory repository/domain/backend tests: 21/21 PASS. `node --check healthclues-mobile/serve_dist_8081.mjs`: PASS. Expo Web export: PASS. Browser verification at an isolated equivalent server: catalog/detail loaded, landscape cover rendered, player started, and seek changed the displayed time. Native iOS/Android device playback remains a separate acceptance boundary.
+
+## 2026-11-29 — Sky Stories · master content/media rules
+
+- **Central operating rule added.** [SkyStory/SKYSTORY_MASTER_RULES.md](SkyStory/SKYSTORY_MASTER_RULES.md) is now the required entry document for agents adding stories, chapters, cover/poster, audio, video, subtitles or locales.
+- **Documented source-to-runtime flow.** The file defines the folder contract, `story.json`, audio-only to static-poster MP4 conversion, video/rendition/subtitle rules, DB media rows and storage keys, local 8081 mapping, VPS ingest/publish, locale fallback, rights states and acceptance evidence.
+- `SkyStory/ARCHITECTURE.md` links to the master rules while remaining the detailed architecture/API contract. No runtime code or production data was changed by this documentation update.
+
+## 2026-11-30 — TSK-0011 · SkyStory Vietnamese voice rendition batch
+
+- **Content/media PASS (local files).** Added Vietnamese renditions for `a-dream-inside-a-dream` and `sleepy-journey-world-above` without overwriting English source media. The 94-minute package uses 254 translated/TTS segments through the detected 35:55 speech boundary; the 5-hour package uses 299 segments through the detected 47:59 speech boundary and keeps the remaining music/ambience unchanged. Both use `Thiện Minh` from `D:/Autobot/VietVoiceStudio`.
+- **Manifest/DB contract updated.** Each chapter now declares `audioVariants` and `subtitles`, with production files under `audio/vi.m4a`, `renditions/vi.mp4`, and `subtitles/vi.vtt`. Local SQL seeds add `dubbed_video`, `voice`, and `subtitle` rows with size/digest. `serve_dist_8081.mjs` resolves `preferredAudioLocale`, returns `audioLocale`, and falls back to English; local manifest fallback is explicit and preview-only when Docker is unavailable. `SkyStory.tsx` now requests the app locale by default.
+- **Verification PASS.** API playback on 8081 selects Vietnamese for `preferredAudioLocale=vi` and original English for `en`; both MP4s return HTTP 206 Range and VTT returns `text/vtt`. Focused SkyStory tests pass 21/21. Evidence: [Vietnamese rendition report](GameStudio/reports/TSK-0011-2026-11-30-skystory-vietnamese-renditions.md).
+- **Preview listener correction.** The old screenshot was caused by a fixture server still holding port 8081, not browser cache. That listener was stopped; `healthclues-mobile/serve_dist_8081.mjs` now owns 8081 and returns the two local story packages plus Vietnamese playback.
+- **Static route correction.** The server had no default `dist-web` directory, so `/world` returned `Not Found`. A fresh Expo web export is now served from `healthclues-mobile/.tmp/skystory-vi-export`; `/`, `/world`, and catalog return HTTP 200.
+- **Typecheck note.** Full `healthclues-mobile` `npx tsc --noEmit` still reports the checkout's existing missing `react-native-safe-area-context` declaration and `View` `onClick` typing error at `SkyStory.tsx:208`; the locale request change adds no new diagnostic.
+- **Release boundary.** Docker was unavailable, so the SQL seed changes were not applied/read back in PostgreSQL during this run. Source filenames indicate downloaded media; rights review, VPS/HTTPS publication, native playback and production release remain blocked.
+
+## 2026-11-30 — World entry, garden-ready notifications, and breath cues
+
+- **Default entry PASS locally.** `healthclues-mobile/app/index.tsx` plus login/register/onboarding redirects now target `/(game)/world`; a fresh local browser visit to `http://127.0.0.1:8081/` rendered the World screen (with the optional health-route modal dismissed), not the Garden screen. Garden remains reachable from the World navigation.
+- **Garden notification PASS locally.** `gardenNotifications.ts` persists deduplicated ready-slot events in AsyncStorage and `GardenNotificationBell.tsx` renders the unread count. `HerbGardenScreen` records ready transitions from the existing one-second garden poll, and the Garden HUD showed `Thông báo: 6` for the ready preview slots during browser QA. Pressing the bell marks the alerts read and the World HUD bell opens the Garden.
+- **Breath cue implementation PASS in bundle/source.** `playBreathCue` respects the global sound/SFX settings, uses Web Audio tones on web (432 Hz inhale, 528 Hz hold, 396 Hz exhale) and the existing soft SFX fallback on native; a bundled seal/chime plays at each completed cycle. Both `ZenBreathModal` and the embedded World breathing flow call it on phase/cycle changes. Browser QA reached the 4-7-8 exercise and observed the phase transition to `THỞ RA 8s`.
+- **Build evidence.** Expo Web export passed to `healthclues-mobile/.tmp/world-notify-export` and the 8081 preview served the new bundle. `npx tsc --noEmit --pretty false` still reports only the pre-existing `SkyStory/SkyStory.tsx` missing `react-native-safe-area-context` and `ViewProps.onClick` errors; no diagnostics were emitted for the touched notification, entry, audio, or breath files.
+- **Release boundary.** Evidence is local preview only. Native audio/device QA and production notification delivery remain pending; this feature currently provides an in-app persisted badge, not OS push notifications.
+
+## 2026-11-30 — Thiền Đường UI/audio game polish and browser acceptance
+
+- **UI PASS local browser at 390px portrait.** `healthclues-mobile/src/modules/breath/ZenBreathModal.tsx` now presents Aura with a game-style hero, animated breathing circle, full-width stacked audio cards, meditation bell, 396/432/528 Hz selector, volume steps, and accessible start/stop/restart controls. The stacked layout avoids the earlier narrow-card text wrapping.
+- **Interaction PASS.** Browser QA selected 528 Hz and 396 Hz, changed volume to 100% and 67%, activated the meditation bell, started the 4-7-8 exercise, stopped it, and restarted it. Accessibility tree exposed all controls.
+- **Lifecycle PASS.** Closing while running clears timers/bell state, stops animation, resets to cycle 1/phase 0/default seconds, and reopening returned `Chu kỳ: 1/4`, `HÍT VÀO 4s` with Aura visible.
+- **Web runtime PASS for this feature.** ZenBreathModal uses `safeImpact`/`safeNotification`, so the final bundle produced no Haptics errors after exercising frequency, volume, bell, start, phase, stop, and reopen flows. One existing web warning remains: `useNativeDriver` falls back to JS animation.
+- **Build evidence.** Expo Web export passed to `healthclues-mobile/.tmp/zen-breath-ui-export4`; 8081 served the final bundle. Full-page browser screenshots were captured for initial and running states and visually reviewed against the approved mockup.
+- **Content/release boundary.** Existing breath catalog medical claims and citations were not rewritten in this UI-only task; they remain subject to the separate safety/content review before release. Native device audio/haptic acceptance is still pending.
+
+## 2026-11-30 — Thiền Đường asset-first visual rework and browser retest
+
+- **Visual rework PASS for the requested compact asset-based direction.** After screenshot review rejected the CSS-only/first crop pass as too large and visually unlike the reference, Mobile Frontend replaced the modal ornaments with alpha-clean PNG/SVG assets under `healthclues-mobile/src/modules/breath/assets/`: header, card, audio, CTA, close, play/pause, bell/wave and a complete breathing orb. The frames are overlays; navy card backgrounds and timer/text remain separate so source panels are not stretched as full cards.
+- **Browser evidence PASS.** Fresh Expo export served from `healthclues-mobile/.tmp/zen-breath-ui-final2`; full-page screenshot at the local 8081 preview showed compact header/hero, complete orb, two-column audio controls, 528 Hz selected state and centered CTA without the prior gray blocks or missing orb. Browser interaction reached the 4-7-8 breathing state and selected 528 Hz.
+- **Runtime evidence PASS.** Console filter for bundle `entry-7aa6b358ea0fbe5f7f665c26570d802c.js` showed no modal/runtime errors; only the known web `useNativeDriver` fallback warning remains. Focused typecheck and `git diff --check` pass; the checkout retains two pre-existing `SkyStory/SkyStory.tsx` diagnostics outside this feature.
+- **Fidelity boundary.** This is an asset-first implementation matching the supplied visual language and proportions; it is not claimed to be pixel-identical to a single generated mockup because the mockup is not a production-ready layered source file. Native device acceptance remains separate.
+
+## 2026-11-30 — Thiền Đường zen8 Product retest
+
+- Product verified the `zen-breath-ui-final3` hash on the local 390×844 preview. World entry, hierarchy, modal scrolling and start/stop/restart worked. **UX REWORK** remains for the truncated bell label, ornament and asset loading, misleading ready state after stop, and undersized controls. [Product verdict, requirements and browser evidence](GameStudio/reports/THIEN-2026-11-30-product-zen8.md).
+
+## 2026-11-30 — Thiền Đường final4 / zen9 Product retest
+
+- Product tested the exact final4 export at 390×844 via isolated loopback 8189 since 8081 still served final3. World entry, hierarchy, modal size, bell hit, 528 Hz selection and breath start passed. **UX FAIL** because both audio headings are clipped at the top of their cards, with their header rows measuring zero height. The start target measures 43 px against the prior 44 px gate. [Verdict and screenshot evidence](GameStudio/reports/THIEN-2026-11-30-product-zen9.md).
+
+## 2026-11-30 — Thiền Đường final5 / zen10 Product retest
+
+- **PASS for the scoped Web retest** on the exact final5 export at 390×844 and 360×640. Both audio headings are legible, bell and start targets measure 44 px, and browser taps confirmed bell feedback, 528 Hz selection and the countdown. UI/UX and Product/Game Design both returned PASS. Port 8081 now serves final5 at `http://127.0.0.1:8081/world?ui-test=zen10`. [Verdict, screenshots and traces](reports/THIEN-2026-11-30-product-zen10.md).
+
+## 2026-11-30 — Thiền Đường final7 / zen13 Product retest
+
+- **PASS for Web visual rework and scoped interactions** at 390×844. Product verified the final7 hash served at 8081 and inspected the dark thin-border breath card, simple purple CTA, hierarchy and absence of horizontal overflow. Selecting 528 Hz and starting the countdown worked. [Verdict, screenshots and trace](GameStudio/reports/THIEN-2026-11-30-product-zen13.md).
+
+## 2026-11-30 — Thiền Đường final8 / zen14 Product retest
+
+- **VISUAL PASS for the exact final8 export** on Chromium touch at 390×844, served at `8081/world?ui-test=zen14`. Product verified the entry SHA, clean card and CTA, full labels, hierarchy, no horizontal overflow, and 528 Hz/start/close actions with zero page errors. [Verdict, screenshots and trace](GameStudio/reports/THIEN-2026-11-30-product-zen14.md).
+
+## 2026-11-30 — Thiền Đường list/detail Product review
+
+- **FAIL / REWORK for the new list/detail flow.** On the isolated pavilion1 Web export, Product verified Aura plus the four-item list, selection of the second exercise, timer/controls and Back to list. Closing from detail and reopening reproducibly opens detail again. Back also leaves the active practice running according to the source. Bag/Journey persistence and the shared Inventory entry still need mobile regression QA. [Verdict and reproduction](GameStudio/reports/THIEN-2026-11-30-product-list-detail.md).
+
+## 2026-11-30 — Thiền Đường pavilion4 Product retest
+
+- **PASS for the two-screen Web flow at 390×844** on the exact pavilion4 export served on 8081. Aura/list, detail only, bell and 528 Hz UI, Start/Stop/Reset, and Back while running all passed. Closing during a countdown and reopening restored the list; selecting the exercise again showed a stationary 4s and cycle 1/4. [Verdict, screenshots and traces](GameStudio/reports/THIEN-2026-11-30-product-pavilion4.md).
+
+## 2026-12-01 — Thiền Đường video2 Product review
+
+- **FAIL on Chromium Web at 390×844 and 360×640.** The isolated video2 export kept the exercise summary and research in detail, and background autoplay stayed at 0 seconds in the dedicated 390×844 run. Aura/list, frequency selection and Start/Pause/Restart worked. The supplied 8081 route served pavilion4 and later video3 during review. [Verdict, screenshots and traces](GameStudio/reports/THIEN-2026-12-01-product-video2.md).
+
+
+## 2026-12-01 — Thiền Đường · rework bố cục và chuông
+
+Detail dành vùng riêng cho tiêu đề, vòng, chỉ dẫn và nút luyện. Dock tần số là phần cố định phía trên Túi Đồ/Hành Trình. Nhạc nền tạm ngưng trong detail; ba WAV cục bộ cung cấp chuông theo đúng tần số chọn. Trạng thái các ca Web và native nằm trong [báo cáo rework](GameStudio/reports/zen-breath-layout-audio-rework/README.md).

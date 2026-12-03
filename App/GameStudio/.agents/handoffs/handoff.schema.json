@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GameStudio Handoff",
+  "type": "object",
+  "required": ["taskId", "from", "to", "status", "scope", "evidence", "nextAction"],
+  "properties": {
+    "taskId": {"type":"string", "pattern":"^TSK-[0-9]{4,}$"},
+    "from": {"type":"string", "minLength":2},
+    "to": {"type":"string", "minLength":2},
+    "status": {"type":"string", "enum":["In Progress","Review","QA","Rework","Ready Release","Blocked","Done"]},
+    "scope": {"type":"array", "items":{"type":"string"}, "minItems":1},
+    "changedFiles": {"type":"array", "items":{"type":"string"}},
+    "artifact": {"type":"string"},
+    "commands": {"type":"array", "items":{"type":"string"}},
+    "evidence": {"type":"array", "items":{"type":"string"}, "minItems":1},
+    "knownRisks": {"type":"array", "items":{"type":"string"}},
+    "blocker": {"type":"string"},
+    "nextAction": {"type":"string", "minLength":3}
+  },
+  "additionalProperties": false
+}

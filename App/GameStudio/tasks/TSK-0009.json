@@ -1,0 +1,57 @@
+{
+  "id": "TSK-0009",
+  "parentId": "TSK-0008",
+  "title": "World 2.5D · Tích hợp GLB Sam và phối cảnh chuyển động",
+  "type": "feature",
+  "priority": "P1",
+  "status": "Blocked",
+  "owner": "mobile-frontend",
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-25T17:01:54.375Z",
+  "updatedAt": "2026-11-25T17:01:54.375Z",
+  "skills": [
+    "task-decomposition",
+    "gameplay-implementation",
+    "visual-device-qa",
+    "rework-loop"
+  ],
+  "contributors": [
+    "game-logic: animation and route regression review",
+    "ui-ux: near/far scale, label legibility and touch review",
+    "qa-functional and qa-visual-device: independent runtime evidence"
+  ],
+  "dependencies": [
+    "TSK-0008 must have an explicit overall PASS from QA Manager on the exact baseline candidate before implementation dispatch",
+    "Use D:/botly/App/glb/locomotion-collection-sam-3d-person-animated.glb; source asset SHA-256 288af86ec0581d78bb8dc495e036736adfc35f8c7c11dc6a0d6b538ad2c0d7b7",
+    "Chromium and an actual native device or emulator for independent platform verdicts"
+  ],
+  "writeScope": [
+    "App/word25d/assets/locomotion-collection-sam-3d-person-animated.glb (verified copy of source)",
+    "App/word25d/App.tsx and src/GLBCharacter.web.tsx and src/GLBCharacter.native.tsx (model, animation and display only)",
+    "Targeted tests and configuration inside App/word25d if necessary for GLB, animation or normalized depth; no route or background edits"
+  ],
+  "acceptanceCriteria": [
+    "Prove the supplied Sam GLB loads and is visibly rendered; use Walk_Relaxed during movement and Idle_Standing at idle/arrival, verify active clip transitions and distinguish native sprite fallback from GLB success",
+    "Preserve the exact ordered wp-01 to wp-08 route, eight waypoint positions and stop, background bytes, no off-road movement or occluder; model root motion must not offset the stage foot anchor",
+    "Scale smoothly and monotonically from near to far using normalized map depth, with continuous interpolation and no jumps on resize; preserve foot alignment and readable, independently tappable labels",
+    "Capture runtime screenshots at 390×844, 844×390 and 360×640 plus a timed route trace and live animation evidence; report independent Web and Native verdicts with build identity"
+  ],
+  "verification": [
+    "From word25d: npm run check",
+    "From word25d: node --test state.test.js",
+    "From word25d: node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "Verify SHA-256 of supplied GLB, bundled GLB and original fantasy PNG; compare route snapshot with the passing TSK-0008 baseline",
+    "From word25d: node node_modules/expo/bin/cli export --platform web --output-dir ../GameStudio/reports/.tmp/TSK-0009/web",
+    "From word25d: adb devices -l; npm run android when an Android target is available; record iOS separately if tested",
+    "From GameStudio: npm run validate"
+  ],
+  "changedFiles": [],
+  "blockers": [
+    "Latest TSK-0008 QA verdict is BLOCK: Web Visual and Native; overall PASS required before any implementation dispatch"
+  ],
+  "reports": [
+    "reports/TSK-0008/2026-11-25-qa-manager-verdict.md",
+    "reports/TSK-0009-2026-11-26-planning-handoff.json"
+  ]
+}

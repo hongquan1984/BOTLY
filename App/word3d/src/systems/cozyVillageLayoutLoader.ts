@@ -23,6 +23,7 @@ export interface BuildingConfig {
   interactionRadius?: number;
   interactionMode?: 'walk_then_enter' | 'direct_open';
   descriptionVi?: string;
+  descriptionEn?: string;
 }
 
 export interface LoadedBuilding {
@@ -51,6 +52,7 @@ export const BUILDING_REGISTRY: Record<string, BuildingConfig> = {
     iconId: '🌿',
     anchorLocal: [0, 0, 2.8],
     descriptionVi: 'Tìm hiểu hoa cỏ, dược tính tự nhiên & trà thanh lọc cùng Tiên Nữ Flora',
+    descriptionEn: 'Discover botanicals, herbal infusions & mindful tea rituals with Flora',
   },
 
   // 2. Sound House (Arcane Bookshop Cottage) - Tiên Nữ Lyra
@@ -64,6 +66,7 @@ export const BUILDING_REGISTRY: Record<string, BuildingConfig> = {
     iconId: '🎵',
     anchorLocal: [0, 0, 2.5],
     descriptionVi: 'Thanh âm thiên nhiên, suối thác & tần số sóng não 432Hz cùng Tiên Nữ Lyra',
+    descriptionEn: 'Natural soundscapes, peaceful streams & 432Hz ambient melodies with Lyra',
   },
 
   // 3. Zen Breath Sanctuary (Great Hall) - Tiên Nữ Aura
@@ -77,6 +80,7 @@ export const BUILDING_REGISTRY: Record<string, BuildingConfig> = {
     iconId: '🌬️',
     anchorLocal: [0, 0, 3.2],
     descriptionVi: 'Kỹ thuật thở 4-7-8, thở hộp & thôi miên ru ngủ cùng Tiên Nữ Aura',
+    descriptionEn: '4-7-8 breathing, box breathing & restorative mindfulness with Aura',
   },
 
   // 4. Guồng Nước Trang Trí (Prop ven suối, không phải nhà)

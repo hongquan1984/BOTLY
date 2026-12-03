@@ -818,3 +818,19 @@ Players experience branded Vietnamese-diacritic typography (`Be Vietnam Pro` + `
 
 The authenticated mobile player can save or remove herb, sound and breath library items from their station modals. The mobile client calls `/api/healthclues/mobile-toolkit`; the API authenticates the session, scopes rows to the current user, and persists the selection in `healthclues_mobile_toolkit_items`. Reopening the Bag or signing in on another supported client reads the database-backed selection. Device storage and browser-seeded state are not authoritative.
 
+## UC-Mobile-Detective — investigate, solve and resume by account
+
+From World, the authenticated player opens a case and inspects the scene. Opening and closing the notebook preserves the investigation. A valid conclusion can be submitted, and a failed save can be retried from the same screen. Campaign readback restores a solved case on another client, and the account receives one server-issued XP/Xu award per case.
+
+## UC-HC-WORLD-ENTRY-ALERTS — World-first entry and garden-ready notification — 2026-11-30
+
+Actor: Người chơi HealthClues.
+Trigger: Người chơi mở game hoặc một ô vườn hoàn tất thời gian trồng.
+Main flow:
+1. Game mở vào **Thế Giới**; người chơi có thể chọn **Khu Vườn** từ điều hướng.
+2. Khi gateway vườn phát hiện ô đã sẵn sàng, ứng dụng ghi một sự kiện local theo `slotId + plantedAt` nếu sự kiện đó chưa tồn tại.
+3. HUD hiển thị chuông và số chưa đọc. Người chơi nhấn chuông để đánh dấu đã đọc và vào Khu Vườn.
+4. Trong bài thở, ứng dụng phát cue nhẹ theo từng pha và chuông ở cuối chu kỳ nếu âm thanh/SFX đang bật.
+
+Acceptance boundary: đây là badge trong ứng dụng và cue âm thanh cục bộ; không phải OS push notification, không thay đổi dữ liệu sức khỏe hay quyền riêng tư.
+

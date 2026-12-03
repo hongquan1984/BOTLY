@@ -1,0 +1,45 @@
+{
+  "id": "TSK-0003",
+  "parentId": "TSK-0001",
+  "title": "API xác thực, tiến trình và phần thưởng",
+  "type": "data",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "backend-api",
+  "skills": ["api-contract-review", "migration-verification", "authenticated-e2e"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T13:02:40.621Z",
+  "updatedAt": "2026-11-25T02:05:00.000Z",
+  "dependencies": [
+    "Root-scoped Backend API thread 01a20da9-4de3-7cf3-b0a5-384b3533f80d",
+    "Root-scoped DB Data thread 01a20da9-3aa7-7d83-b463-1a7979a163c8",
+    "Isolated Supabase with attributable legacy detective progress for owner readback",
+    "Tour reward policy resolved: 0 Xu confirmed by Control Tower/Product, PASS on tour/reward/replay"
+  ],
+  "writeScope": [
+    "healthclues-mobile/Gametrinhtham/dataAdapter.ts",
+    "healthclues-mobile/Gametrinhtham/types.ts",
+    "D:/botly/src/app/api/healthclues/mobile-detective/",
+    "D:/botly/src/app/api/healthclues/mobile-progress/route.ts (wallet contract only)",
+    "D:/botly/src/lib/healthclues-detective-db.ts",
+    "D:/botly/supabase/migrations/"
+  ],
+  "acceptanceCriteria": [
+    "Web và native gọi cùng API xác thực",
+    "Đọc lại dữ liệu cũ và cột conclusion mới theo owner",
+    "XP và Xu giao dịch cùng solve, idempotent; RPC giới hạn đúng quyền",
+    "Cấp Xu qua HTTP chỉ từ sự kiện đủ điều kiện, được server xác minh và cấp đúng một lần",
+    "HealthClues purge xóa tiến trình detective, XP và ví trong cùng giao dịch, giữ tài khoản Auth",
+    "Chặn request đã qua Auth trước purge nhưng gọi RPC sau purge commit bằng route admission timestamp và kiểm tra audit/purge timestamp trong RPC",
+    "Bản ghi detective legacy có nguồn gốc xác định trong DB cô lập đọc lại chính xác theo owner"
+  ],
+  "verification": [
+    "API + persistence contracts",
+    "Isolated owner readback and replay",
+    "Stale request rejection after purge commit"
+  ],
+  "changedFiles": ["healthclues-mobile/Gametrinhtham/dataAdapter.ts","healthclues-mobile/Gametrinhtham/types.ts","healthclues-mobile/Gametrinhtham/tests/test-mobile-detective-contract.mjs","healthclues-mobile/tests/test-mobile-persistence-contract.mjs","D:/botly/src/app/api/healthclues/mobile-detective/campaign/route.ts","D:/botly/src/app/api/healthclues/mobile-detective/solve/route.ts","D:/botly/src/app/api/healthclues/mobile-progress/route.ts","D:/botly/src/lib/healthclues-detective-db.ts","D:/botly/supabase/migrations/20261119120000_healthclues_detective_campaign_schema.sql","D:/botly/supabase/migrations/20261124140000_healthclues_detective_atomic_rewards.sql","D:/botly/supabase/migrations/20261124160000_healthclues_detective_purge.sql","D:/botly/supabase/migrations/20261124170000_healthclues_detective_purge_race.sql","D:/botly/supabase/migrations/20261125100000_healthclues_detective_purge_stale_and_legacy_seed.sql"],
+  "blockers": [],
+  "reports": ["reports/TSK-0003-2026-11-24-backend-api-verification.md","reports/TSK-0003-2026-11-24-db-data-verification.md","reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0003-2026-11-24-tech-lead-review.md", "reports/TSK-0003-2026-11-24-backend-api-rework.md", "reports/TSK-0003-2026-11-24-db-data-purge-rework.md", "reports/TSK-0002-0003-2026-11-24-qa-retest.md", "reports/TSK-0002-0003-2026-11-24-tech-lead-rework-review.md", "reports/TSK-0002-0003-2026-11-24-qa-integrated-gate.md", "reports/TSK-0003-2026-11-24-tour-reward-review.md", "reports/TSK-0003-2026-11-24-db-data-purge-race.md", "reports/TSK-0006-2026-11-25-qa-integrated-rework-v2.md", "reports/TSK-0003-2026-11-25-db-data-purge-race-and-legacy.md", "reports/TSK-0003-2026-11-25-tech-lead-review.md", "reports/TSK-0003-2026-11-25-tech-lead-handoff.json", "reports/TSK-0003-2026-11-25-qa-api-data-verification.md", "reports/TSK-0003-2026-11-25-qa-manager-verdict.md"]
+}

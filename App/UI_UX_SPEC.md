@@ -1529,3 +1529,29 @@ Mobile detective screens follow the web visual language: mahogany background/hea
 ### Mobile persistence feedback — 2026-11-24
 
 Journey, Daily Care and detective screens render account data returned after authentication. Save/reload states and reward totals must reflect the server-backed profile, check-in/XP ledger and detective progress APIs; a network failure is shown as an error and must not be replaced by fabricated local progress. Toolkit loading/errors retain the existing retry UI.
+
+The detective modal supports portrait and landscape. The surrounding mobile stack uses portrait when the modal is closed. Scene actions sit below the image so hotspots remain tappable, including near the lower edge. Notebook navigation returns to the investigation, save errors show an inline retry, and inspection content must remain reachable by scrolling in the landscape viewport. QA checks 390×844 and 844×390 on the exported web app and verifies native rotation separately.
+## 2026-11-28 — Mobile Home Garden entry
+
+- The mobile Home tab uses the Garden screen as its first surface. The Island screen remains deferred and must not be opened from Home.
+- The World 2.5D “Khu vườn” anchor is the visual entry back to that Home/Garden surface; preserve the existing tab bar and other screens.
+
+
+## 2026-11-28 — TSK-0011 SkyStory candidate
+
+The frontend includes a vi/en chooser, Lumi welcome, library, detail and chapter player. Approved visual imports and device screenshots remain pending. [Evidence](SkyStory/MOBILE_FRONTEND_CHECKPOINT.md)
+## 2026-11-30 — World-first entry, ready-herb badge, and breath audio cues
+
+- The default game entry opens **Thế Giới**. **Khu Vườn** remains an explicit destination in the game navigation.
+- The World and Garden HUDs may show a compact bell with a red unread count when a planted herb becomes ready. The badge is in-app only; opening it clears the unread state and opens the Garden.
+- Breathing practice keeps the visible phase/timer as the primary cue and adds a quiet audio cue for **Hít vào**, **Giữ**, and **Thở ra**, plus a soft bell/chime at cycle completion. Cues must obey the shared sound/SFX mute controls and remain unobtrusive.
+
+
+## 2026-12-01 — Thiền Đường · detail bố cục và audio
+
+Detail giữ MP4 Aura làm nền. Header và tiêu đề đi trước vùng vòng 154 dp; chỉ nét vòng nở tối đa 1,2×, chữ và bộ đếm đứng yên. Chỉ dẫn, CTA luyện, Dừng và Làm lại nằm trong luồng dọc bên dưới. Dock 396/432/528 Hz và hàng Túi Đồ/Hành Trình xếp riêng ở đáy, ngoài vùng cuộn. Kiểm tra ở 390×844 và 360×640 với vi/en. [Bằng chứng rework](GameStudio/reports/zen-breath-layout-audio-rework/README.md)
+
+## 2026-12-01 — Thiên Cơ Các · World pill, Daily Care card & video-to-drawer popup (TSK-0012)
+
+- World 2.5D (`World25DCanvas`) mounts a floating top-left reminder pill (`oracle-daily-reminder-pill`) below the top HUD showing `+20 Xu` when unclaimed, and Daily Care (`daily-care.tsx`) displays `daily-care-oracle-card` for 1-tap access.
+- Both "Khai Mở Bản Mệnh" and "Thỉnh An Tiên Sinh" open the divination video (`tien_sinh_bam_don.mp4`) at 100% fullscreen inside `ThienCoCacModal`, then shrink it to the upper 26% while a gold-bordered navy drawer (74% height, centered badge header, `12.5px–13px` typography, docked bottom CTA) slides up. Verified across `390×844` Portrait and `844×390` Landscape in Expo WebView (`vi`/`en`).

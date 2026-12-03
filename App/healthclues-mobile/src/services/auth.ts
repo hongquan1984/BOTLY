@@ -143,3 +143,131 @@ export async function refreshCurrentSession(): Promise<MobileSession | null> {
 export async function signOut(): Promise<void> {
   await removeStoredSession();
 }
+
+export async function sendPasswordReset(email: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  let redirectTo: string | undefined;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    redirectTo = `${window.location.origin}/login`;
+  }
+
+  const recoverUrl = `${getSupabaseUrl().replace(/\/$/, "")}/auth/v1/recover`;
+  // GoTrue reads the recovery redirect from the query string. Keeping it out
+  // of the JSON body prevents local preview links from falling back to the
+  // stale site URL (for example the 3D office on port 3000).
+  const url = redirectTo
+    ? `${recoverUrl}?redirect_to=${encodeURIComponent(redirectTo)}`
+    : recoverUrl;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      email: cleanEmail,
+    }),
+  });
+
+  if (!response.ok) {
+    let message = "Không thể gửi email đặt lại mật khẩu";
+    try {
+      const err = await response.json();
+      message = err.error_description || err.msg || err.error || message;
+    } catch {}
+    throw new Error(message);
+  }
+
+  return true;
+}
+
+export async function updatePasswordWithToken(
+  accessToken: string,
+  newPassword: string
+): Promise<void> {
+  const url = `${getSupabaseUrl().replace(/\/$/, "")}/auth/v1/user`;
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      ...authHeaders(),
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ password: newPassword }),
+  });
+
+  if (!response.ok) {
+    let message = "Cập nhật mật khẩu thất bại";
+    try {
+      const err = await response.json();
+      message = err.error_description || err.msg || err.error || message;
+    } catch {}
+    throw new Error(message);
+  }
+}
+
+export async function consumeWebAuthHash(): Promise<{
+  session: MobileSession;
+  type: string | null;
+} | null> {
+  if (typeof window === "undefined" || !window.location?.hash) {
+    return null;
+  }
+
+  const hash = window.location.hash.startsWith("#")
+    ? window.location.hash.substring(1)
+    : window.location.hash;
+
+  if (!hash) {
+    return null;
+  }
+
+  const params = new URLSearchParams(hash);
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token") || "";
+  const expiresIn = params.get("expires_in");
+  const type = params.get("type");
+
+  if (!accessToken) {
+    return null;
+  }
+
+  try {
+    const userUrl = `${getSupabaseUrl().replace(/\/$/, "")}/auth/v1/user`;
+    const userRes = await fetch(userUrl, {
+      method: "GET",
+      headers: {
+        ...authHeaders(),
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    if (!userRes.ok) {
+      return null;
+    }
+
+    const userData = await userRes.json();
+    const session: MobileSession = {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_at: expiresIn
+        ? Math.floor(Date.now() / 1000) + parseInt(expiresIn, 10)
+        : Math.floor(Date.now() / 1000) + 3600,
+      user: {
+        id: userData.id,
+        email: userData.email,
+      },
+    };
+
+    await storeSession(session);
+
+    if (typeof window.history?.replaceState === "function") {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+    }
+
+    return { session, type };
+  } catch {
+    return null;
+  }
+}
+

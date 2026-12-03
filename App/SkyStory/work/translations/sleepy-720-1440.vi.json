@@ -1,0 +1,514 @@
+{
+  "storySlug": "sleepy-journey-world-above",
+  "locale": "vi",
+  "range": {
+    "startInclusive": 720,
+    "endExclusive": 1440
+  },
+  "segments": [
+    {
+      "id": 85,
+      "start": 728.08,
+      "end": 737.08,
+      "text": " Clutching the book against her chest, Clementine slowly approached Frederick.",
+      "vi": "Ôm chặt cuốn sách trước ngực, Clementine chậm rãi tiến đến chỗ Frederick."
+    },
+    {
+      "id": 86,
+      "start": 737.08,
+      "end": 743.08,
+      "text": " Above the desk hung a large exquisite clock.",
+      "vi": "Phía trên bàn là một chiếc đồng hồ lớn, tuyệt đẹp."
+    },
+    {
+      "id": 87,
+      "start": 743.08,
+      "end": 748.08,
+      "text": " It was already five o'clock.",
+      "vi": "Lúc này đã là năm giờ."
+    },
+    {
+      "id": 88,
+      "start": 748.08,
+      "end": 760.08,
+      "text": " Soon it would be time for dinner and her mother would most probably be wondering what had delayed her.",
+      "vi": "Chẳng bao lâu nữa sẽ đến giờ ăn tối, và hẳn mẹ cô bé đang tự hỏi điều gì đã khiến cô về muộn."
+    },
+    {
+      "id": 89,
+      "start": 760.08,
+      "end": 772.08,
+      "text": " Frederick's nose resided deep in his book and Clementine didn't have the heart to disturb him.",
+      "vi": "Frederick vẫn đang vùi mũi vào cuốn sách, còn Clementine không nỡ làm phiền ông."
+    },
+    {
+      "id": 90,
+      "start": 772.08,
+      "end": 780.08,
+      "text": " One minute went by, then two and three.",
+      "vi": "Một phút trôi qua, rồi hai phút, rồi ba phút."
+    },
+    {
+      "id": 91,
+      "start": 780.08,
+      "end": 791.08,
+      "text": " Clementine began to fidget, shifting her weight from one leg to the other and back again.",
+      "vi": "Clementine bắt đầu bồn chồn, chuyển trọng lượng từ chân này sang chân kia rồi lại ngược lại."
+    },
+    {
+      "id": 92,
+      "start": 791.08,
+      "end": 798.08,
+      "text": " She bent her lip and looked at the clock.",
+      "vi": "Cô bé bặm môi rồi nhìn đồng hồ."
+    },
+    {
+      "id": 93,
+      "start": 798.08,
+      "end": 806.08,
+      "text": " Frederick asked if she was in a rush and Clementine nodded.",
+      "vi": "Frederick hỏi cô bé có đang vội không, và Clementine gật đầu."
+    },
+    {
+      "id": 94,
+      "start": 806.08,
+      "end": 813.08,
+      "text": " He told her that she could have the book provided she answered one question.",
+      "vi": "Ông bảo cô bé có thể lấy cuốn sách, miễn là trả lời một câu hỏi."
+    },
+    {
+      "id": 95,
+      "start": 813.08,
+      "end": 819.08,
+      "text": " Do you believe in magic?",
+      "vi": "Cháu có tin vào phép thuật không?"
+    },
+    {
+      "id": 96,
+      "start": 819.08,
+      "end": 824.08,
+      "text": " Clementine thought the question rather peculiar.",
+      "vi": "Clementine thấy câu hỏi ấy khá kỳ lạ."
+    },
+    {
+      "id": 97,
+      "start": 824.08,
+      "end": 830.08,
+      "text": " Do I believe in magic?",
+      "vi": "Mình có tin vào phép thuật không nhỉ?"
+    },
+    {
+      "id": 98,
+      "start": 830.08,
+      "end": 838.08,
+      "text": " A long time ago, Clementine had believed ardently.",
+      "vi": "Ngày trước, Clementine từng tin tưởng mãnh liệt."
+    },
+    {
+      "id": 99,
+      "start": 838.08,
+      "end": 849.08,
+      "text": " She believed the authors of her bedtime stories to be historians rather than fiction writers.",
+      "vi": "Cô bé tin rằng tác giả những câu chuyện trước giờ ngủ của mình là các sử gia, chứ không phải những nhà văn viết truyện hư cấu."
+    },
+    {
+      "id": 100,
+      "start": 849.08,
+      "end": 859.08,
+      "text": " She believed in the tooth fairy and the Easter bunny and father Christmas.",
+      "vi": "Cô bé tin vào nàng tiên răng, chú thỏ Phục Sinh và ông già Noel."
+    },
+    {
+      "id": 101,
+      "start": 859.08,
+      "end": 867.08,
+      "text": " That was until she had the talk with her parents.",
+      "vi": "Cho đến khi cô bé nói chuyện với bố mẹ về những điều ấy."
+    },
+    {
+      "id": 102,
+      "start": 867.08,
+      "end": 875.08,
+      "text": " But then last December, she had crawled out of bed to her window.",
+      "vi": "Thế nhưng vào tháng Mười Hai năm ngoái, cô bé đã bò ra khỏi giường đến bên cửa sổ."
+    },
+    {
+      "id": 103,
+      "start": 875.08,
+      "end": 888.08,
+      "text": " And she had seen the shapes of a plump man, reindeer and sleigh move across the backdrop of the moon.",
+      "vi": "Và cô bé đã thấy bóng dáng một người đàn ông mập mạp, những chú tuần lộc cùng chiếc xe trượt tuyết lướt qua nền trăng."
+    },
+    {
+      "id": 104,
+      "start": 888.08,
+      "end": 902.08,
+      "text": " She had heard the jingle of bells, the melodic sound of chuckles and tiny hooves on snow.",
+      "vi": "Cô bé đã nghe tiếng chuông leng keng, tiếng cười khúc khích du dương và tiếng những móng guốc nhỏ nện trên tuyết."
+    },
+    {
+      "id": 105,
+      "start": 902.08,
+      "end": 917.08,
+      "text": " And in that moment, Clementine had done something she thought she would never do again, believe.",
+      "vi": "Và ngay khoảnh khắc ấy, Clementine đã làm điều mà cô từng nghĩ mình sẽ không bao giờ làm lại: tin tưởng."
+    },
+    {
+      "id": 106,
+      "start": 917.08,
+      "end": 931.08,
+      "text": " Now, holding the book more tightly than before, she looked into the green eyes of the book's shop owner and grinned.",
+      "vi": "Giờ đây, siết cuốn sách chặt hơn lúc trước, cô bé nhìn vào đôi mắt xanh của ông chủ hiệu sách và cười toe toét."
+    },
+    {
+      "id": 107,
+      "start": 931.08,
+      "end": 937.08,
+      "text": " She told him that she did believe.",
+      "vi": "Cô bé nói với ông rằng mình thực sự tin."
+    },
+    {
+      "id": 108,
+      "start": 937.08,
+      "end": 941.08,
+      "text": " Frederick let out a chuckle.",
+      "vi": "Frederick bật cười khẽ."
+    },
+    {
+      "id": 109,
+      "start": 941.08,
+      "end": 953.08,
+      "text": " He told Clementine that the book was hers and not to forget her umbrella because she would be needing it.",
+      "vi": "Ông bảo Clementine rằng cuốn sách thuộc về cô bé, và đừng quên chiếc ô vì cô sẽ cần đến nó."
+    },
+    {
+      "id": 110,
+      "start": 953.08,
+      "end": 970.08,
+      "text": " Then he chuckled again and picked up his book and away with the giants and fairies he went off to the land of story.",
+      "vi": "Rồi ông lại cười khẽ, cầm cuốn sách lên, và cùng những người khổng lồ với các nàng tiên, ông trở về miền đất của những câu chuyện."
+    },
+    {
+      "id": 111,
+      "start": 971.08,
+      "end": 981.08,
+      "text": " Clementine put on her coat and scarf, then pushed the book into her rucksack.",
+      "vi": "Clementine mặc áo khoác, quàng khăn rồi nhét cuốn sách vào ba lô."
+    },
+    {
+      "id": 112,
+      "start": 981.08,
+      "end": 989.08,
+      "text": " She grabbed her yellow umbrella and waived goodbye to Frederick.",
+      "vi": "Cô bé cầm chiếc ô vàng lên và vẫy tay chào tạm biệt Frederick."
+    },
+    {
+      "id": 113,
+      "start": 990.08,
+      "end": 1001.08,
+      "text": " Although he was reading, he still managed to see her from the corner of his eye and waived back.",
+      "vi": "Dù đang đọc sách, ông vẫn kịp nhìn thấy cô bé bằng khóe mắt và vẫy tay đáp lại."
+    },
+    {
+      "id": 114,
+      "start": 1001.08,
+      "end": 1007.08,
+      "text": " Outside, the weather was grim.",
+      "vi": "Bên ngoài, thời tiết thật ảm đạm."
+    },
+    {
+      "id": 115,
+      "start": 1007.08,
+      "end": 1014.08,
+      "text": " Though it was drizzling, the clouds seemed continuously heavy.",
+      "vi": "Mưa phùn vẫn rơi, còn những đám mây dường như nặng trĩu mãi không thôi."
+    },
+    {
+      "id": 116,
+      "start": 1014.08,
+      "end": 1023.08,
+      "text": " Greyish water ran off the pavement and into the gutter.",
+      "vi": "Nước xám đục chảy khỏi mặt đường rồi dồn vào rãnh thoát nước."
+    },
+    {
+      "id": 117,
+      "start": 1023.08,
+      "end": 1038.08,
+      "text": " The pavement was covered with leaves, many brown, a few green and a great deal, the color of butter.",
+      "vi": "Mặt đường phủ đầy lá: phần lớn màu nâu, một ít màu xanh, và rất nhiều chiếc mang màu vàng như bơ."
+    },
+    {
+      "id": 118,
+      "start": 1038.08,
+      "end": 1054.08,
+      "text": " An icy gust of wind blew in Clementine's direction so she buried her face deeper into her scarf and kept walking.",
+      "vi": "Một cơn gió buốt thổi về phía Clementine, khiến cô vùi mặt sâu hơn vào khăn quàng rồi tiếp tục bước đi."
+    },
+    {
+      "id": 119,
+      "start": 1055.08,
+      "end": 1068.08,
+      "text": " People rushed and cars drove by, splashing water onto the pavement and wetting the bottom of Clementine's tights.",
+      "vi": "Mọi người vội vã đi qua, xe cộ lướt tới làm nước bắn lên mặt đường và khiến phần gấu quần tất của Clementine ướt sũng."
+    },
+    {
+      "id": 120,
+      "start": 1068.08,
+      "end": 1075.08,
+      "text": " She groaned and walked on.",
+      "vi": "Cô bé rên rỉ rồi vẫn bước tiếp."
+    },
+    {
+      "id": 121,
+      "start": 1075.08,
+      "end": 1087.08,
+      "text": " Another gust of wind came, lifting her hand and the umbrella it was holding toward the sky.",
+      "vi": "Một cơn gió khác thổi đến, nâng bàn tay cô cùng chiếc ô đang cầm lên phía bầu trời."
+    },
+    {
+      "id": 122,
+      "start": 1087.08,
+      "end": 1094.08,
+      "text": " Clementine pulled the umbrella closer to her body.",
+      "vi": "Clementine kéo chiếc ô sát hơn vào người."
+    },
+    {
+      "id": 123,
+      "start": 1094.08,
+      "end": 1099.08,
+      "text": " Then another gust came with such force.",
+      "vi": "Rồi một cơn gió khác ập đến với sức mạnh khủng khiếp."
+    },
+    {
+      "id": 124,
+      "start": 1099.08,
+      "end": 1111.08,
+      "text": " It lifted not only the umbrella, but Clementine as well so that she was on her tiptoes.",
+      "vi": "Nó không chỉ nâng bổng chiếc ô mà còn nhấc cả Clementine lên, khiến cô bé phải kiễng chân."
+    },
+    {
+      "id": 125,
+      "start": 1111.08,
+      "end": 1123.08,
+      "text": " She fought with the wind as if it had a mind of its own, grunting, sighing and heaving.",
+      "vi": "Cô bé chống chọi với cơn gió như thể nó có ý chí riêng, vừa gằn giọng, thở dài vừa gắng sức."
+    },
+    {
+      "id": 126,
+      "start": 1123.08,
+      "end": 1131.08,
+      "text": " Just when she thought she had bested the wind, another gust came.",
+      "vi": "Ngay khi tưởng rằng mình đã thắng được cơn gió, một luồng gió khác lại ập tới."
+    },
+    {
+      "id": 127,
+      "start": 1131.08,
+      "end": 1144.08,
+      "text": " But this time, the air was warm and it did more than simply barrel through the streets and shake a few trees.",
+      "vi": "Nhưng lần này, không khí ấm áp, và nó không chỉ cuồn cuộn xuyên qua phố xá làm lay động vài hàng cây."
+    },
+    {
+      "id": 128,
+      "start": 1144.08,
+      "end": 1152.08,
+      "text": " It lifted Clementine clean off the pavement.",
+      "vi": "Nó nhấc bổng Clementine khỏi mặt đường."
+    },
+    {
+      "id": 129,
+      "start": 1152.08,
+      "end": 1156.08,
+      "text": " She squeaked with surprise.",
+      "vi": "Cô bé kêu ré lên vì kinh ngạc."
+    },
+    {
+      "id": 130,
+      "start": 1156.08,
+      "end": 1173.08,
+      "text": " But the streets were now empty and the cars had all disappeared, leaving behind nothing but the smell of exhaust pipes.",
+      "vi": "Nhưng lúc này đường phố đã vắng tanh, xe cộ đều biến mất, chỉ còn lại mùi khí thải."
+    },
+    {
+      "id": 131,
+      "start": 1173.08,
+      "end": 1183.08,
+      "text": " Clementine's legs dangled in mid air before she settled back on the pavement.",
+      "vi": "Đôi chân Clementine lơ lửng giữa không trung, rồi cô bé lại đáp xuống mặt đường."
+    },
+    {
+      "id": 132,
+      "start": 1183.08,
+      "end": 1191.08,
+      "text": " But she had no time to heav a sigh of relief as another gust came.",
+      "vi": "Nhưng cô bé chưa kịp thở phào thì một cơn gió khác lại thổi đến."
+    },
+    {
+      "id": 133,
+      "start": 1191.08,
+      "end": 1199.08,
+      "text": " It lifted her higher this time and a way she went.",
+      "vi": "Lần này nó nâng cô bé lên cao hơn, và thế là cô bay vút đi."
+    },
+    {
+      "id": 134,
+      "start": 1200.08,
+      "end": 1214.08,
+      "text": " She attempted to grab onto something, a washing line or a lump post, but they were all out of reach.",
+      "vi": "Cô bé cố bám lấy thứ gì đó, một dây phơi hay một cột đèn, nhưng tất cả đều ngoài tầm với."
+    },
+    {
+      "id": 135,
+      "start": 1214.08,
+      "end": 1227.08,
+      "text": " As Clementine flew upwards, she watched the city of London recede further into the distance.",
+      "vi": "Khi Clementine bay lên cao, cô bé nhìn thành phố London lùi xa dần vào khoảng cách."
+    },
+    {
+      "id": 136,
+      "start": 1227.08,
+      "end": 1240.08,
+      "text": " Up and up she went, above post boxes and power lines, beyond trees and chimney tops.",
+      "vi": "Cô bé cứ bay lên mãi, vượt qua những hòm thư và đường dây điện, vượt lên trên ngọn cây và đỉnh ống khói."
+    },
+    {
+      "id": 137,
+      "start": 1240.08,
+      "end": 1250.08,
+      "text": " London was now a patch of brown and black and green.",
+      "vi": "Giờ đây London chỉ còn là một mảng màu nâu, đen và xanh lục."
+    },
+    {
+      "id": 138,
+      "start": 1250.08,
+      "end": 1262.08,
+      "text": " Realising there was nothing much she could do, she gripped tightly onto the handle of her umbrella.",
+      "vi": "Nhận ra mình chẳng thể làm gì nhiều, cô bé nắm thật chặt cán ô."
+    },
+    {
+      "id": 139,
+      "start": 1262.08,
+      "end": 1275.08,
+      "text": " There was a significant thrill, a joy even, soaring where she thought only birds could reach.",
+      "vi": "Bay vút lên nơi cô từng nghĩ chỉ loài chim mới có thể chạm tới mang lại một cảm giác hồi hộp, thậm chí là niềm vui lớn lao."
+    },
+    {
+      "id": 140,
+      "start": 1276.08,
+      "end": 1285.08,
+      "text": " As Clementine approached the clouds, she saw a family in a hot air balloon.",
+      "vi": "Khi Clementine đến gần những đám mây, cô bé nhìn thấy một gia đình trên khinh khí cầu."
+    },
+    {
+      "id": 141,
+      "start": 1285.08,
+      "end": 1294.08,
+      "text": " The parents were pleasantly surprised and the children waived excitedly.",
+      "vi": "Hai người bố mẹ ngạc nhiên thích thú, còn lũ trẻ hào hứng vẫy tay."
+    },
+    {
+      "id": 142,
+      "start": 1294.08,
+      "end": 1307.08,
+      "text": " Clementine smiled and waived back, though she was sure to grip the umbrella tightly as she did so.",
+      "vi": "Clementine mỉm cười và vẫy tay đáp lại, nhưng vẫn nhớ nắm chặt chiếc ô trong lúc làm vậy."
+    },
+    {
+      "id": 143,
+      "start": 1307.08,
+      "end": 1318.08,
+      "text": " And then, just like the pavement, the family receded out of view.",
+      "vi": "Rồi cũng như mặt đường khi nãy, gia đình ấy lùi xa và khuất khỏi tầm mắt."
+    },
+    {
+      "id": 144,
+      "start": 1318.08,
+      "end": 1330.08,
+      "text": " Clementine broke through the clouds and now had an expansive view of the heavens.",
+      "vi": "Clementine xuyên qua những đám mây, và giờ đây trước mắt cô bé là khung cảnh bao la của bầu trời."
+    },
+    {
+      "id": 145,
+      "start": 1330.08,
+      "end": 1347.08,
+      "text": " Beyond the first layer of murky greyish atmosphere, the sky was pale blue with white swaths of clouds dotted all over it.",
+      "vi": "Phía trên lớp khí quyển xám đục đầu tiên, bầu trời xanh nhạt, điểm xuyết khắp nơi là những dải mây trắng."
+    },
+    {
+      "id": 146,
+      "start": 1347.08,
+      "end": 1353.08,
+      "text": " Still higher she rose.",
+      "vi": "Cô bé vẫn bay lên cao hơn nữa."
+    },
+    {
+      "id": 147,
+      "start": 1353.08,
+      "end": 1359.08,
+      "text": " And her joy turned to wonder in an instant.",
+      "vi": "Và trong chớp mắt, niềm vui của cô bé chuyển thành sự kinh ngạc."
+    },
+    {
+      "id": 148,
+      "start": 1359.08,
+      "end": 1365.08,
+      "text": " The clouds were now pink.",
+      "vi": "Những đám mây giờ đã chuyển sang màu hồng."
+    },
+    {
+      "id": 149,
+      "start": 1365.08,
+      "end": 1371.08,
+      "text": " Clementine was gently placed on one of them.",
+      "vi": "Clementine được nhẹ nhàng đặt lên một đám mây."
+    },
+    {
+      "id": 150,
+      "start": 1371.08,
+      "end": 1383.08,
+      "text": " The umbrella closed, wrapped the class around itself and positioned itself just beside her.",
+      "vi": "Chiếc ô khép lại, quấn dây buộc quanh mình rồi nằm ngay bên cạnh cô bé."
+    },
+    {
+      "id": 151,
+      "start": 1383.08,
+      "end": 1391.08,
+      "text": " Clementine hesitantly picked up the umbrella and looked at her feet.",
+      "vi": "Clementine ngập ngừng nhặt chiếc ô lên rồi nhìn xuống chân mình."
+    },
+    {
+      "id": 152,
+      "start": 1391.08,
+      "end": 1407.08,
+      "text": " She took a few steps and to her amazement, her feet sank into the clouds as if she were wading through snow.",
+      "vi": "Cô bé bước vài bước, và kinh ngạc nhận ra chân mình lún vào mây như thể đang lội qua tuyết."
+    },
+    {
+      "id": 153,
+      "start": 1407.08,
+      "end": 1419.08,
+      "text": " The clouds weren't exactly weightless, but they were not of any texture that she could place.",
+      "vi": "Những đám mây không hẳn là không có trọng lượng, nhưng chúng cũng chẳng có kết cấu nào mà cô bé có thể gọi tên."
+    },
+    {
+      "id": 154,
+      "start": 1419.08,
+      "end": 1422.08,
+      "text": " She looked around.",
+      "vi": "Cô bé nhìn quanh."
+    },
+    {
+      "id": 155,
+      "start": 1422.08,
+      "end": 1432.08,
+      "text": " Next to her was a rather large sign that read Pick Up Point.",
+      "vi": "Bên cạnh cô bé là một tấm biển khá lớn, trên đó viết: “Điểm đón”."
+    },
+    {
+      "id": 156,
+      "start": 1432.08,
+      "end": 1440.08,
+      "text": " Clementine scratched her head and sat on the cloud cross-legged.",
+      "vi": "Clementine gãi đầu rồi ngồi xếp bằng trên đám mây."
+    }
+  ]
+}

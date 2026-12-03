@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Nông trại thảo mộc",
+    "slug": "nongtrai-herb-garden-preview",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "scheme": "nongtrai",
+    "plugins": ["expo-router"]
+  }
+}

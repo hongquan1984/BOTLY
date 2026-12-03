@@ -222,7 +222,7 @@ export const VILLAGE_TOUR_STOPS: TourStop[] = [
 
 interface VillageCinematicTourModalProps {
   visible: boolean;
-  onFinish: () => void;
+  onFinish: (skipped?: boolean) => void;
   onHighlightLandmark: (target: HighlightLandmarkTarget | null) => void;
   onCameraViewChange: (view: "overview" | "close") => void;
 }
@@ -312,15 +312,16 @@ export function VillageCinematicTourModal({
   };
 
   const handleSkip = () => {
-    handleComplete();
+    handleComplete(true);
   };
 
-  const handleComplete = () => {
+  const handleComplete = (skipped = false) => {
+    setStepIndex(0);
     // 1. Immediately dismiss modal synchronously so UI updates instantly
     try {
       onHighlightLandmark(null);
       onCameraViewChange("close");
-      onFinish();
+      onFinish(skipped);
     } catch (e) {
       console.warn("Error dismissing tour modal:", e);
     }
@@ -330,10 +331,10 @@ export function VillageCinematicTourModal({
       playDolphinWhistle(0.4);
     } catch {}
 
-    // 3. Persist completion flag and advance tour step to journey_track so the world screen is 100% clean
+    // 3. Persist completion flag and start InteractiveTourCard at Step 1/6 ("welcome")
     try {
       AsyncStorage.setItem(VILLAGE_CINEMATIC_TOUR_COMPLETED_KEY, "true").catch(() => {});
-      setTourStep("journey_track");
+      setTourStep("welcome");
       DeviceEventEmitter.emit("VILLAGE_CINEMATIC_TOUR_DONE");
     } catch (e) {
       console.warn("Failed to broadcast tour completion:", e);

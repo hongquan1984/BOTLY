@@ -1,3 +1,7 @@
+## Mobile Detective rewards — TSK-0003
+
+XP and Xu mark completion of an educational case. Reward eligibility comes from the server's check of the published case and the player's saved progress. Retrying a case must not award XP or Xu again.
+
 ## 3D Floating Village & World Exploration Safety Boundary — 2026-11-24 (Cycle 148)
 The Three.js Cozy Fantasy Floating Village (`word3d`, port 5173 embedded into HealthClues Mobile `app/(game)/world.tsx`) functions strictly as an interactive lifestyle gamification and wellness habit discovery space. Station landmarks (Nhà Thảo Mộc, Nhà Âm Thanh, Thiền Đường Hơi Thở, Quảng Trường Nhiệm Vụ) provide non-clinical relaxation activities, mindfulness exercises, and habit-tracking awareness. Interactions do not provide clinical diagnoses, medical treatments, or pharmacologic prescriptions. All health-tracking metrics maintain user privacy and comply with non-diagnostic wellness disclaimers.
 

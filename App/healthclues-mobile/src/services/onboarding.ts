@@ -3,6 +3,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { saveMobileGoals } from "./healthclues";
 import { getApiBaseUrl, getStoredSession } from "./api";
 import type { MobileWellnessGoal } from "../hooks/useWorld";
+import {
+  ECONOMY_CHANGED_EVENT,
+  calculateLevelFromExp,
+  getLocalExp,
+  getStoredCoins,
+  setStoredExp,
+} from "../modules/economy/economyStorage";
 
 export type ConcernGroup = "health" | "sleep";
 
@@ -100,14 +107,19 @@ export const STARTER_PROFILE_KEY = "healthclues-starter-profile";
  * Matches Web HealthCluesGoalFirstDiscovery concerns 1:1.
  */
 export const HEALTH_CONCERNS: ConcernOption[] = [
-  { id: "sleep", en: "Sleep & insomnia", vi: "Mất ngủ & Khó ngủ", group: "sleep" },
+  { id: "life_change", en: "Transform Life & Beat Procrastination", vi: "Thay đổi cuộc sống & Vượt qua trì hoãn", group: "health" },
+  { id: "energy", en: "Boost Energy & Daily Focus", vi: "Hết uể oải & Nâng năng lượng, tập trung", group: "health" },
+  { id: "sleep", en: "Sleep & insomnia", vi: "Ngủ ngon & Hồi phục sâu", group: "sleep" },
+  { id: "stress", en: "Stress", vi: "Giảm stress, lo âu & Cân bằng cảm xúc", group: "health" },
+  { id: "self_discovery", en: "Self-Discovery & Life Rhythm", vi: "Tìm hiểu bản thân & Định hướng nhịp sống", group: "health" },
+  { id: "vitality", en: "Posture, Fitness & Clean Eating", vi: "Giảm đau mỏi, Giữ dáng & Ăn uống lành", group: "health" },
+  { id: "health_metrics", en: "Track Metrics & Specific Health", vi: "Theo dõi chỉ số & Vấn đề sức khỏe riêng", group: "health" },
   { id: "gout", en: "Gout / high uric acid", vi: "Gút / axit uric cao", group: "health" },
   { id: "weight", en: "Weight management", vi: "Giảm cân / quản lý cân nặng", group: "health" },
   { id: "glucose", en: "Blood glucose / diabetes", vi: "Đường huyết / Tiểu đường", group: "health" },
   { id: "blood-pressure", en: "Blood pressure", vi: "Huyết áp", group: "health" },
   { id: "migraine", en: "Headache / migraine", vi: "Đau đầu / migraine", group: "health" },
   { id: "digestion", en: "Digestion", vi: "Tiêu hóa", group: "health" },
-  { id: "stress", en: "Stress", vi: "Căng thẳng", group: "health" },
   { id: "general", en: "General healthy living", vi: "Sức khỏe tổng thể", group: "health" },
   { id: "aging", en: "Healthy aging", vi: "Lão hóa khỏe mạnh", group: "health" },
   { id: "beauty", en: "Beauty and wellness", vi: "Làm đẹp / chăm sóc sức khỏe", group: "health" },
@@ -145,6 +157,50 @@ export const CONCERN_FACTORS: Record<string, FactorOption[]> = {
     { id: "stress", en: "Stress or thoughts keep me awake", vi: "Căng thẳng hoặc suy nghĩ khiến tôi khó ngủ" },
     { id: "waking", en: "I often wake during the night", vi: "Tôi thường tỉnh giấc giữa đêm" },
   ],
+  life_change: [
+    { id: "morning-delay", en: "Mornings feel rushed so I skip my planned start", vi: "Buổi sáng hay vội vàng nên dễ bỏ lỡ thói quen đầu ngày" },
+    { id: "midday-slump", en: "Work pulls me away and I forget my routine", vi: "Giữa giờ làm bị cuốn đi nên quên mất kế hoạch" },
+    { id: "evening-tired", en: "By evening I feel drained and put it off until tomorrow", vi: "Buổi tối mệt rồi nên hay tặc lưỡi 'để mai làm'" },
+    { id: "late-phone", en: "Scrolling my phone late at night ruins the next morning", vi: "Hay thức khuya lướt điện thoại làm hỏng nhịp hôm sau" },
+    { id: "too-ambitious", en: "Setting goals that are too big makes me quit early", vi: "Từng đặt mục tiêu quá sức nên dễ bỏ cuộc giữa chừng" },
+  ],
+  energy: [
+    { id: "afternoon-crash", en: "I hit an energy crash or sleepiness in the afternoon", vi: "Hay buồn ngủ, tụt pin vào đầu giờ chiều" },
+    { id: "brain-fog", en: "It is hard to stay focused without getting distracted", vi: "Khó tập trung sâu, đầu óc hay bị xao nhãng" },
+    { id: "low-hydration", en: "I forget to drink water or rely too much on coffee", vi: "Làm việc quên uống nước hoặc lạm dụng cà phê" },
+    { id: "sedentary-fatigue", en: "Sitting for long hours leaves my body sluggish", vi: "Ngồi liên tục nhiều giờ khiến cơ thể ì ạch" },
+  ],
+  stress: [
+    { id: "work-pressure", en: "Work deadlines and daily responsibilities pile up", vi: "Áp lực công việc, deadline dồn dập" },
+    { id: "overthinking", en: "Overthinking makes it hard for my mind to switch off", vi: "Hay suy nghĩ nhiều, khó thả lỏng đầu óc" },
+    { id: "mood-swings", en: "My mood or patience drops when I am overwhelmed", vi: "Cảm xúc dễ cáu gắt hoặc hụt năng lượng bất chợt" },
+    { id: "no-me-time", en: "I rarely get 10-15 quiet minutes just for myself", vi: "Thiếu khoảng lặng 10–15 phút cho riêng bản thân" },
+  ],
+  self_discovery: [
+    { id: "understand-rhythm", en: "I want to learn my natural energy peaks and body rhythm", vi: "Muốn hiểu nhịp sinh học & thời điểm sung sức nhất của mình" },
+    { id: "inner-balance", en: "I want to spot what throws my body and mind off balance", vi: "Muốn hiểu điểm mạnh và chỗ mình dễ mất cân bằng" },
+    { id: "mindful-direction", en: "I am looking for a calmer, more intentional daily direction", vi: "Đang tìm một nếp sống có định hướng và ý nghĩa hơn" },
+    { id: "track-mood", en: "I want to observe how my mood and habits shift each week", vi: "Muốn quan sát tâm trạng và cơ thể thay đổi ra sao mỗi tuần" },
+  ],
+  vitality: [
+    { id: "neck-back-stiff", en: "My neck, shoulders, or lower back get stiff from sitting", vi: "Hay đau mỏi vai gáy, lưng hoặc mắt do ngồi lâu" },
+    { id: "irregular-eating", en: "My meals are rushed or low in greens and fiber", vi: "Ăn uống thất thường, ít rau xanh hoặc ít chất xơ" },
+    { id: "low-movement", en: "I get very little light movement or walking each day", vi: "Ít vận động, đi bộ dưới 3.000 bước/ngày" },
+    { id: "posture-weight", en: "I want lighter digestion, better posture, and steady tone", vi: "Muốn cải thiện vóc dáng, sự dẻo dai và tiêu hóa nhẹ nhàng" },
+  ],
+  health_metrics: [
+    { id: "metric-glucose", en: "Blood sugar / sweet drinks or irregular meals", vi: "Quan tâm đường huyết / đồ ngọt hoặc ăn uống thất thường" },
+    { id: "metric-bp", en: "Blood pressure / heart rate / work stress", vi: "Quan tâm huyết áp / nhịp tim / căng thẳng" },
+    { id: "metric-uric", en: "Uric acid (gout) / red meat, seafood, or alcohol", vi: "Quan tâm axit uric (gút) / thịt đỏ, hải sản, bia rượu" },
+    { id: "metric-digestion", en: "Digestion / stomach comfort / late dinners", vi: "Quan tâm tiêu hóa / dạ dày / ăn tối muộn" },
+    { id: "metric-habit", en: "I want a steady daily tracking and hydration routine", vi: "Muốn tạo thói quen theo dõi và uống nước đều mỗi ngày" },
+  ],
+  career_wealth: [
+    { id: "wealth-procrastinate", en: "I know what I should work on, but keep putting it off", vi: "Biết việc cần làm để phát triển nhưng hay trì hoãn" },
+    { id: "wealth-energy", en: "After work I feel too drained to learn or build extra income", vi: "Sau giờ làm bị cạn năng lượng, không đủ sức học hay làm thêm" },
+    { id: "wealth-focus", en: "Distractions and late-night scrolling break my focus", vi: "Hay mất tập trung, thức khuya lướt mạng làm giảm hiệu suất" },
+    { id: "wealth-stress", en: "Financial or career pressure makes my mind tense and tired", vi: "Áp lực tiền bạc & công việc khiến đầu óc căng thẳng, khó tỉnh táo" },
+  ],
 };
 
 export const FALLBACK_FACTORS: FactorOption[] = [
@@ -175,6 +231,156 @@ export function generateUuidV4(): string {
 /**
  * Aggregates unique lifestyle factors relevant to the user's selected health concerns.
  */
+export function getAdaptiveStep2Question(
+  selectedConcernIds: string[],
+  concernNote: string,
+  locale: "vi" | "en"
+): { title: string; subtitle: string } {
+  const note = concernNote.trim();
+  const primary = selectedConcernIds[0] || "";
+  if (note && (primary === "other" || !primary)) {
+    if (/giàu|tiền|tài chính|thu nhập|kinh doanh|sự nghiệp|làm ăn|wealth|money|career/.test(note.toLowerCase())) {
+      return {
+        title: locale === "vi"
+          ? `Để hướng tới "${note}", thói quen hằng ngày nào đang cản bạn nhiều nhất?`
+          : `To move toward "${note}", which daily bottleneck holds you back most?`,
+        subtitle: locale === "vi"
+          ? "Lumi sẽ gợi ý thói quen giữ năng lượng, tập trung và kỷ luật để bạn bứt phá mỗi ngày."
+          : "Lumi will tailor focus, energy, and consistency habits to support your goal.",
+      };
+    }
+    return {
+      title: locale === "vi"
+        ? `Với "${note}", điều gì đang làm bạn thấy khó hoặc hay bị chùn bước nhất?`
+        : `Regarding "${note}", what gets in your way the most?`,
+      subtitle: locale === "vi"
+        ? "Chọn nhanh các yếu tố bên dưới hoặc ghi thêm để Lumi gợi ý lộ trình sát nhất cho bạn."
+        : "Pick what applies below or add a quick note so Lumi can tailor your plan.",
+    };
+  }
+  switch (primary) {
+    case "life_change":
+      return {
+        title: locale === "vi"
+          ? "Lúc nào bạn dễ bị chùn bước hoặc trì hoãn thói quen nhất?"
+          : "When do you find it hardest to stay consistent?",
+        subtitle: locale === "vi"
+          ? "Lumi sẽ gợi ý bước khởi đầu thật nhỏ để bạn làm được ngay hôm nay."
+          : "Lumi will suggest tiny, realistic steps you can start today.",
+      };
+    case "energy":
+      return {
+        title: locale === "vi"
+          ? "Cơ thể bạn thường bị tụt năng lượng hoặc mất tập trung vào lúc nào?"
+          : "When do you usually feel most drained or unfocused?",
+        subtitle: locale === "vi"
+          ? "Chọn các thói quen gần giống bạn nhất để Lumi cân chỉnh nhịp sinh hoạt."
+          : "Pick the patterns closest to your day.",
+      };
+    case "sleep":
+      return {
+        title: locale === "vi"
+          ? "Điều gì thường làm giấc ngủ của bạn bị gián đoạn nhất?"
+          : "What disrupts your sleep the most?",
+        subtitle: locale === "vi"
+          ? "Lumi sẽ chọn sẵn thói quen thư giãn buổi tối phù hợp cho bạn."
+          : "Lumi will match calming evening habits for you.",
+      };
+    case "stress":
+      return {
+        title: locale === "vi"
+          ? "Áp lực hay căng thẳng của bạn thường đến từ đâu?"
+          : "Where does most of your daily stress come from?",
+        subtitle: locale === "vi"
+          ? "Chọn nhanh để Lumi gợi ý bài thở, âm thanh và nhịp nghỉ phù hợp."
+          : "Choose what fits so Lumi can recommend breathwork and rest.",
+      };
+    case "self_discovery":
+      return {
+        title: locale === "vi"
+          ? "Bạn muốn khám phá và hiểu rõ điều gì nhất ở bản thân?"
+          : "What would you like to understand better about yourself?",
+        subtitle: locale === "vi"
+          ? "Sau bước này Lumi sẽ đưa bạn vào Hành Trình và gặp Bạch Hạc Tiên Sinh!"
+          : "Next, Lumi will guide your Journey and introduce Master White Crane!",
+      };
+    case "vitality":
+      return {
+        title: locale === "vi"
+          ? "Cơ thể hoặc chế độ ăn uống của bạn đang gặp khó ở điểm nào?"
+          : "Which part of movement or nutrition feels hardest right now?",
+        subtitle: locale === "vi"
+          ? "Lumi sẽ gợi ý bài tập nhẹ và thảo mộc dưỡng sinh phù hợp."
+          : "Lumi will suggest gentle movement and herbal care.",
+      };
+    case "health_metrics":
+      return {
+        title: locale === "vi"
+          ? "Bạn đang muốn theo dõi chỉ số hoặc vấn đề sức khỏe nào?"
+          : "Which health metrics or areas are you tracking?",
+        subtitle: locale === "vi"
+          ? "Chọn các yếu tố liên quan bên dưới để Lumi gợi ý thói quen chăm sóc phù hợp."
+          : "Pick what applies below so Lumi can tailor supportive daily habits.",
+      };
+    default:
+      return {
+        title: locale === "vi"
+          ? "Những điều nào dưới đây đúng với nếp sinh hoạt hiện tại của bạn?"
+          : "Which of these apply to your daily routine?",
+        subtitle: locale === "vi"
+          ? "Chọn nhiều mục nếu đúng (hoặc ghi chú thêm bên dưới)."
+          : "Choose any that apply, or add a note below.",
+      };
+  }
+}
+
+export async function fetchAdaptiveStep2Question(
+  selectedConcernIds: string[],
+  concernNote: string,
+  locale: "vi" | "en"
+): Promise<{ title: string; subtitle: string; options: FactorOption[]; provider: "GEMINI_AI" | "SMART_LOCAL" }> {
+  const localQuestion = getAdaptiveStep2Question(selectedConcernIds, concernNote, locale);
+  const localOptions = getFactorsForConcerns(selectedConcernIds, concernNote);
+  const concernLabels = HEALTH_CONCERNS.filter((c) => selectedConcernIds.includes(c.id))
+    .map((c) => (locale === "vi" ? c.vi : c.en));
+  const concernText = concernNote.trim() || concernLabels.join(", ");
+  if (!concernText) {
+    return { ...localQuestion, options: localOptions, provider: "SMART_LOCAL" };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch("/api/healthclues/discovery-followup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ concernText, locale }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const json = await res.json();
+      if (json?.ok && json?.title && Array.isArray(json?.options) && json.options.length >= 2) {
+        const mappedOptions: FactorOption[] = json.options.map((opt: any, idx: number) => ({
+          id: String(opt?.id || `ai-${idx + 1}`).replace(/[^a-z0-9-]/gi, "-").toLowerCase(),
+          vi: String(opt?.vi || opt?.en || "").trim(),
+          en: String(opt?.en || opt?.vi || "").trim(),
+        })).filter((o: FactorOption) => o.vi.length > 0);
+        if (mappedOptions.length >= 2) {
+          return {
+            title: String(json.title),
+            subtitle: String(json.subtitle || localQuestion.subtitle),
+            options: mappedOptions,
+            provider: "GEMINI_AI",
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall back cleanly to smart local options
+  }
+  return { ...localQuestion, options: localOptions, provider: "SMART_LOCAL" };
+}
+
 export function getFactorsForConcerns(selectedConcernIds: string[], concernNote: string): FactorOption[] {
   const collected: FactorOption[] = [];
   const seen = new Set<string>();
@@ -182,9 +388,14 @@ export function getFactorsForConcerns(selectedConcernIds: string[], concernNote:
 
   for (const cid of selectedConcernIds) {
     let list = CONCERN_FACTORS[cid];
-    if (!list && cid === "stress") list = CONCERN_FACTORS.sleep;
-    if (!list && cid === "other" && /ngủ|mất ngủ|sleep|stress|căng thẳng/.test(lowerNote)) {
-      list = CONCERN_FACTORS.sleep;
+    if (!list && cid === "other") {
+      if (/giàu|tiền|tài chính|thu nhập|kinh doanh|sự nghiệp|làm ăn|wealth|money|career/.test(lowerNote)) list = CONCERN_FACTORS.career_wealth;
+      else if (/ngủ|mất ngủ|sleep/.test(lowerNote)) list = CONCERN_FACTORS.sleep;
+      else if (/stress|căng thẳng|lo âu|áp lực/.test(lowerNote)) list = CONCERN_FACTORS.stress;
+      else if (/trì hoãn|lười|thói quen|kỷ luật/.test(lowerNote)) list = CONCERN_FACTORS.life_change;
+      else if (/năng lượng|mệt|tập trung|uể oải/.test(lowerNote)) list = CONCERN_FACTORS.energy;
+      else if (/vai gáy|lưng|mỏi|dáng|ăn/.test(lowerNote)) list = CONCERN_FACTORS.vitality;
+      else if (/đường huyết|tiểu đường|gút|axit uric|huyết áp/.test(lowerNote)) list = CONCERN_FACTORS.glucose;
     }
     if (!list) list = FALLBACK_FACTORS;
     for (const item of list) {
@@ -305,6 +516,170 @@ export function buildLocalPersonalizedGoals(profile: MobileHealthProfile): AiSug
   const focusLabel = profile.adaptiveDiscovery.concernDetail || profile.adaptiveDiscovery.focusLabel;
   const answerIds = new Set(profile.adaptiveDiscovery.answers.flatMap((a) => a.answerIds));
   const combined = `${focusLabel} ${profile.topic} ${profile.adaptiveDiscovery.answers.flatMap((a) => [...a.answerLabels, a.optionalText || ""]).join(" ")}`.toLowerCase();
+
+  if (/giàu|tiền|tài chính|thu nhập|kinh doanh|sự nghiệp|làm ăn|wealth|money|career/.test(combined)) {
+    return [
+      {
+        goalId: "local-wealth-deepwork",
+        category: "mindfulness",
+        iconKey: "mindfulness",
+        title: { en: "25-Minute Distraction-Free Skill or Income Block", vi: "25 phút tập trung sâu học kỹ năng hoặc làm việc tạo giá trị" },
+        relevanceReason: {
+          en: `Tailored for "${focusLabel}": consistent focused output every day compounds faster than bursts of motivation.`,
+          vi: `Phù hợp với "${focusLabel}": duy trì 25 phút tập trung mỗi ngày để học kỹ năng hoặc xử lý việc quan trọng tạo đà bứt phá rõ rệt.`,
+        },
+        optionA: { title: { en: "25 mins deep focus", vi: "25 phút tập trung sâu" }, action: { en: "Spend 25 uninterrupted minutes on your highest-value skill or task", vi: "Dành 25 phút tắt thông báo để làm 1 việc giá trị nhất hoặc học kỹ năng mới" } },
+        optionB: { title: { en: "Morning + evening 25m", vi: "Sáng & tối 25 phút" }, action: { en: "Complete one 25-minute focus block in the morning and one in the evening", vi: "Duy trì 1 phiên 25 phút buổi sáng và 1 phiên buổi tối để bứt tốc" } },
+      },
+      {
+        goalId: "local-wealth-sleep-clarity",
+        category: "sleep",
+        iconKey: "sleep",
+        title: { en: "Protect Sleep to Keep Decision-Making Sharp", vi: "Ngủ đủ & ngưng lướt mạng 20p tối để đầu óc minh mẫn" },
+        relevanceReason: {
+          en: "Fatigue ruins judgment and willpower; sharp morning energy helps you execute better.",
+          vi: "Thiếu ngủ làm giảm khả năng ra quyết định và kỷ luật; ngủ sớm hơn 20 phút giúp hôm sau làm việc hiệu quả hơn hẳn.",
+        },
+        optionA: { title: { en: "20m screen-free wind-down", vi: "20p rời màn hình trước ngủ" }, action: { en: "Put phone away 20 minutes before bed to protect next-day focus", vi: "Đặt điện thoại ra xa 20 phút trước khi ngủ để sáng mai tỉnh táo làm việc" } },
+        optionB: { title: { en: "Fixed sleep schedule", vi: "Giờ ngủ cố định" }, action: { en: "Keep a consistent bedtime and wake time to sustain peak energy", vi: "Giữ giờ ngủ và giờ dậy cố định mỗi ngày để duy trì phong độ cao" } },
+      },
+      {
+        goalId: "local-wealth-stress-reset",
+        category: "movement",
+        iconKey: "movement",
+        title: { en: "10-Minute Walk or Breath Reset to Clear Pressure", vi: "10 phút đi bộ hoặc hít thở xả áp lực công việc" },
+        relevanceReason: {
+          en: "Physical movement and slow breathing keep you calm under financial or career pressure.",
+          vi: "Vận động nhẹ giúp giảm căng thẳng và giữ bình tĩnh khi đối mặt với áp lực mục tiêu.",
+        },
+        optionA: { title: { en: "10-minute reset walk", vi: "10 phút đi bộ thư giãn" }, action: { en: "Take a 10-minute brisk walk to clear your head after work", vi: "Đi bộ nhanh 10 phút sau giờ làm để xả áp lực và nạp lại năng lượng" } },
+        optionB: { title: { en: "Walk + 3-min breathwork", vi: "Đi bộ + 3 phút thở" }, action: { en: "Pair a 10-minute walk with 3 minutes of slow breathing", vi: "Kết hợp đi bộ 10 phút và 3 phút thở sâu trước khi làm việc quan trọng" } },
+      },
+    ];
+  }
+
+  if (/trì hoãn|kỷ luật|thay đổi cuộc sống|chùn bước|procrastination|transform life|consistent/.test(combined)) {
+    return [
+      {
+        goalId: "local-life-2min-start",
+        category: "mindfulness",
+        iconKey: "mindfulness",
+        title: { en: "2-Minute Micro-Start Every Morning", vi: "Quy tắc 2 phút: Bắt đầu 1 việc nhỏ mỗi sáng" },
+        relevanceReason: {
+          en: `Tailored for "${focusLabel}": starting with just 2 minutes removes resistance and builds daily momentum.`,
+          vi: `Phù hợp với "${focusLabel}": bắt đầu cực nhỏ trong 2 phút giúp vượt qua sức ỳ và tạo đà kỷ luật cả ngày.`,
+        },
+        optionA: { title: { en: "2 minutes right after waking", vi: "2 phút ngay khi dậy" }, action: { en: "Do 1 tiny 2-minute habit right after brushing teeth", vi: "Làm đúng 1 việc nhỏ 2 phút (uống nước ấm hoặc dọn bàn) ngay sau khi đánh răng" } },
+        optionB: { title: { en: "Morning + midday check-in", vi: "2 mốc sáng & trưa" }, action: { en: "Complete a 2-minute habit in the morning and a 5-minute reset at noon", vi: "Hoàn thành 1 việc nhỏ buổi sáng và 5 phút sắp xếp lại việc buổi trưa" } },
+      },
+      {
+        goalId: "local-life-phone-cutoff",
+        category: "sleep",
+        iconKey: "sleep",
+        title: { en: "Put Phone Away 20 Mins Earlier at Night", vi: "Ngưng lướt điện thoại sớm hơn 20 phút buổi tối" },
+        relevanceReason: {
+          en: "Late-night scrolling drains tomorrow's willpower; protecting the last 20 minutes resets your rhythm.",
+          vi: "Thức khuya lướt máy khiến sáng hôm sau dễ mệt và trì hoãn; giữ 20 phút yên tĩnh cuối ngày giúp lấy lại nhịp sống.",
+        },
+        optionA: { title: { en: "20 mins screen-free before bed", vi: "20 phút không màn hình" }, action: { en: "Put phone on charge outside reach 20 minutes before sleep", vi: "Đặt điện thoại ra xa 20 phút trước khi ngủ để đọc vài trang sách hoặc thở chậm" } },
+        optionB: { title: { en: "40 mins digital sunset", vi: "40 phút ngắt màn hình" }, action: { en: "Turn off work/social notifications 40 minutes before bedtime", vi: "Tắt thông báo và ngưng màn hình 40 phút trước giờ đi ngủ" } },
+      },
+      {
+        goalId: "local-life-daily-win",
+        category: "movement",
+        iconKey: "movement",
+        title: { en: "10-Minute Daily Walk or Stretch Reset", vi: "10 phút đi bộ hoặc vận động nhẹ phá vỡ sức ỳ" },
+        relevanceReason: {
+          en: "Physical movement breaks mental inertia faster than forcing willpower alone.",
+          vi: "Chuyển động cơ thể 10 phút giúp cắt cơn uể oải nhanh hơn nhiều so với việc chỉ ép bản thân suy nghĩ.",
+        },
+        optionA: { title: { en: "10-minute walk/stretch", vi: "10 phút vận động nhẹ" }, action: { en: "Walk or stretch for 10 minutes at your lowest-energy hour", vi: "Đi bộ hoặc giãn cơ 10 phút vào khung giờ bạn hay bị chùn bước nhất" } },
+        optionB: { title: { en: "20-minute brisk walk", vi: "20 phút đi bộ nhanh" }, action: { en: "Take a brisk 20-minute walk outdoors without scrolling", vi: "Đi bộ nhanh 20 phút ngoài trời và không cầm điện thoại" } },
+      },
+    ];
+  }
+
+  if (/năng lượng|uể oải|tập trung|tụt pin|energy|focus|brain fog/.test(combined)) {
+    return [
+      {
+        goalId: "local-energy-water",
+        category: "hydration",
+        iconKey: "water",
+        title: { en: "Morning Hydration Before Coffee", vi: "Uống 1 ly nước lọc ấm trước khi dùng cà phê" },
+        relevanceReason: {
+          en: `Tailored for "${focusLabel}": mild dehydration is a common trigger for midday fatigue and brain fog.`,
+          vi: `Phù hợp với "${focusLabel}": thiếu nước nhẹ là nguyên nhân phổ biến gây uể oải và khó tập trung đầu giờ chiều.`,
+        },
+        optionA: { title: { en: "1 glass on waking", vi: "1 ly nước buổi sáng" }, action: { en: "Drink 250ml plain water within 15 minutes of waking", vi: "Uống 250ml nước lọc trong 15 phút đầu sau khi thức dậy" } },
+        optionB: { title: { en: "Morning + 2pm hydration", vi: "Sáng & 14h chiều" }, action: { en: "Drink 250ml on waking and 250ml at 2 PM to beat the afternoon slump", vi: "Uống 250ml lúc sáng dậy và 250ml lúc 14h chiều để tránh tụt năng lượng" } },
+      },
+      {
+        goalId: "local-energy-break",
+        category: "movement",
+        iconKey: "movement",
+        title: { en: "3-Minute Posture & Eye Reset Every 90 Mins", vi: "Đứng dậy giãn cơ & nhìn xa 3 phút mỗi 90 phút" },
+        relevanceReason: {
+          en: "Short movement breaks restore blood flow and clear mental fatigue.",
+          vi: "Ngồi liên tục làm giảm tuần hoàn; 3 phút đứng dậy vươn vai giúp đầu óc tỉnh táo trở lại.",
+        },
+        optionA: { title: { en: "2 breaks/day", vi: "2 lần nghỉ ngắn/ngày" }, action: { en: "Stand up and stretch neck & shoulders for 3 minutes twice a day", vi: "Đứng dậy xoay vai gáy và nhìn xa 3 phút vào giữa sáng và giữa chiều" } },
+        optionB: { title: { en: "4 breaks/day", vi: "4 lần nghỉ ngắn/ngày" }, action: { en: "Take a 3-minute stretch break every 90 minutes of desk work", vi: "Cứ sau 90 phút ngồi làm việc thì đứng dậy giãn cơ 3 phút" } },
+      },
+      {
+        goalId: "local-energy-breath",
+        category: "mindfulness",
+        iconKey: "mindfulness",
+        title: { en: "5-Minute Deep Breath Recharge", vi: "5 phút hít thở sâu nạp lại tập trung" },
+        relevanceReason: {
+          en: "Slow rhythmic breathing calms mental noise and sharpens attention.",
+          vi: "Nhịp thở chậm giúp giảm nhiễu loạn suy nghĩ và đưa não bộ về trạng thái tập trung.",
+        },
+        optionA: { title: { en: "3 mins box breathing", vi: "3 phút thở đều" }, action: { en: "Practice 3 minutes of slow breathing before your main task", vi: "Thực hành 3 phút thở chậm 4-4-4 trước khi bắt đầu việc quan trọng" } },
+        optionB: { title: { en: "5 mins Zen Pavilion", vi: "5 phút Điện Thiền Định" }, action: { en: "Complete a 5-minute breathing reset in Zen Pavilion", vi: "Mở Điện Thiền Định thực hành 5 phút hít thở nạp năng lượng" } },
+      },
+    ];
+  }
+
+  if (/tìm hiểu bản thân|nhịp sống|khí chất|self-discovery|rhythm|vai gáy|đau mỏi|posture/.test(combined)) {
+    return [
+      {
+        goalId: "local-self-journal",
+        category: "mindfulness",
+        iconKey: "mindfulness",
+        title: { en: "1-Minute Daily Mood & Energy Check-in", vi: "Ghi nhận 1 phút tâm trạng & mức năng lượng mỗi ngày" },
+        relevanceReason: {
+          en: `Tailored for "${focusLabel}": noticing daily patterns reveals what truly energizes or drains you.`,
+          vi: `Phù hợp với "${focusLabel}": quan sát nhịp cơ thể và tâm trạng hằng ngày giúp bạn hiểu rõ điều gì hợp với mình nhất.`,
+        },
+        optionA: { title: { en: "1 quick evening check-in", vi: "Check-in nhanh buổi tối" }, action: { en: "Log your mood and 1 short line about your energy today", vi: "Chọn trạng thái cảm xúc và ghi 1 dòng ngắn về năng lượng hôm nay" } },
+        optionB: { title: { en: "Morning & evening reflection", vi: "Soi nhịp sáng & tối" }, action: { en: "Check in with Lumi in the morning and review Oracle guidance", vi: "Trò chuyện cùng Lumi buổi sáng và xem gợi ý nhịp sống tại Thiên Cơ Các" } },
+      },
+      {
+        goalId: "local-vitality-stretch",
+        category: "movement",
+        iconKey: "movement",
+        title: { en: "5-Minute Neck, Shoulder & Spine Mobility", vi: "5 phút thả lỏng cổ vai gáy & cột sống" },
+        relevanceReason: {
+          en: "Gentle mobility releases tension held in the neck, shoulders, and back.",
+          vi: "Vận động nhẹ giúp giải phóng căng cứng tích tụ ở cổ, vai gáy và thắt lưng.",
+        },
+        optionA: { title: { en: "5 mins gentle stretch", vi: "5 phút giãn cổ vai gáy" }, action: { en: "Roll shoulders and stretch neck gently for 5 minutes", vi: "Xoay vai, nghiêng cổ nhẹ nhàng và vươn lưng trong 5 phút" } },
+        optionB: { title: { en: "10 mins morning + evening", vi: "10 phút sáng & tối" }, action: { en: "Stretch 5 minutes after waking and 5 minutes after work", vi: "Giãn cơ 5 phút sau khi ngủ dậy và 5 phút sau giờ làm" } },
+      },
+      {
+        goalId: "local-herbal-pause",
+        category: "nutrition",
+        iconKey: "nutrition",
+        title: { en: "Warm Herbal Tea Break Without Screens", vi: "1 tách trà thảo mộc ấm & 5 phút tĩnh lặng" },
+        relevanceReason: {
+          en: "Slowing down with warm herbal tea anchors a mindful, restorative routine.",
+          vi: "Dành 5 phút thưởng trà ấm không điện thoại giúp cơ thể thả lỏng và tiêu hóa nhẹ nhàng.",
+        },
+        optionA: { title: { en: "1 warm tea pause", vi: "1 lần nghỉ uống trà ấm" }, action: { en: "Sip 1 cup of warm herbal tea or water away from screens", vi: "Thưởng thức 1 tách trà thảo mộc ấm hoặc nước ấm không nhìn màn hình" } },
+        optionB: { title: { en: "Afternoon + evening ritual", vi: "Nghi thức chiều & tối" }, action: { en: "Pair afternoon break and evening wind-down with warm herbal tea", vi: "Kết hợp giờ nghỉ chiều và tối với trà thảo mộc thanh nhẹ" } },
+      },
+    ];
+  }
 
   if (/gút|gout|uric|axit uric|acid uric/.test(combined)) {
     const candidates: Array<{ priority: number; goal: AiSuggestedGoal }> = [
@@ -838,6 +1213,15 @@ export async function completeMobileOnboarding(params: {
   const nowIso = new Date().toISOString();
 
   await AsyncStorage.setItem(ONBOARDING_COMPLETED_KEY, "true");
+  const currentExp = await getLocalExp();
+  const nextExp = Math.max(50, currentExp);
+  await setStoredExp(nextExp);
+  const currentCoins = await getStoredCoins().catch(() => 0);
+  DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
+    coins: currentCoins,
+    exp: nextExp,
+    level: calculateLevelFromExp(nextExp),
+  });
   await AsyncStorage.setItem(
     STARTER_PROFILE_KEY,
     JSON.stringify({
@@ -848,7 +1232,7 @@ export async function completeMobileOnboarding(params: {
       expAwarded: 50,
     })
   );
-  await saveMobileGoals(goals as Array<Record<string, any>>);
+  await saveMobileGoals(goals as Array<Record<string, any>>).catch(() => {});
 
   DeviceEventEmitter.emit("healthclues-world-state-changed");
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -9,10 +9,11 @@ import {
   Platform,
   useWindowDimensions,
   DeviceEventEmitter,
+  TextInput,
+  ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
 import { usePathname, useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,44 +23,81 @@ import Animated, {
   Easing,
 } from "react-native-reanimated";
 import {
-  Compass,
-  Scroll,
-  CheckCircle2,
-  Home,
-  Search,
   Sparkles,
-  HeartPulse,
   RotateCcw,
   X,
-  ArrowRight,
-  HelpCircle,
-  ShoppingBag,
+  Plus,
+  Check,
+  AlertTriangle,
+  Send,
+  Info,
 } from "lucide-react-native";
 import { MASCOT_SPRITES, SproutMood } from "./MascotSprout";
 import { playDolphinChirp, playDolphinGiggle } from "../audio/dolphinAudio";
-import { startVillageTour } from "../tour/villageTourService";
+import { completeVillageTour } from "../tour/villageTourService";
+import { resetFirstLoopToQuiz, setFirstLoopStep } from "../tour/firstLoopService";
+import { getStoredCoins, spendCoins } from "../economy/economyStorage";
 import { isCinematicTourOpen } from "../tour/VillageCinematicTourModal";
 import { IntroStoryPlayer } from "../story/IntroStoryPlayer";
-import { t, useLocale } from "@/localization";
+import { useLocale } from "@/localization";
+import { LUMI_CHAT_TEXT, pickLocale } from "@/localization/worldAndScreens";
+import { useAuth } from "@/hooks/useAuth";
+import { useWorld } from "@/hooks/useWorld";
+import {
+  LumiCadenceSlot,
+  LumiDailyPromptResponse,
+  LumiQuickChip,
+  LumiReplyResponse,
+  LUMI_MEMORY_UPDATED_EVENT,
+  fetchLumiDailyPrompt,
+  generateLumiRequestId,
+  sanitizeNickname,
+  submitLumiReply,
+  updateLumiNickname,
+} from "@/services/lumiMemory";
 
 interface PermanentMascotHelperProps {
   onOpenDetective?: () => void;
   onOpenHomeShop?: () => void;
 }
 
+type LumiModalState = "STATE_NICKNAME" | "STATE_QUESTION_INPUT" | "STATE_FEEDBACK_NUDGE";
+
 export function PermanentMascotHelper({
-  onOpenDetective,
-  onOpenHomeShop,
+  onOpenDetective: _onOpenDetective,
+  onOpenHomeShop: _onOpenHomeShop,
 }: PermanentMascotHelperProps) {
   const { locale } = useLocale();
   const pathname = usePathname();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { isAuthenticated } = useAuth();
+  const { addHabit } = useWorld(isAuthenticated);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [showStoryModal, setShowStoryModal] = useState(false);
+  const [modalState, setModalState] = useState<LumiModalState>("STATE_QUESTION_INPUT");
   const [mood, setMood] = useState<SproutMood>("talk");
-  const [userConcernText, setUserConcernText] = useState("Chăm sóc sức khỏe tổng quát");
   const [isTourActive, setIsTourActive] = useState(() => isCinematicTourOpen());
+  const [shortcutMenuExpanded, setShortcutMenuExpanded] = useState(false);
+
+  // Prompt & Nickname state
+  const [promptData, setPromptData] = useState<LumiDailyPromptResponse | null>(null);
+  const [nicknameInput, setNicknameInput] = useState("");
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [savingNickname, setSavingNickname] = useState(false);
+
+  // Step 1: Question input state
+  const [freeText, setFreeText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const activeRequestIdRef = useRef<string>(generateLumiRequestId());
+
+  // Step 2: Feedback & Nudge state
+  const [replyResult, setReplyResult] = useState<LumiReplyResponse | null>(null);
+  const [addingGoal, setAddingGoal] = useState(false);
+  const [goalAdded, setGoalAdded] = useState(false);
+
+  const autoCheckedRef = useRef(false);
 
   useEffect(() => {
     const handleVis = (e: any) => {
@@ -77,6 +115,9 @@ export function PermanentMascotHelper({
     const doneSub = DeviceEventEmitter.addListener("VILLAGE_CINEMATIC_TOUR_DONE", () => {
       setIsTourActive(false);
     });
+    const menuSub = DeviceEventEmitter.addListener("WORLD_SHORTCUT_MENU_EXPANDED", (open: boolean) => {
+      setShortcutMenuExpanded(!!open);
+    });
     return () => {
       if (typeof window !== "undefined") {
         window.removeEventListener("healthclues-tour-active", handleVis);
@@ -84,10 +125,11 @@ export function PermanentMascotHelper({
       sub.remove();
       startSub.remove();
       doneSub.remove();
+      menuSub.remove();
     };
   }, []);
 
-  // Animation thở phập phồng nhẹ cho icon góc dưới
+  // Gentle breathing animation for floating mascot button
   const breathe = useSharedValue(1);
   const floatY = useSharedValue(0);
 
@@ -111,119 +153,223 @@ export function PermanentMascotHelper({
     );
   }, [breathe, floatY]);
 
-  // Đọc thông tin cá nhân của người chơi
+  const loadPrompt = useCallback(async () => {
+    const res = await fetchLumiDailyPrompt(locale);
+    setPromptData(res);
+    return res;
+  }, [locale]);
+
+  // Listen for nickname/reset updates from Profile screen
   useEffect(() => {
-    AsyncStorage.getItem("healthclues-starter-profile").then((raw) => {
-      if (raw) {
-        try {
-          const data = JSON.parse(raw);
-          const p = data.profile;
-          if (p?.concernNote && p.concernNote.trim().length > 0) {
-            setUserConcernText(p.concernNote.trim());
-          } else if (p?.primaryConcernId) {
-            const map: Record<string, string> = {
-              sleep: "Cải thiện giấc ngủ & phục hồi",
-              weight: "Quản lý cân nặng & vóc dáng",
-              stress: "Giảm căng thẳng & thư giãn tinh thần",
-              gout: "Cân bằng Axit Uric & Gút",
-              blood_pressure: "Huyết áp ổn định & tim mạch",
-              digestion: "Hệ tiêu hóa khỏe mạnh",
-              migraine: "Giảm đau đầu & cân bằng",
-              general: "Sức khỏe toàn diện mỗi ngày",
-            };
-            setUserConcernText(map[p.primaryConcernId] || "Chăm sóc sức khỏe");
-          }
-        } catch {}
-      }
+    const sub = DeviceEventEmitter.addListener(LUMI_MEMORY_UPDATED_EVENT, () => {
+      void loadPrompt();
     });
-  }, [modalVisible]);
+    return () => sub.remove();
+  }, [loadPrompt]);
+
+  // Refresh prompt text when locale changes while modal is open
+  useEffect(() => {
+    if (modalVisible) {
+      void loadPrompt();
+    }
+  }, [locale, modalVisible, loadPrompt]);
+
+  // Preload Lumi prompt silently on game entry without auto-opening modal spam
+  useEffect(() => {
+    if (isTourActive || isCinematicTourOpen() || autoCheckedRef.current) return;
+    const onGameRoute =
+      pathname.includes("world") ||
+      pathname.includes("home") ||
+      pathname.includes("journey") ||
+      pathname.includes("daily-care");
+    if (!onGameRoute) return;
+
+    autoCheckedRef.current = true;
+    void loadPrompt().catch(() => {});
+  }, [pathname, isTourActive, loadPrompt]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: breathe.value }, { translateY: floatY.value }],
   }));
 
-  const handleOpen = () => {
+  const handleOpen = async () => {
     playDolphinGiggle(0.35);
-    setMood("laugh");
+    activeRequestIdRef.current = generateLumiRequestId();
+    setFreeText("");
+    setReplyResult(null);
+    setGoalAdded(false);
+    setNicknameError(null);
+    setMood("talk");
+
+    const res = await loadPrompt();
+    setModalState(res.needsNickname ? "STATE_NICKNAME" : "STATE_QUESTION_INPUT");
     setModalVisible(true);
   };
 
-  const handleClose = () => {
+  const handleDismissSnooze = async () => {
+    playDolphinChirp(0.3);
+    setModalVisible(false);
+    setMood("talk");
+    if (modalState === "STATE_QUESTION_INPUT") {
+      try {
+        await submitLumiReply({
+          requestId: generateLumiRequestId(),
+          cadenceSlot: "snooze",
+          locale,
+          replySource: "snooze",
+        });
+      } catch {}
+    }
+  };
+
+  const handleCloseDone = () => {
     playDolphinChirp(0.3);
     setModalVisible(false);
     setMood("talk");
   };
 
-  const handleRestartTour = () => {
-    handleClose();
-    // Chuyển về màn hình làng và bắt đầu lại tour
-    router.replace("/(game)/world");
-    setTimeout(() => {
-      startVillageTour();
-    }, 250);
+  const handleSaveNickname = async () => {
+    const clean = sanitizeNickname(nicknameInput);
+    if (!clean) {
+      setNicknameError(pickLocale(locale, LUMI_CHAT_TEXT.nicknameErrorEmpty));
+      return;
+    }
+    setNicknameError(null);
+    setSavingNickname(true);
+    try {
+      await updateLumiNickname(clean);
+      setNicknameInput("");
+      await loadPrompt();
+      setMood("talk");
+      setModalState("STATE_QUESTION_INPUT");
+    } catch {
+      setNicknameError(pickLocale(locale, LUMI_CHAT_TEXT.nicknameErrorEmpty));
+    } finally {
+      setSavingNickname(false);
+    }
   };
 
-  // Xác định hướng dẫn theo màn hình hiện tại
-  const getCurrentScreenGuide = () => {
-    if (pathname.includes("world")) {
-      return {
-        title: locale === "en" ? "3D Wellness Realm" : "Xứ Sở Sức Khỏe 3D",
-        icon: <Compass size={18} color="#34d399" />,
-        text: locale === "en"
-          ? "This is the Cloud Village floating among the skies! Tap each house to discover body wisdom, or tap 'Investigate' to decode wellness case studies with me!"
-          : "Đây là ngôi làng trên mây mà Nhà Tiên Tri đã giao sứ mệnh cho chúng ta! Chạm vào từng ngôi nhà để khám phá kiến thức cơ thể, hoặc bấm 'Giải Mã' để cùng mình giải mã những câu chuyện sức khỏe từ thế giới của bạn!",
-      };
+  const handleSendReply = async (chip?: LumiQuickChip) => {
+    if (sendingReply) return;
+    const trimmed = freeText.trim().slice(0, 140);
+    if (!chip && !trimmed) return;
+
+    setSendingReply(true);
+    try {
+      const slot: LumiCadenceSlot = promptData?.cadenceSlot || "morning";
+      const res = await submitLumiReply({
+        requestId: activeRequestIdRef.current,
+        cadenceSlot: slot,
+        locale,
+        replySource: chip && trimmed ? "hybrid" : chip ? "chip" : "free_text",
+        chipId: chip?.id,
+        text: trimmed || chip?.label,
+      });
+      setReplyResult(res);
+      setGoalAdded(false);
+      setMood(res.safetyFlag === "urgent_red_flag" ? "sad" : "laugh");
+      setModalState("STATE_FEEDBACK_NUDGE");
+      if (res.safetyFlag !== "urgent_red_flag") {
+        playDolphinGiggle(0.3);
+      }
+    } finally {
+      setSendingReply(false);
     }
-    if (pathname.includes("journey")) {
-      return {
-        title: locale === "en" ? "Your Roadmap & Commitments" : "Lộ Trình & Giao Ước Của Bạn",
-        icon: <Scroll size={18} color="#38bdf8" />,
-        text: locale === "en"
-          ? "Where you track tailored habits for your unique wellness path. Tap ➕ to add new rituals whenever you're ready!"
-          : "Nơi lưu dấu những thói quen phù hợp cho hành trình của riêng bạn. Chạm ➕ để bổ sung mục tiêu mới khi bạn sẵn sàng!",
-      };
-    }
-    if (pathname.includes("daily-care")) {
-      return {
-        title: locale === "en" ? "Daily Self-Care" : "Chăm Sóc Bản Thân Mỗi Ngày",
-        icon: <CheckCircle2 size={18} color="#f59e0b" />,
-        text: locale === "en"
-          ? "Apply what you've learned to daily life. Check-in each day to earn EXP and Coins to furnish your home!"
-          : "Áp dụng những điều đã học vào cuộc sống thực tế. Điểm danh mỗi ngày để nhận EXP và Xu khám phá, dần mở khóa ngôi nhà của bạn!",
-      };
-    }
-    if (pathname.includes("home")) {
-      return {
-        title: locale === "en" ? "Your Private Home" : "Căn Nhà Riêng Của Bạn",
-        icon: <Home size={18} color="#a78bfa" />,
-        text: locale === "en"
-          ? "The land and sanctuary that mirror your healthy lifestyle journey. Use coins to furnish cozy decor!"
-          : "Mảnh đất và ngôi nhà lưu dấu hành trình sống khỏe. Dùng Xu khám phá để sắm sửa nội thất ấm cúng nhé!",
-      };
-    }
-    return {
-      title: locale === "en" ? "Tips from Lumi" : "Mẹo nhỏ từ Lumi",
-      icon: <Sparkles size={18} color="#34d399" />,
-      text: locale === "en"
-        ? "Explore your biology — Care for yourself — Decode health clues — Thrive with Lumi!"
-        : "Khám phá cơ thể — Chăm sóc bản thân — Giải mã câu chuyện sức khỏe — Lan tỏa kiến thức hữu ích cùng Lumi!",
-    };
   };
 
-  const currentGuide = getCurrentScreenGuide();
+  const handleAddSuggestedGoal = async () => {
+    if (!replyResult?.suggestedGoal || addingGoal || goalAdded) return;
+    setAddingGoal(true);
+    try {
+      const g = replyResult.suggestedGoal;
+      await addHabit({
+        id: g.id,
+        title: g.title,
+        titleEn: g.titleEn,
+        category: g.category,
+        categoryEn: g.categoryEn,
+        target: g.target,
+        targetEn: g.targetEn,
+        unit: g.unit,
+        unitEn: g.unitEn,
+        daysPerWeek: g.daysPerWeek,
+        expValue: g.expValue,
+        description: g.description,
+        descriptionEn: g.descriptionEn,
+        evidence: g.evidence,
+        evidenceEn: g.evidenceEn,
+      });
+      setGoalAdded(true);
+      playDolphinGiggle(0.28);
+    } finally {
+      setAddingGoal(false);
+    }
+  };
+
+  const handleRestartTour = async () => {
+    setModalVisible(false);
+    setMood("talk");
+    try {
+      await completeVillageTour();
+      await setFirstLoopStep("world_shortcut");
+    } catch {}
+    if (!pathname?.includes("world") && pathname !== "/") {
+      router.replace("/(game)/world");
+    }
+  };
+
+  const handleReplayFromQuiz = async () => {
+    setModalVisible(false);
+    setMood("talk");
+    try {
+      const current = await getStoredCoins();
+      if (current > 0) {
+        await spendCoins(current);
+      }
+    } catch {}
+    await resetFirstLoopToQuiz();
+    router.replace("/(onboarding)/quiz");
+  };
+
   const isHomeScreen = pathname === "/home" || pathname?.includes("home");
+  const isDailyCareScreen = pathname === "/daily-care" || pathname?.includes("daily-care");
   const isWorldScreen = pathname === "/world" || pathname?.includes("world") || pathname === "/";
 
-  if (isTourActive || isCinematicTourOpen()) return null;
+  if (isTourActive || isCinematicTourOpen() || (isWorldScreen && shortcutMenuExpanded)) return null;
+
+  const displayName =
+    promptData?.displayName || (locale === "en" ? "Traveler" : "Lãng Khách");
+  const questionText =
+    promptData?.promptText ||
+    (locale === "en"
+      ? `Hello ${displayName}! How are you feeling in Cloud Village today?`
+      : `Chào ${displayName}! Hôm nay ở Làng Mây, cơ thể bạn cảm thấy thế nào?`);
+  const quickChips: LumiQuickChip[] = promptData?.quickChips || [];
+
+  const suggestedGoal = replyResult?.suggestedGoal || null;
+  const suggestedTitle = suggestedGoal
+    ? locale === "en"
+      ? suggestedGoal.titleEn || suggestedGoal.title
+      : suggestedGoal.title
+    : "";
+  const suggestedDesc = suggestedGoal
+    ? locale === "en"
+      ? suggestedGoal.descriptionEn || suggestedGoal.description || ""
+      : suggestedGoal.description || ""
+    : "";
 
   return (
     <>
-      {/* Icon linh vật ghim cố định góc dưới bên trái — nâng cao lên khi ở Home & World để tránh đè dock / pills */}
+      {/* Floating Lumi Mascot Button (existing sprite preserved) */}
       <View
         style={[
           styles.fixedContainer,
           isHomeScreen && styles.fixedContainerHome,
+          isDailyCareScreen && styles.fixedContainerDailyCare,
           isWorldScreen && styles.fixedContainerWorld,
+          isWorldScreen && width > 460
+            ? { left: Math.round((width - Math.min(width, 430)) / 2) + 18 }
+            : null,
         ]}
         pointerEvents="box-none"
       >
@@ -231,36 +377,35 @@ export function PermanentMascotHelper({
           activeOpacity={0.8}
           onPress={handleOpen}
           accessibilityRole="button"
-          accessibilityLabel="Trợ lý Lumi hướng dẫn"
+          accessibilityLabel={locale === "en" ? "Lumi Companion" : "Trợ lý Lumi hướng dẫn"}
           style={[
             styles.mascotButton,
+            isWorldScreen && styles.mascotButtonWorld,
             Platform.OS === "web" ? ({ outlineStyle: "none", outline: "none" } as any) : null,
           ]}
         >
-          {/* Vòng aura phát sáng */}
-          <View style={styles.glowAura} />
-
+          <View style={[styles.glowAura, isWorldScreen && styles.glowAuraWorld]} />
           <Animated.View style={animatedStyle}>
             <Image
               source={MASCOT_SPRITES.talk}
-              style={styles.mascotAvatar}
+              style={[styles.mascotAvatar, isWorldScreen && styles.mascotAvatarWorld]}
               contentFit="contain"
             />
           </Animated.View>
-
-          {/* Mini pill badge */}
-          <View style={styles.badgePill}>
-            <Text style={styles.badgeText}>Lumi 🌱</Text>
+          <View style={[styles.badgePill, isWorldScreen && styles.badgePillWorld]}>
+            <Text numberOfLines={1} style={[styles.badgeText, isWorldScreen && styles.badgeTextWorld]}>Lumi 🌱</Text>
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* Modal hướng dẫn khi bấm vào Mầm Nhỏ */}
+      {/* Lumi Daily Memory Modal: Nickname -> Step 1 Question -> Step 2 Feedback & Nudge */}
       <Modal
         visible={modalVisible}
         transparent
         animationType="fade"
-        onRequestClose={handleClose}
+        onRequestClose={
+          modalState === "STATE_FEEDBACK_NUDGE" ? handleCloseDone : handleDismissSnooze
+        }
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.dialogCard, { maxWidth: Math.min(width - 28, 440) }]}>
@@ -273,14 +418,20 @@ export function PermanentMascotHelper({
                   contentFit="contain"
                 />
                 <View>
-                  <Text style={styles.headerTitle}>{locale === "en" ? "Companion Lumi" : "Lumi Đồng Hành"}</Text>
-                  <Text style={styles.headerSubtitle}>{locale === "en" ? "Wellness Realm Mascot" : "Linh vật Xứ Sở Sức Khỏe"}</Text>
+                  <Text style={styles.headerTitle}>
+                    {locale === "en" ? "Companion Lumi" : "Lumi Đồng Hành"}
+                  </Text>
+                  <Text style={styles.headerSubtitle}>
+                    {locale === "en" ? "Wellness Realm Mascot" : "Linh vật Xứ Sở Sức Khỏe"}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity
-                onPress={handleClose}
+                onPress={
+                  modalState === "STATE_FEEDBACK_NUDGE" ? handleCloseDone : handleDismissSnooze
+                }
                 accessibilityRole="button"
-                accessibilityLabel={locale === "en" ? "Close help" : "Đóng trợ giúp"}
+                accessibilityLabel={locale === "en" ? "Close Lumi" : "Đóng Lumi"}
                 style={styles.closeBtn}
               >
                 <X size={20} color="#94a3b8" />
@@ -288,120 +439,226 @@ export function PermanentMascotHelper({
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollBody}>
-              {/* Lời chào & Nhắc nhở cá nhân hóa */}
-              <View style={styles.infoBox}>
-                <View style={styles.infoBoxHeader}>
-                  <HeartPulse size={16} color="#34d399" />
-                  <Text style={styles.infoBoxTitle}>{locale === "en" ? "Your Wellness Focus" : "Mục tiêu của bạn"}</Text>
-                </View>
-                <Text style={styles.infoBoxBody}>
-                  {userConcernText}
-                </Text>
-                <Text style={styles.infoBoxTip}>
-                  {locale === "en"
-                    ? "💡 I have saved your focus to help you discover your body and nurture daily habits!"
-                    : "💡 Mình đã lưu lại thông tin này để cùng bạn khám phá cơ thể và chăm sóc bản thân tốt nhất!"}
-                </Text>
-              </View>
-
-              {/* Hướng dẫn màn hình hiện tại */}
-              <View style={styles.guideCard}>
-                <View style={styles.guideHeader}>
-                  {currentGuide.icon}
-                  <Text style={styles.guideTitle}>{currentGuide.title}</Text>
-                </View>
-                <Text style={styles.guideText}>{currentGuide.text}</Text>
-              </View>
-
-              {/* Các lối tắt tính năng quan trọng */}
-              <Text style={styles.sectionHeader}>{locale === "en" ? "Explore the Realm with Lumi" : "Khám phá Xứ Sở cùng Lumi"}</Text>
-
-              {/* Thám tử phá án */}
-              <TouchableOpacity
-                style={styles.actionRow}
-                onPress={() => {
-                  handleClose();
-                  onOpenDetective?.();
-                }}
-              >
-                <View style={[styles.actionIcon, { backgroundColor: "rgba(239, 68, 68, 0.15)" }]}>
-                  <Search size={18} color="#f87171" />
-                </View>
-                <View style={styles.actionMeta}>
-                  <Text style={styles.actionTitle}>{locale === "en" ? "Body Clue Detective Office" : "Văn Phòng Thám Tử Cơ Thể"}</Text>
-                  <Text style={styles.actionDesc}>
-                    {locale === "en"
-                      ? "Investigate medical case files from the human world, find clues, and solve mysteries with Lumi!"
-                      : "Khám phá các hồ sơ sức khỏe từ thế giới con người, tìm manh mối và giải mã bí ẩn cùng Lumi!"}
+              {/* STATE 0: ONE-TIME NICKNAME ONBOARDING */}
+              {modalState === "STATE_NICKNAME" && (
+                <View style={styles.stepSection}>
+                  <Text style={styles.questionHeadline}>
+                    {pickLocale(locale, LUMI_CHAT_TEXT.nicknameTitle)}
                   </Text>
-                </View>
-                <ArrowRight size={16} color="#64748b" />
-              </TouchableOpacity>
-
-              {/* Ngôi nhà 3D & Mua sắm */}
-              <TouchableOpacity
-                style={styles.actionRow}
-                onPress={() => {
-                  handleClose();
-                  router.push("/(game)/home");
-                }}
-              >
-                <View style={[styles.actionIcon, { backgroundColor: "rgba(245, 158, 11, 0.15)" }]}>
-                  <Home size={18} color="#fbbf24" />
-                </View>
-                <View style={styles.actionMeta}>
-                  <Text style={styles.actionTitle}>{locale === "en" ? "3D Home & Decoration" : "Ngôi Nhà 3D & Trang Trí"}</Text>
-                  <Text style={styles.actionDesc}>
-                    {locale === "en"
-                      ? "Use earned coins to furnish cedar wood beds, comfy sofas, and warm fireplaces."
-                      : "Dùng Xu kiếm được để sắm giường gỗ tuyết tùng, sofa, lò sưởi ấm cúng."}
+                  <Text style={styles.storyPromptText}>
+                    {pickLocale(locale, LUMI_CHAT_TEXT.nicknamePrompt)}
                   </Text>
-                </View>
-                <ArrowRight size={16} color="#64748b" />
-              </TouchableOpacity>
 
-              {/* Xem lại đoạn phim mở đầu */}
-              <TouchableOpacity
-                style={styles.actionRow}
-                onPress={() => {
-                  handleClose();
-                  setShowStoryModal(true);
-                }}
-              >
-                <View style={[styles.actionIcon, { backgroundColor: "rgba(52, 211, 153, 0.15)" }]}>
-                  <Sparkles size={18} color="#34d399" />
-                </View>
-                <View style={styles.actionMeta}>
-                  <Text style={styles.actionTitle}>{locale === "en" ? "Replay Opening Cinematic (3 Scenes)" : "Xem Lại Đoạn Phim Mở Đầu (3 Cảnh)"}</Text>
-                  <Text style={styles.actionDesc}>
-                    {locale === "en"
-                      ? "The Mystical Gate, meeting Lumi, and the panoramic Wellness Realm."
-                      : "Cánh Cổng Bí Ẩn, gặp gỡ Lumi và toàn cảnh Xứ Sở Sức Khỏe."}
-                  </Text>
-                </View>
-                <ArrowRight size={16} color="#64748b" />
-              </TouchableOpacity>
+                  <TextInput
+                    style={styles.textInput}
+                    value={nicknameInput}
+                    onChangeText={(val) => {
+                      setNicknameInput(val);
+                      if (nicknameError) setNicknameError(null);
+                    }}
+                    placeholder={pickLocale(locale, LUMI_CHAT_TEXT.nicknamePlaceholder)}
+                    placeholderTextColor="#64748b"
+                    maxLength={30}
+                    autoFocus={Platform.OS === "web"}
+                    accessibilityLabel="lumi-nickname-input"
+                  />
 
-              {/* Nút Chạy Lại Tour Hướng Dẫn Từng Bước */}
-              <TouchableOpacity
-                style={styles.restartBtn}
-                onPress={handleRestartTour}
-              >
-                <RotateCcw size={16} color="#34d399" />
-                <Text style={styles.restartText}>{locale === "en" ? "Restart Step-by-Step Village Tour" : "Bật lại hướng dẫn từng bước của làng"}</Text>
-              </TouchableOpacity>
+                  {nicknameError && <Text style={styles.errorText}>{nicknameError}</Text>}
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, savingNickname && { opacity: 0.7 }]}
+                    onPress={handleSaveNickname}
+                    disabled={savingNickname}
+                    accessibilityRole="button"
+                    accessibilityLabel="lumi-save-nickname-btn"
+                  >
+                    {savingNickname ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>
+                        {pickLocale(locale, LUMI_CHAT_TEXT.nicknameSaveBtn)}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* STATE 1: QUESTION & HYBRID INPUT (NO suggestion card rendered here!) */}
+              {modalState === "STATE_QUESTION_INPUT" && (
+                <View style={styles.stepSection}>
+                  <View style={styles.speechBubbleCard}>
+                    <Text style={styles.storyPromptText}>{questionText}</Text>
+                  </View>
+
+                  {/* Quick Chips */}
+                  <View style={styles.chipsWrap}>
+                    {quickChips.map((chip) => (
+                      <TouchableOpacity
+                        key={chip.id}
+                        style={styles.quickChipBtn}
+                        onPress={() => handleSendReply(chip)}
+                        disabled={sendingReply}
+                        accessibilityRole="button"
+                        accessibilityLabel={`lumi-chip-${chip.id}`}
+                      >
+                        <Text style={styles.quickChipText}>{chip.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Single-line Free Text Input (max 140 chars) */}
+                  <View style={styles.inputRow}>
+                    <TextInput
+                      style={[styles.textInput, styles.flexInput]}
+                      value={freeText}
+                      onChangeText={setFreeText}
+                      placeholder={pickLocale(locale, LUMI_CHAT_TEXT.inputPlaceholder)}
+                      placeholderTextColor="#64748b"
+                      maxLength={140}
+                      returnKeyType="send"
+                      onSubmitEditing={() => handleSendReply()}
+                      accessibilityLabel="lumi-reply-input"
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.sendBtn,
+                        (!freeText.trim() || sendingReply) && { opacity: 0.45 },
+                      ]}
+                      onPress={() => handleSendReply()}
+                      disabled={!freeText.trim() || sendingReply}
+                      accessibilityRole="button"
+                      accessibilityLabel={pickLocale(locale, LUMI_CHAT_TEXT.sendBtn)}
+                    >
+                      {sendingReply ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Send size={16} color="#ffffff" />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Later / Snooze 2h */}
+                  <TouchableOpacity
+                    style={styles.laterBtn}
+                    onPress={handleDismissSnooze}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.laterBtnText}>
+                      {pickLocale(locale, LUMI_CHAT_TEXT.laterBtn)}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {/* Bottom Step-by-Step Tour Link */}
+                  <View style={styles.dividerLine} />
+                  <TouchableOpacity
+                    style={styles.restartBtn}
+                    onPress={handleRestartTour}
+                    accessibilityRole="button"
+                  >
+                    <Info size={15} color="#34d399" />
+                    <RotateCcw size={14} color="#34d399" />
+                    <Text style={styles.restartText}>
+                      {pickLocale(locale, LUMI_CHAT_TEXT.restartTourLink)}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.restartBtn, { marginTop: 6 }]}
+                    onPress={() => void handleReplayFromQuiz()}
+                    accessibilityRole="button"
+                    accessibilityLabel="lumi-replay-from-quiz-btn"
+                  >
+                    <Sparkles size={14} color="#fbbf24" />
+                    <Text style={[styles.restartText, { color: "#fde68a" }]}>
+                      {locale === "en" ? "Replay from Quiz (New Player)" : "Chơi lại từ màn Quiz (Trải nghiệm mới)"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* STATE 2: LUMI FEEDBACK & TODAY'S SUGGESTION CARD */}
+              {modalState === "STATE_FEEDBACK_NUDGE" && replyResult && (
+                <View style={styles.stepSection}>
+                  <View
+                    style={[
+                      styles.speechBubbleCard,
+                      replyResult.safetyFlag === "urgent_red_flag" && styles.urgentBubbleCard,
+                    ]}
+                  >
+                    {replyResult.safetyFlag === "urgent_red_flag" && (
+                      <View style={styles.urgentBadgeRow}>
+                        <AlertTriangle size={15} color="#fca5a5" />
+                        <Text style={styles.urgentBadgeText}>
+                          {pickLocale(locale, LUMI_CHAT_TEXT.urgentBadge)}
+                        </Text>
+                      </View>
+                    )}
+                    <Text style={styles.storyPromptText}>{replyResult.lumiMessage}</Text>
+                  </View>
+
+                  {/* Suggestion Card (hidden when urgent_red_flag or null) */}
+                  {replyResult.safetyFlag !== "urgent_red_flag" && suggestedGoal && (
+                    <View style={styles.suggestionCard} accessibilityLabel="lumi-suggestion-card">
+                      <View style={styles.suggestionHeader}>
+                        <Sparkles size={15} color="#fcd34d" />
+                        <Text style={styles.suggestionHeaderText}>
+                          {pickLocale(locale, LUMI_CHAT_TEXT.suggestionCardTitle)}
+                        </Text>
+                      </View>
+
+                      <Text style={styles.suggestionGoalTitle}>{suggestedTitle}</Text>
+                      {!!suggestedDesc && (
+                        <Text style={styles.suggestionGoalDesc}>{suggestedDesc}</Text>
+                      )}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.addToJourneyBtn,
+                          goalAdded && styles.addedToJourneyBtn,
+                        ]}
+                        onPress={handleAddSuggestedGoal}
+                        disabled={addingGoal || goalAdded}
+                        accessibilityRole="button"
+                        accessibilityLabel="lumi-add-to-journey-btn"
+                      >
+                        {addingGoal ? (
+                          <ActivityIndicator size="small" color="#042f2e" />
+                        ) : goalAdded ? (
+                          <>
+                            <Check size={15} color="#ecfdf5" />
+                            <Text style={styles.addedToJourneyText}>
+                              {pickLocale(locale, LUMI_CHAT_TEXT.addedToJourneyBtn)}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={15} color="#042f2e" />
+                            <Text style={styles.addToJourneyText}>
+                              {pickLocale(locale, LUMI_CHAT_TEXT.addToJourneyBtn)}
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={styles.primaryBtn}
+                    onPress={handleCloseDone}
+                    accessibilityRole="button"
+                    accessibilityLabel="lumi-done-play-btn"
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {pickLocale(locale, LUMI_CHAT_TEXT.donePlayBtn)}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </ScrollView>
-
-            <View style={styles.dialogFooter}>
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleClose}>
-                <Text style={styles.primaryBtnText}>{locale === "en" ? "Understood, thank you Lumi!" : "Đã hiểu, cảm ơn Lumi!"}</Text>
-              </TouchableOpacity>
-            </View>
           </View>
         </View>
       </Modal>
 
-      {/* Modal Xem Lại Cốt Truyện 3 Video */}
+      {/* Replay Opening Cinematic Modal */}
       <Modal
         visible={showStoryModal}
         animationType="fade"
@@ -420,22 +677,26 @@ export function PermanentMascotHelper({
 const styles = StyleSheet.create({
   fixedContainer: {
     position: "absolute",
-    bottom: 74,
-    left: 14,
+    bottom: 70,
+    left: 10,
     zIndex: 999,
   },
   fixedContainerHome: {
-    bottom: 125,
-    left: 14,
+    bottom: 136,
+    left: 10,
+  },
+  fixedContainerDailyCare: {
+    bottom: 136,
+    left: 12,
   },
   fixedContainerWorld: {
-    bottom: 110,
-    left: 14,
+    bottom: 158,
+    left: 18,
   },
   mascotButton: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "rgba(6, 26, 21, 0.92)",
     borderWidth: 2,
     borderColor: "rgba(52, 211, 153, 0.7)",
@@ -447,6 +708,12 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
+  mascotButtonWorld: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2.5,
+  },
   glowAura: {
     position: "absolute",
     width: 58,
@@ -454,13 +721,27 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     backgroundColor: "rgba(52, 211, 153, 0.18)",
   },
+  glowAuraWorld: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: "rgba(52, 211, 153, 0.24)",
+  },
   mascotAvatar: {
     width: 50,
     height: 50,
   },
+  mascotAvatarWorld: {
+    width: 72,
+    height: 72,
+  },
   badgePill: {
     position: "absolute",
     bottom: -6,
+    minWidth: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
     backgroundColor: "#059669",
     paddingHorizontal: 6,
     paddingVertical: 1.5,
@@ -468,11 +749,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#a7f3d0",
   },
+  badgePillWorld: {
+    bottom: -9,
+    minWidth: 66,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  badgeTextWorld: {
+    fontSize: 11,
+  },
   badgeText: {
     fontSize: 8.5,
     fontWeight: "700",
     color: "#ffffff",
     letterSpacing: -0.2,
+    flexShrink: 0,
+    ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as any) : null),
   },
   modalOverlay: {
     flex: 1,
@@ -483,7 +776,7 @@ const styles = StyleSheet.create({
   },
   dialogCard: {
     width: "100%",
-    maxHeight: "85%",
+    maxHeight: "86%",
     backgroundColor: "#061a15",
     borderRadius: 24,
     borderWidth: 1.5,
@@ -525,136 +818,188 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   closeBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 22,
+    borderRadius: 20,
     backgroundColor: "rgba(255, 255, 255, 0.05)",
   },
   scrollBody: {
     padding: 16,
   },
-  infoBox: {
-    backgroundColor: "rgba(16, 185, 129, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(52, 211, 153, 0.35)",
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 14,
+  stepSection: {
+    gap: 12,
+    paddingBottom: 6,
   },
-  infoBoxHeader: {
+  questionHeadline: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#6ee7b7",
+  },
+  speechBubbleCard: {
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(52, 211, 153, 0.38)",
+    borderRadius: 16,
+    padding: 14,
+  },
+  urgentBubbleCard: {
+    backgroundColor: "rgba(239, 68, 68, 0.16)",
+    borderColor: "rgba(248, 113, 113, 0.65)",
+  },
+  urgentBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginBottom: 4,
-  },
-  infoBoxTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#6ee7b7",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  infoBoxBody: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#f8fafc",
     marginBottom: 6,
   },
-  infoBoxTip: {
+  urgentBadgeText: {
     fontSize: 12,
-    color: "#cbd5e1",
-    lineHeight: 17,
+    fontWeight: "800",
+    color: "#fca5a5",
+    textTransform: "uppercase",
   },
-  guideCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
+  storyPromptText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: "#f8fafc",
+    fontWeight: "500",
+  },
+  chipsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  quickChipBtn: {
+    backgroundColor: "rgba(15, 23, 42, 0.72)",
     borderWidth: 1,
-    borderColor: "rgba(148, 163, 184, 0.2)",
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 16,
+    borderColor: "rgba(52, 211, 153, 0.45)",
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  guideHeader: {
+  quickChipText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: "#d1fae5",
+  },
+  inputRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 6,
   },
-  guideTitle: {
-    fontSize: 13.5,
-    fontWeight: "700",
-    color: "#f1f5f9",
-  },
-  guideText: {
-    fontSize: 12.5,
-    color: "#94a3b8",
-    lineHeight: 18,
-  },
-  sectionHeader: {
-    fontSize: 12.5,
-    fontWeight: "700",
-    color: "#94a3b8",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    marginBottom: 10,
-  },
-  actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.5)",
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
+  textInput: {
+    backgroundColor: "rgba(15, 23, 42, 0.78)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    gap: 10,
+    borderColor: "rgba(148, 163, 184, 0.35)",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: "#f8fafc",
   },
-  actionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  flexInput: {
+    flex: 1,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "#059669",
     alignItems: "center",
     justifyContent: "center",
   },
-  actionMeta: {
-    flex: 1,
+  errorText: {
+    fontSize: 12,
+    color: "#fca5a5",
+    fontWeight: "600",
   },
-  actionTitle: {
+  laterBtn: {
+    alignSelf: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+  },
+  laterBtnText: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#f1f5f9",
-    marginBottom: 2,
-  },
-  actionDesc: {
-    fontSize: 11,
     color: "#94a3b8",
-    lineHeight: 15,
+    fontWeight: "600",
+  },
+  dividerLine: {
+    height: 1,
+    backgroundColor: "rgba(52, 211, 153, 0.16)",
   },
   restartBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    marginTop: 6,
-    marginBottom: 12,
+    gap: 6,
+    paddingVertical: 10,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: "rgba(52, 211, 153, 0.5)",
+    borderColor: "rgba(52, 211, 153, 0.45)",
     borderRadius: 12,
-    backgroundColor: "rgba(52, 211, 153, 0.05)",
+    backgroundColor: "rgba(52, 211, 153, 0.06)",
   },
   restartText: {
     fontSize: 12.5,
     fontWeight: "600",
     color: "#34d399",
   },
-  dialogFooter: {
+  suggestionCard: {
+    backgroundColor: "rgba(251, 191, 36, 0.09)",
+    borderWidth: 1,
+    borderColor: "rgba(251, 191, 36, 0.45)",
+    borderRadius: 16,
     padding: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(52, 211, 153, 0.15)",
-    backgroundColor: "rgba(10, 38, 30, 0.95)",
+    gap: 8,
+  },
+  suggestionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  suggestionHeaderText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#fcd34d",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  suggestionGoalTitle: {
+    fontSize: 14.5,
+    fontWeight: "800",
+    color: "#fef3c7",
+  },
+  suggestionGoalDesc: {
+    fontSize: 12.5,
+    color: "#e2e8f0",
+    lineHeight: 18,
+  },
+  addToJourneyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#34d399",
+    borderRadius: 12,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  addedToJourneyBtn: {
+    backgroundColor: "#065f46",
+    borderWidth: 1,
+    borderColor: "#34d399",
+  },
+  addToJourneyText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#042f2e",
+  },
+  addedToJourneyText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#ecfdf5",
   },
   primaryBtn: {
     backgroundColor: "#059669",
@@ -662,6 +1007,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 2,
   },
   primaryBtnText: {
     fontSize: 14,

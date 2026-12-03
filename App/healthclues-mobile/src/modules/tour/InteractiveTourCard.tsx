@@ -32,7 +32,6 @@ import {
   completeVillageTour,
 } from "./villageTourService";
 import { isCinematicTourOpen } from "./VillageCinematicTourModal";
-import { addCoins } from "../economy/economyStorage";
 import { useLocale } from "@/localization";
 
 interface InteractiveTourCardProps {
@@ -49,7 +48,9 @@ export function InteractiveTourCard({
   const { locale } = useLocale();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
-  const [userConcernText, setUserConcernText] = useState("Chăm sóc sức khỏe toàn diện");
+  const [userConcernText, setUserConcernText] = useState(
+    locale === "en" ? "Overall Wellness" : "Chăm sóc sức khỏe toàn diện"
+  );
 
   // Pulse animation for spotlight frame & indicator
   const [pulseAnim] = useState(() => new Animated.Value(1));
@@ -94,10 +95,6 @@ export function InteractiveTourCard({
   }, [pulseAnim, bounceAnim]);
 
   useEffect(() => {
-    if (locale === "en") {
-      setUserConcernText("Whole-person wellness");
-      return;
-    }
     AsyncStorage.getItem("healthclues-starter-profile").then((raw) => {
       if (raw) {
         try {
@@ -106,7 +103,7 @@ export function InteractiveTourCard({
           if (p?.concernNote && p.concernNote.trim().length > 0) {
             setUserConcernText(p.concernNote.trim());
           } else if (p?.primaryConcernId) {
-            const map: Record<string, string> = {
+            const mapVi: Record<string, string> = {
               sleep: "Mất ngủ & Khó ngủ",
               weight: "Cân nặng & Vóc dáng",
               stress: "Tinh thần & Căng thẳng",
@@ -116,10 +113,23 @@ export function InteractiveTourCard({
               migraine: "Đau đầu & Đau nửa đầu",
               general: "Chăm sóc sức khỏe toàn diện",
             };
-            setUserConcernText(map[p.primaryConcernId] || "Chăm sóc sức khỏe");
+            const mapEn: Record<string, string> = {
+              sleep: "Insomnia & Sleep Quality",
+              weight: "Weight & Body Shape",
+              stress: "Mind & Stress Relief",
+              gout: "Gout & Uric Acid",
+              blood_pressure: "Blood Pressure & Heart Health",
+              digestion: "Digestion & Gut Health",
+              migraine: "Headache & Migraine",
+              general: "Whole-person Wellness",
+            };
+            const activeMap = locale === "en" ? mapEn : mapVi;
+            setUserConcernText(activeMap[p.primaryConcernId] || (locale === "en" ? "Health & Wellness" : "Chăm sóc sức khỏe"));
+            return;
           }
         } catch {}
       }
+      setUserConcernText(locale === "en" ? "Whole-person Wellness" : "Chăm sóc sức khỏe toàn diện");
     });
   }, [currentStep, locale]);
 
@@ -131,30 +141,23 @@ export function InteractiveTourCard({
     if (currentStep === "welcome") {
       setTourStep("journey_track");
       router.push("/(game)/journey");
-    } else if (currentStep === "journey_track") {
-      setTourStep("journey_add");
-    } else if (currentStep === "journey_add") {
-      setTourStep("journey_to_daily");
-    } else if (currentStep === "journey_to_daily" || currentStep === "journey") {
+    } else if (currentStep === "journey_track" || currentStep === "journey_add" || currentStep === "journey_to_daily" || currentStep === "journey") {
       setTourStep("daily_checkin");
       router.push("/(game)/daily-care");
-    } else if (currentStep === "daily_checkin") {
-      setTourStep("daily_to_home");
-    } else if (currentStep === "daily_to_home" || currentStep === "daily_care") {
-      setTourStep("home_gift");
-      router.push("/(game)/home");
-    } else if (currentStep === "home_gift") {
+    } else if (currentStep === "daily_checkin" || currentStep === "daily_to_home" || currentStep === "daily_care") {
       setTourStep("home_chalet_lore");
-    } else if (currentStep === "home_chalet_lore") {
-      setTourStep("world_detective_lore");
+      router.push("/(game)/home");
+    } else if (currentStep === "home_gift" || currentStep === "home_chalet_lore") {
+      setTourStep("world_realms");
       router.push("/(game)/world");
+    } else if (currentStep === "world_realms") {
+      setTourStep("world_detective_lore");
     } else if (currentStep === "world_detective_lore" || currentStep === "home") {
       setTourStep("detective_modal");
-      onOpenDetective?.();
     } else if (currentStep === "detective_modal" || currentStep === "detective") {
       playDolphinWhistle(0.4);
-      addCoins(50);
       completeVillageTour();
+      onOpenDetective?.();
     }
   };
 
@@ -169,135 +172,104 @@ export function InteractiveTourCard({
       case "welcome":
         return {
           stepNum: "1/6",
-          title: locale === "en" ? "Welcome to Wellness Village!" : "Chào mừng đến Làng Sống Khỏe!",
+          title: locale === "en" ? "Welcome to Wellness Island!" : "Chào mừng đến Đảo Sống Khỏe!",
           mood: "talk" as const,
           body: locale === "en"
-            ? `I received your focus: "${userConcernText}". I'll be your daily wellness companion in this magical village!`
-            : `Mình đã nhận được thông tin: "${userConcernText}". Mình sẽ là người bạn đồng hành cùng bạn mỗi ngày tại ngôi làng này!`,
+            ? `Focus: "${userConcernText}". Tap the courtyard to walk, tap any building to enter, or tap 'Shortcuts' at the bottom for quick access!`
+            : `Mình đã ghi nhận: "${userConcernText}". Chạm sân chính để dạo bước, chạm vào từng nhà trên đảo để mở tính năng, hoặc bấm nút 'Lối tắt' bên dưới để truy cập nhanh!`,
           prompt: locale === "en"
-            ? "👉 Tap the JOURNEY tab below to set your wellness compass!"
-            : "👉 Hãy chạm vào tab HÀNH TRÌNH bên dưới để bắt đầu la bàn sức khỏe nhé!",
+            ? "👉 Tap 'Go to Journey' to see your weekly tracker!"
+            : "👉 Bấm 'Đến Hành Trình' để xem mục tiêu & tổng kết tuần nhé!",
           btnText: locale === "en" ? "Go to Journey ➔" : "Đến Hành Trình ➔",
           placement: "bottom" as const,
-          spotlightType: "tab_journey" as const,
+          spotlightType: "shortcut_pill" as const,
         };
 
       case "journey_track":
-        return {
-          stepNum: "2/6 (a)",
-          title: locale === "en" ? "7-Day Streak Tracker" : "Theo Dõi Chuỗi 7 Ngày (Streak)",
-          mood: "wave" as const,
-          body: locale === "en"
-            ? "This is your 7-Day Journal! Each day you maintain a habit, the rune gems light up your streak, granting extra EXP and reward coins!"
-            : "Đây là Nhật Ký 7 Ngày! Mỗi ngày bạn duy trì thói quen, các viên ngọc rune sẽ sáng lên tạo chuỗi liên tục (streak) giúp bạn nhận thêm nhiều EXP và Xu thưởng!",
-          prompt: locale === "en"
-            ? "💡 Consistent daily habits build lifelong wellness!"
-            : "💡 Thói quen tích lũy đều đặn tạo nên sức khỏe bền vững!",
-          btnText: locale === "en" ? "Next: Add Habits ➔" : "Tiếp Tục: Thêm Thói Quen ➔",
-          placement: "top_mid" as const, // Position below 7-day tracker
-          spotlightType: "journey_7days" as const,
-        };
-
       case "journey_add":
-        return {
-          stepNum: "2/6 (b)",
-          title: locale === "en" ? "Set Personalized Goals" : "Tự Lập Mục Tiêu Riêng",
-          mood: "talk" as const,
-          body: locale === "en"
-            ? "Here you track daily rituals! You can set personal goals and tap '+ Add Habit' in the top right to customize your routine!"
-            : "Tại đây bạn theo dõi thói quen hàng ngày! Bạn có thể tự lập mục tiêu cho mình và bấm nút '+ Thêm Mới' ở góc phải để bổ sung thói quen riêng phù hợp nhất!",
-          prompt: locale === "en"
-            ? "👉 Tap '+ Add Habit' or proceed to view your daily check-in board!"
-            : "👉 Bạn có thể bấm nút '+ Thêm Mới' hoặc tiếp tục để xem bảng điểm danh!",
-          btnText: locale === "en" ? "Next: Daily Care Board ➔" : "Tiếp Tục: Bảng Điểm Danh ➔",
-          placement: "mid" as const,
-          spotlightType: "journey_add_button" as const,
-        };
-
       case "journey_to_daily":
       case "journey":
         return {
-          stepNum: "3/6",
-          title: locale === "en" ? "Daily Quests & Check-in" : "Nhiệm Vụ Hàng Ngày & Điểm Danh",
+          stepNum: "2/6",
+          title: locale === "en" ? "Journey & Weekly Summary" : "Hành Trình & Tổng Kết Tuần",
           mood: "wave" as const,
           body: locale === "en"
-            ? "Awesome! Now tap the DAILY CARE tab to view your check-in board and claim daily rewards!"
-            : "Tuyệt vời! Bây giờ hãy chạm vào tab NHIỆM VỤ để xem bảng điểm danh và nhận thưởng hàng ngày nào!",
+            ? "Track your Weekly Summary, Rest Shields, and tap '+ Add Habit' to build your own daily wellness routine!"
+            : "Tại đây bạn xem Tổng Kết Tuần Này, dùng Khiên nghỉ bảo vệ chuỗi ngày, và bấm '+ Thêm Mới' để tự tạo thói quen sống khỏe riêng!",
           prompt: locale === "en"
-            ? "👉 The DAILY CARE tab is glowing below, tap it now!"
-            : "👉 Tab NHIỆM VỤ đang phát sáng bên dưới, hãy chạm vào nhé!",
-          btnText: locale === "en" ? "Go to Daily Care ➔" : "Đến Nhiệm Vụ ➔",
-          placement: "bottom" as const,
-          spotlightType: "tab_daily" as const,
+            ? "👉 Next: Check in daily to earn EXP & Coins!"
+            : "👉 Tiếp theo: Xem bảng Điểm Danh Hàng Ngày để nhận EXP & Xu!",
+          btnText: locale === "en" ? "Go to Daily Quests ➔" : "Đến Nhiệm Vụ ➔",
+          placement: "below_top" as const,
+          spotlightType: "journey_summary" as const,
         };
 
       case "daily_checkin":
+      case "daily_to_home":
+      case "daily_care":
         return {
-          stepNum: "3/6 (b)",
-          title: locale === "en" ? "1-Tap Stamp to Earn Coins 🪙" : "1 Chạm Đóng Dấu Nhận Xu 🪙",
+          stepNum: "3/6",
+          title: locale === "en" ? "1-Tap Check-in for Coins 🪙" : "1 Chạm Điểm Danh Nhận Xu 🪙",
           mood: "laugh" as const,
           body: locale === "en"
-            ? "Each day you complete habits, simply 1-tap this Wax Seal (✓) to stamp your check-in, earn EXP, and collect Gold Coins 🪙 to furnish your house!"
-            : "Mỗi ngày hoàn thành thói quen, bạn chỉ cần 1 chạm vào Dấu Niêm Phong (✓) này để đóng dấu điểm danh nhận EXP và Xu Vàng (Coins 🪙) dùng mua sắm nội thất!",
+            ? "Whenever you finish your habits today, tap the Wax Seal (✓) once to stamp check-in and claim EXP + Gold Coins 🪙!"
+            : "Mỗi ngày hoàn thành thói quen, bạn chỉ cần 1 chạm vào Dấu Niêm Phong (✓) để đóng dấu điểm danh nhận ngay EXP và Xu Vàng 🪙!",
           prompt: locale === "en"
-            ? "💡 Daily consistency unlocks valuable rewards!"
-            : "💡 Điểm danh đều đặn là chìa khóa nhận nhiều phần thưởng giá trị!",
-          btnText: locale === "en" ? "Next: Claim Private House ➔" : "Tiếp Tục: Nhận Căn Nhà Riêng ➔",
+            ? "👉 Next: Visit your Herb Garden!"
+            : "👉 Tiếp theo: Ghé thăm Khu Vườn Thảo Dược của bạn!",
+          btnText: locale === "en" ? "Go to Garden ➔" : "Đến Khu Vườn ➔",
           placement: "bottom" as const,
           spotlightType: "daily_seal" as const,
         };
 
-      case "daily_to_home":
-      case "daily_care":
-        return {
-          stepNum: "4/6",
-          title: locale === "en" ? "Receive Your Home Key" : "Nhận Chìa Khóa Căn Nhà Mới",
-          mood: "wave" as const,
-          body: locale === "en"
-            ? "As a special welcome, you are gifted a PRIVATE 3D HOUSE! Tap the HOME tab to claim your key!"
-            : "Đặc biệt, bạn sẽ được TẶNG 1 CĂN NHÀ RIÊNG! Hãy chạm vào tab NGÔI NHÀ để nhận chìa khóa căn nhà của bạn nhé!",
-          prompt: locale === "en"
-            ? "👉 The HOME tab is glowing below, tap it!"
-            : "👉 Tab NGÔI NHÀ đang phát sáng bên dưới, hãy chạm vào nhé!",
-          btnText: locale === "en" ? "Go to Home ➔" : "Đến Ngôi Nhà ➔",
-          placement: "bottom" as const,
-          spotlightType: "tab_home" as const,
-        };
-
       case "home_gift":
-        return null; // Handled directly by HouseGiftCelebration modal
-
       case "home_chalet_lore":
         return {
-          stepNum: "5/6",
-          title: locale === "en" ? "3D Cozy Chalet Awaits Decor" : "Căn Nhà Gỗ 3D Cần Trang Trí",
+          stepNum: "4/6",
+          title: locale === "en" ? "Herb Garden & Tea Crafting" : "Khu Vườn Thảo Dược & Làm Trà",
           mood: "talk" as const,
           body: locale === "en"
-            ? "Your 3D chalet is charming, but currently empty! Complete daily quests and solve health cases to earn coins for tea tables, fireplaces, and pianos!"
-            : "Căn nhà gỗ 3D rất đẹp nhưng hiện tại bên trong còn trống trải! Chúng ta cần làm nhiệm vụ hàng ngày và giải mã hồ sơ để kiếm Xu mua bàn trà, lò sưởi, piano trang trí sang trọng ấm cúng nhé!",
+            ? "Tap '+ Plant' to sow seeds → Harvest leaves → Open Garden Bag (Materials) to craft 5 leaves into 1 tea bag → Sell in Products for Coins!"
+            : "Chạm ô '+ Gieo hạt' để trồng cây → Thu hoạch lá khi chín → Vào Túi làm vườn (Nguyên liệu) đóng gói 5 lá = 1 túi trà → Sang Thành phẩm bán lấy Xu!",
           prompt: locale === "en"
-            ? "👉 Tap 'Shop Decor' to browse furniture purchasable with coins!"
-            : "👉 Bạn có thể bấm 'Sắm Đồ' để xem cửa hàng nội thất bằng Xu!",
-          btnText: locale === "en" ? "Next: Village Mystery ➔" : "Tiếp Tục: Bí Ẩn Ngôi Làng ➔",
+            ? "👉 Next: Explore the relaxing realms on the Island!"
+            : "👉 Tiếp theo: Khám phá các khu vực thư giãn trên Đảo!",
+          btnText: locale === "en" ? "Explore Island Realms ➔" : "Khám Phá Đảo ➔",
           placement: "below_top" as const,
-          spotlightType: "home_stage" as const,
+          spotlightType: "garden_plots" as const,
+        };
+
+      case "world_realms":
+        return {
+          stepNum: "5/6",
+          title: locale === "en" ? "Relaxation & Wisdom Realms" : "Các Khu Vực Thư Giãn & Tri Thức",
+          mood: "wave" as const,
+          body: locale === "en"
+            ? "• 🧘 Zen & 🎵 Sound: Guided breathing with bell cues, frequencies & nature audio.\n• 🌿 Herbs: Medicinal plant lore.\n• 📖 Sky Stories: Bedtime audio tales.\n• 🪶 Oracle Gate: Daily message +20 Coins!"
+            : "• 🧘 Thiền & 🎵 Âm thanh: Luyện thở theo tiếng chuông, nhạc tần số & âm thanh thiên nhiên.\n• 🌿 Thảo mộc: Tra cứu dược liệu.\n• 📖 Thiên Truyện Các: Truyện nghe thư giãn.\n• 🪶 Thiên Cơ Các: Lời nhắn mới +20 Xu mỗi ngày!",
+          prompt: locale === "en"
+            ? "👉 Finally: Discover the Detective Hall!"
+            : "👉 Cuối cùng: Khám phá Nhà Phá Án ngay trên đảo!",
+          btnText: locale === "en" ? "Next: Detective Hall ➔" : "Tiếp Tục: Phá Án ➔",
+          placement: "bottom" as const,
+          spotlightType: "island_realms" as const,
         };
 
       case "world_detective_lore":
       case "home":
         return {
           stepNum: "6/6",
-          title: locale === "en" ? "Mystery of the Village With No Doctors" : "Bí Ẩn Ngôi Làng Không Bác Sĩ",
+          title: locale === "en" ? "Detective Hall · Mystery Village" : "Nhà Phá Án · Làng Không Bác Sĩ",
           mood: "laugh" as const,
           body: locale === "en"
-            ? "Did you know this village HAS NO DOCTORS? Lately villagers face insomnia and unexplained fatigue... They gladly reward coins if you investigate clue files and find root causes!"
-            : "Bạn biết không, ở ngôi làng này KHÔNG HỀ CÓ BÁC SĨ! Gần đây người làng hay bị mất ngủ, những cơn đau bí ẩn... Họ rất sẵn sàng tặng Xu cho bạn nếu bạn giúp họ điều tra và giải mã manh mối!",
+            ? "This village has no doctors! Tap '🔍 Cases' on the island (or in Shortcuts) to investigate 2D scenes with Dr. Luna and earn 100–300 Coins per case!"
+            : "Ngôi làng này không có bác sĩ! Hãy chạm vào nhà '🔍 Phá án' ngay trên đảo (hoặc trong Lối tắt) để điều tra hiện trường cùng bác sĩ Luna và nhận 100–300 Xu mỗi vụ án!",
           prompt: locale === "en"
-            ? "👉 Tap the glowing INVESTIGATE button on the top toolbar to open Detective Files!"
-            : "👉 Hãy chạm vào nút GIẢI MÃ nổi bật ở thanh công cụ để mở Văn Phòng Giải Mã!",
-          btnText: locale === "en" ? "Open Detective Files ➔" : "Mở Hồ Sơ Giải Mã ➔",
-          placement: "below_top" as const,
-          spotlightType: "world_detective_button" as const,
+            ? "👉 Tap 'Open Detective Cases' to try a case or finish the guide!"
+            : "👉 Bấm 'Mở Phá Án' để xem hồ sơ vụ án hoặc hoàn tất hướng dẫn!",
+          btnText: locale === "en" ? "Open Detective Cases ➔" : "Mở Phá Án ➔",
+          placement: "bottom" as const,
+          spotlightType: "detective_house" as const,
         };
 
       case "detective_modal":
@@ -307,8 +279,8 @@ export function InteractiveTourCard({
           title: locale === "en" ? "Body Clue Detective Office" : "Văn Phòng Thám Tử Cơ Thể",
           mood: "laugh" as const,
           body: locale === "en"
-            ? "Investigate 2D scenes, gather forensic clues, and deduce with Dr. Luna to solve medical cases. Each case awards 100-300 Coins! Enjoy +50 starter bonus Coins!"
-            : "Khám phá hiện trường 2D, thu thập chứng cứ và suy luận cùng bác sĩ Luna để giải mã các bệnh án. Mỗi vụ án thành công mang về 100 - 300 Xu! Tặng bạn +50 Xu tân thủ khởi đầu!",
+            ? "Investigate 2D scenes, gather forensic clues, and deduce with Dr. Luna to solve medical cases. Each case awards 100-300 Coins!"
+            : "Khám phá hiện trường 2D, thu thập chứng cứ và suy luận cùng bác sĩ Luna để giải mã các bệnh án. Mỗi vụ án thành công mang về 100 - 300 Xu!",
           prompt: locale === "en"
             ? "✨ You are ready to explore and live well across the village!"
             : "✨ Bạn đã sẵn sàng sống khỏe và khám phá mọi điều tuyệt vời tại làng!",
@@ -323,107 +295,60 @@ export function InteractiveTourCard({
   if (!config) return null;
 
   // Calculate dynamic punch-through cutout rectangle (100% transparent window, zero dimming on focused element)
-  const tabWidth = width / 6;
-  const tabHeight = 62;
-  const tabY = height - tabHeight;
+  const worldContentWidth = Math.min(width, 430);
+  const worldContentLeft = Math.round((width - worldContentWidth) / 2);
 
   let punchRect: { x: number; y: number; width: number; height: number; radius: number } | null = null;
   switch (config.spotlightType) {
-    case "tab_journey":
-      punchRect = { x: 2 * tabWidth, y: tabY, width: tabWidth, height: tabHeight, radius: 12 };
+    case "shortcut_pill":
+      punchRect = { x: Math.round(width / 2 - 58), y: height - 62, width: 116, height: 54, radius: 14 };
       break;
-    case "tab_daily":
-      punchRect = { x: 3 * tabWidth, y: tabY, width: tabWidth, height: tabHeight, radius: 12 };
-      break;
-    case "tab_home":
-      punchRect = { x: 1 * tabWidth, y: tabY, width: tabWidth, height: tabHeight, radius: 12 };
-      break;
-    case "journey_7days":
-      punchRect = { x: 12, y: 120, width: width - 24, height: 142, radius: 18 };
-      break;
-    case "journey_add_button":
-      punchRect = { x: width - 140, y: 268, width: 128, height: 40, radius: 14 };
+    case "journey_summary":
+      punchRect = { x: 12, y: 126, width: width - 24, height: Math.min(196, Math.round(height * 0.25)), radius: 18 };
       break;
     case "daily_seal":
-      punchRect = { x: 12, y: 154, width: width - 24, height: 254, radius: 16 };
+      punchRect = { x: 12, y: 150, width: width - 24, height: Math.min(185, Math.round(height * 0.23)), radius: 16 };
       break;
-    case "home_stage":
-      punchRect = { x: Math.max(10, width - 142), y: 52, width: 132, height: 32, radius: 16 };
+    case "garden_plots":
+      punchRect = {
+        x: Math.max(12, Math.round((width - Math.min(width - 24, 420)) / 2)),
+        y: Math.round(height * 0.36),
+        width: Math.min(width - 24, 420),
+        height: Math.round(height * 0.26),
+        radius: 18,
+      };
       break;
-    case "world_detective_button":
-      punchRect = { x: Math.round(width * 0.46), y: 47, width: 82, height: 33, radius: 16 };
+    case "island_realms":
+      punchRect = {
+        x: worldContentLeft + Math.max(10, Math.round(worldContentWidth * 0.04)),
+        y: Math.round(height * 0.09),
+        width: Math.min(worldContentWidth - 20, Math.round(worldContentWidth * 0.92)),
+        height: Math.min(Math.round(height * 0.40), Math.max(180, height - 360)),
+        radius: 22,
+      };
+      break;
+    case "detective_house":
+      punchRect = {
+        x: worldContentLeft + Math.round(worldContentWidth * 0.44),
+        y: Math.min(Math.round(height * 0.46), Math.max(160, height - 430)),
+        width: Math.round(worldContentWidth * 0.50),
+        height: Math.min(Math.round(height * 0.19), 150),
+        radius: 20,
+      };
       break;
     default:
       punchRect = null;
   }
 
-  // Render 4-slice dark backdrop leaving the focused element 100% UNBLURRED and UNDIMMED
-  const renderCutoutBackdrop = () => {
-    if (!punchRect) {
-      return <View style={styles.darkBackdrop} pointerEvents="none" />;
-    }
-
-    const { x, y, width: w, height: h } = punchRect;
-    const bgDark = "rgba(3, 10, 8, 0.76)";
-
-    return (
-      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-        {/* Top slice: from 0 to y */}
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: Math.max(0, y),
-            backgroundColor: bgDark,
-          }}
-        />
-        {/* Bottom slice: from y + h to bottom */}
-        <View
-          style={{
-            position: "absolute",
-            top: y + h,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: bgDark,
-          }}
-        />
-        {/* Left slice: from y to y + h, width x */}
-        <View
-          style={{
-            position: "absolute",
-            top: y,
-            left: 0,
-            width: Math.max(0, x),
-            height: h,
-            backgroundColor: bgDark,
-          }}
-        />
-        {/* Right slice: from y to y + h, left x + w to right edge */}
-        <View
-          style={{
-            position: "absolute",
-            top: y,
-            left: x + w,
-            right: 0,
-            height: h,
-            backgroundColor: bgDark,
-          }}
-        />
-      </View>
-    );
-  };
+  // No dark backdrop/blur — keep the entire game bright and clear while highlighting the target element
+  const renderCutoutBackdrop = () => null;
 
   // Render spotlight golden frame around the punch-through window
   const renderSpotlightFrame = () => {
     if (!punchRect) return null;
 
     switch (config.spotlightType) {
-      case "tab_journey":
-      case "tab_daily":
-      case "tab_home":
+      case "shortcut_pill":
         return (
           <Animated.View
             pointerEvents="none"
@@ -446,52 +371,11 @@ export function InteractiveTourCard({
           </Animated.View>
         );
 
-      case "journey_7days":
-        return (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.spotlightFrameCard,
-              {
-                left: punchRect.x,
-                top: punchRect.y,
-                width: punchRect.width,
-                height: punchRect.height,
-                borderRadius: punchRect.radius,
-                transform: [{ scale: pulseAnim }],
-              },
-            ]}
-          >
-            <View style={styles.spotlightBadgeChip}>
-              <Sparkles size={11} color="#fbbf24" />
-              <Text style={styles.spotlightBadgeChipText}>ĐANG FOCUS: NHẬT KÝ 7 NGÀY</Text>
-            </View>
-          </Animated.View>
-        );
-
-      case "journey_add_button":
-        return (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.spotlightFrameBtn,
-              {
-                left: punchRect.x,
-                top: punchRect.y,
-                width: punchRect.width,
-                height: punchRect.height,
-                borderRadius: punchRect.radius,
-                transform: [{ scale: pulseAnim }],
-              },
-            ]}
-          >
-            <View style={styles.spotlightBadgeChipSmall}>
-              <Text style={styles.spotlightBadgeChipTextSmall}>TỰ LẬP MỤC TIÊU</Text>
-            </View>
-          </Animated.View>
-        );
-
+      case "journey_summary":
       case "daily_seal":
+      case "garden_plots":
+      case "island_realms":
+      case "detective_house":
         return (
           <Animated.View
             pointerEvents="none"
@@ -509,51 +393,17 @@ export function InteractiveTourCard({
           >
             <View style={styles.spotlightBadgeChip}>
               <Sparkles size={11} color="#fbbf24" />
-              <Text style={styles.spotlightBadgeChipText}>ĐANG FOCUS: ĐÓNG DẤU NHẬN XU</Text>
-            </View>
-          </Animated.View>
-        );
-
-      case "home_stage":
-        return (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.spotlightFrameBtn,
-              {
-                left: punchRect.x,
-                top: punchRect.y,
-                width: punchRect.width,
-                height: punchRect.height,
-                borderRadius: punchRect.radius,
-                transform: [{ scale: pulseAnim }],
-              },
-            ]}
-          >
-            <View style={styles.spotlightBadgeChipSmall}>
-              <Text style={styles.spotlightBadgeChipTextSmall}>SẮM ĐỒ NỘI THẤT</Text>
-            </View>
-          </Animated.View>
-        );
-
-      case "world_detective_button":
-        return (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.spotlightFrameBtn,
-              {
-                left: punchRect.x,
-                top: punchRect.y,
-                width: punchRect.width,
-                height: punchRect.height,
-                borderRadius: punchRect.radius,
-                transform: [{ scale: pulseAnim }],
-              },
-            ]}
-          >
-            <View style={styles.spotlightBadgeChipSmall}>
-              <Text style={styles.spotlightBadgeChipTextSmall}>GIẢI MÃ KIẾM XU</Text>
+              <Text style={styles.spotlightBadgeChipText}>
+                {config.spotlightType === "journey_summary"
+                  ? (locale === "en" ? "WEEKLY SUMMARY & GOALS" : "TỔNG KẾT TUẦN & MỤC TIÊU")
+                  : config.spotlightType === "daily_seal"
+                  ? (locale === "en" ? "STAMP TO EARN COINS" : "ĐÓNG DẤU NHẬN XU")
+                  : config.spotlightType === "garden_plots"
+                  ? (locale === "en" ? "HERB GARDEN PLOTS" : "CÁC LUỐNG THẢO DƯỢC")
+                  : config.spotlightType === "island_realms"
+                  ? (locale === "en" ? "ISLAND REALMS" : "CÁC KHU VỰC TRÊN ĐẢO")
+                  : (locale === "en" ? "DETECTIVE HALL" : "NHÀ PHÁ ÁN")}
+              </Text>
             </View>
           </Animated.View>
         );
@@ -568,30 +418,14 @@ export function InteractiveTourCard({
   let showDownArrow = true;
   let showUpArrow = false;
 
-  if (config.placement === "top_mid") {
-    // Below 7-day tracker
-    balloonPositionStyle = { top: punchRect ? punchRect.y + punchRect.height + 14 : 274 };
+  if (config.spotlightType === "garden_plots" || config.spotlightType === "journey_summary" || config.spotlightType === "daily_seal") {
+    balloonPositionStyle = { top: punchRect ? punchRect.y + punchRect.height + 12 : 96 };
     showDownArrow = false;
     showUpArrow = true;
-  } else if (config.placement === "mid") {
-    // Below + Thêm Mới button
-    balloonPositionStyle = { top: punchRect ? punchRect.y + punchRect.height + 14 : 322 };
-    showDownArrow = false;
-    showUpArrow = true;
-  } else if (config.placement === "below_top") {
-    // Below top toolbar / header buttons
-    balloonPositionStyle = { top: punchRect ? punchRect.y + punchRect.height + 14 : 96 };
-    showDownArrow = false;
-    showUpArrow = true;
-  } else if ((config.placement as string) === "above_detective_btn") {
-    balloonPositionStyle = { bottom: 160 };
-    showDownArrow = true;
-    showUpArrow = false;
   } else {
-    // Default bottom tab focus
-    balloonPositionStyle = { bottom: 84 };
-    showDownArrow = true;
-    showUpArrow = false;
+    balloonPositionStyle = { bottom: config.spotlightType === "shortcut_pill" ? 84 : 18 };
+    showDownArrow = config.spotlightType === "shortcut_pill";
+    showUpArrow = config.spotlightType === "island_realms" || config.spotlightType === "detective_house";
   }
 
   const cardMaxWidth = Math.min(width - 24, 460);
@@ -622,11 +456,12 @@ export function InteractiveTourCard({
   // Screen affinity check: only show step guide on its corresponding tab!
   // On World screen, NEVER block the village with Journey/Daily/Home cards!
   if (
-    isWorldScreen &&
+    !isWorldScreen &&
     (currentStep === "welcome" ||
-      currentStep?.startsWith("journey") ||
-      currentStep?.startsWith("daily") ||
-      currentStep?.startsWith("home"))
+      currentStep === "world_realms" ||
+      currentStep === "world_detective_lore" ||
+      currentStep === "detective_modal" ||
+      currentStep === "detective")
   ) {
     return null;
   }
@@ -666,7 +501,11 @@ export function InteractiveTourCard({
             <View style={styles.headerLeftRow}>
               <View style={styles.stepBadge}>
                 <Sparkles size={11} color="#fbbf24" />
-                <Text style={styles.stepBadgeText}>BƯỚC {config.stepNum}</Text>
+                <Text style={styles.stepBadgeText}>
+                  {currentStep === "detective_modal" || currentStep === "detective"
+                    ? (locale === "en" ? "DONE" : "HOÀN TẤT")
+                    : `${locale === "en" ? "STEP" : "BƯỚC"} ${config.stepNum}`}
+                </Text>
               </View>
               <Text style={styles.dialogueTitle} numberOfLines={1}>
                 {config.title}
@@ -716,7 +555,7 @@ export function InteractiveTourCard({
               accessibilityRole="button"
               accessibilityLabel={config.btnText}
             >
-              <Text style={styles.ctaButtonText}>{config.btnText}</Text>
+              <Text style={styles.ctaButtonText}>{config.btnText.replace(/\s*[➔→]+\s*$/, "")}</Text>
               <ArrowRight size={16} color="#042f2e" />
             </TouchableOpacity>
           </View>

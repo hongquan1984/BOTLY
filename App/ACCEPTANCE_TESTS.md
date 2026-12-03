@@ -532,3 +532,39 @@ An old persisted goal with no `localizedRecommendation` keeps its stored wording
 - H: EN/VI labels localize without changing canonical concern/factor IDs.
 
 Offline regression covers helper/contract behavior and source wiring only. It does not establish live Gemini quality, actual database persistence, or browser UX acceptance.
+
+## TSK-0006 — Mobile Detective Rework acceptance
+
+- Sign in to isolated Supabase on the exact Expo candidate. Open a case from World, inspect a clue and open both notebook tabs. Return to the same scene with the collected clue and puzzle state.
+- For Cases 001 and 002, collect all clues and verify both scene and notebook open the deduction workbench. Confirm the conclusion button stays disabled with incomplete answers. Select a real answer, leave and return through each notebook tab, then confirm the answer and any timeline order remain visible. Complete the puzzles, solve, and verify the resulting puzzle IDs and answers in the authenticated campaign readback. Verify a case without puzzles still opens the conclusion directly.
+- Check a valid conclusion, edit it and require a fresh check. Interrupt one solve request and retry in place. An accepted result and its XP/Xu come from the server. Retry or replay must never add a second credit.
+- Reload and sign in from a second clean client. Compare solved state, clues, selections, puzzle, XP/Xu and the next unlock with owner-scoped API/DB readback. Verify that unauthenticated requests fail closed.
+- At 390×844 and 844×390, verify touch, inspection scrolling, and landscape controls. On native, rotate during the investigation and confirm that closing restores the portrait screen. Scan the exact exported bundle for demo login or fallback paths.
+- TSK-0007 covers a fresh authenticated account with zero health-profile rows through mobile onboarding, temporary transport failure, retry and first Case 001 clear. Assert XP/Xu and solved state persist once across reload, sequential replay and concurrent replay. Verify a second owner sees only their own progress/balance, health profile remains absent, and prior wallet balances survive migration.
+
+## TSK-0003 — Mobile village tour and Xu acceptance
+
+Product removes both 50 Xu starter bonuses from the mobile release criteria. This decision supersedes the starter-coin expectations for the Home and Detective tour steps in the historical Cycle 97/98 flows. A tour remains a guided entry into the village and Detective Office. The first valid detective case solve for an authenticated owner is a separate server-verified reward event.
+
+- Finish, skip where available, and replay each reachable village tour on the Expo candidate. Confirm the final step or return from the Detective Office completes the tour and restores normal navigation. Both `VillageTutorialModal` and `InteractiveTourCard` must finish without calling `add_coins`. If a legacy caller is retired, verify that it has no active entry point and that the supported tour still completes.
+- On iOS, Android and web, inspect the home welcome, final tour step and completion UI in Vietnamese and English. Keep the house welcome and navigation intact and remove the starter-coin promise, balance animation and reward confirmation. Compare the same owner's server wallet before and after completion, skip, replay and a second clean session. Expect the same balance and zero tour credits, including for an owner with a pre-existing balance.
+- With isolated Auth and DB, confirm a direct `add_coins` request returns JSON `401` when unauthenticated and `403` for a signed-in owner, with no wallet change. Local tour flags, client events, and opening or closing the Detective Office grant zero Xu. Solve a valid case and confirm the first clear grants the server-configured award once. Verify owner readback, zero additional Xu on replay or concurrent duplicate, and isolation from another owner.
+- In a single World session, complete the eight-stop cinematic tour, reopen it at step 1, and tap Continue once to reach step 2. At 844×390, tap and save every Case 002 hotspot, including the phone at the bottom of the scene. The scene controls must sit outside the image hit area and remain usable.
+
+Product decision recorded and implemented in the mobile working tree. Integrated Expo web and native QA, including authenticated balance comparisons, remains pending. [Product handoff](GameStudio/reports/TSK-0003-2026-11-24-product-tour-acceptance.md).
+
+## World 2.5D prototype (`word25d`) — navigation acceptance
+
+- Open the standalone preview at 390×844, 844×390 and 360×640. Compare with the supplied `fantasy-world.png`. Preserve its aspect ratio and make the six labels and full Sounds route accessible in each orientation. Rotate during a walk and verify that the actor, labels and waypoints stay attached to the same points on the artwork.
+- Verify location and Debug touch targets are at least 44×44. At 360×640, tap Knowledge and Return to Village separately and verify their touch targets do not intersect. At 844×390, verify the character and Debug waypoints leave the Return to Village label fully readable.
+- On a fresh session, the actor stands on the plaza (`idle`). Tap `Âm thanh` once. The actor follows the visible paved path and bridge, then stands on walkable pavement at the pavilion entrance (`walking` → `stopped`). Test rapid repeat taps during the walk, another tap at arrival, and taps on scenery. Each leaves the current walk or position alone. Reload starts a fresh `idle` session. The other five labels are placeholders.
+- With Debug on, verify numbered waypoints, the connecting line for the actual route, and the start, end and actor's foot position. Toggle Debug during movement and test touch with it on. The bridge and railing stay part of the supplied artwork. The character stays visible during crossing, with no separately rendered bridge mask or debug mask bounds.
+- Walk and Debug use local preview state with no account, reward or save action. Record the artifact, viewport, observed result and a clip or screenshots covering the three motion states. [Expected/actual checklist](GameStudio/reports/WORLD25D-2026-11-25-product-navigation-acceptance.md).
+
+## SkyStory mobile — planned acceptance, 2026-11-28
+
+- Domain regression for SKY-03–05 uses `node --test SkyStory/domain/domain.test.mjs`. It covers canonical chapter identity, independent locale/track fallback, bounded seeks, completion and replay, stale and duplicate writes, timeline-version changes, and chapter selection. Run the authenticated API/DB and playback cases below on the integrated candidate.
+
+- Validate localized catalog/story/chapter, app-locale fallback to English/Vietnamese, default video with translated metadata and localized captions when dubbing is absent, and SRT ingest normalized to VTT.
+- On Web and both native targets, validate the Knowledge Library entry and return, poster fallback, signed media seek and expiry recovery, BGM suspension, live global mute, and conditional BGM resume on exit.
+- Verify draft/publish separation and refresh without rebuilding, two-owner progress isolation, idempotent checkpoints, timeline revision, and owner purge including a late write. Record the artifact and reviewed content digest. [SkyStory acceptance and dependencies](SkyStory/ARCHITECTURE.md#8-điều-kiện-nghiệm-thu-pha-triển-khai)

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity Handoff",
+  "type": "object",
+  "required": ["taskId", "conversationId", "status", "updatedAt", "summary", "reports", "nextOwner"],
+  "properties": {
+    "taskId": { "type": "string", "pattern": "^TSK-[0-9]{4}$" },
+    "conversationId": { "type": "string", "minLength": 1 },
+    "cursor": { "type": ["string", "null"] },
+    "status": { "enum": ["working", "review", "qa", "ready-release", "done", "blocked", "rework"] },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "summary": { "type": "string", "minLength": 1 },
+    "reports": { "type": "array", "items": { "type": "string" } },
+    "changedPaths": { "type": "array", "items": { "type": "string" } },
+    "commands": { "type": "array", "items": { "type": "string" } },
+    "blocker": { "type": ["string", "null"] },
+    "nextOwner": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

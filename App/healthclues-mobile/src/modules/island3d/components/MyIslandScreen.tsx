@@ -43,6 +43,7 @@ import {
 } from '../integration/healthcluesIntegration';
 import { DECOR_CATALOG, STARTER_HOUSE_CONFIG } from '../constants/islandConfig';
 import { IslandPlayerState, PlacedItemInstance, DecorCatalogItem } from '../types/island';
+import { useLocale } from '@/localization';
 
 interface MyIslandScreenProps {
   userId?: string;
@@ -53,6 +54,7 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
   userId = 'player_hero_01',
   onBackToHealthClues,
 }) => {
+  const { locale } = useLocale();
   const { width, height } = useWindowDimensions();
   const engineRef = useRef<FloatingIslandEngine | null>(null);
   const decorSystemRef = useRef<DecorationSystem | null>(null);
@@ -128,13 +130,20 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
     const result = await buyDecorItem(userId, item.id);
     setPurchasingItemId(null);
 
+    const itemName = locale === 'en' ? item.nameEn || item.nameVi : item.nameVi;
     if (result.success) {
       setPlayerCoins(result.remainingCoins);
       const updatedOwned = await getOwnedDecorItems(userId);
       setOwnedDecorItems(updatedOwned);
-      Alert.alert('Thành Công', result.messageVi);
+      Alert.alert(
+        locale === 'en' ? 'Success' : 'Thành Công',
+        locale === 'en' ? `Purchased ${itemName}!` : result.messageVi
+      );
     } else {
-      Alert.alert('Thông Báo', result.messageVi);
+      Alert.alert(
+        locale === 'en' ? 'Notice' : 'Thông Báo',
+        locale === 'en' ? `Could not purchase ${itemName}.` : result.messageVi
+      );
     }
   };
 
@@ -152,7 +161,12 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
     const previewData = engineRef.current.getActivePreviewData();
 
     if (!previewData.isValid) {
-      Alert.alert('Vị Trí Không Hợp Lệ', 'Vui lòng di chuyển vật phẩm đến vùng đất trống bằng phẳng trên đảo!');
+      Alert.alert(
+        locale === 'en' ? 'Invalid Position' : 'Vị Trí Không Hợp Lệ',
+        locale === 'en'
+          ? 'Please move the item to a flat, open area on the island!'
+          : 'Vui lòng di chuyển vật phẩm đến vùng đất trống bằng phẳng trên đảo!'
+      );
       return;
     }
 
@@ -185,7 +199,9 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#10b981" />
-        <Text style={styles.loadingText}>Đang tải Hòn Đảo Của Bạn...</Text>
+        <Text style={styles.loadingText}>
+          {locale === 'en' ? 'Loading Your Island...' : 'Đang tải Hòn Đảo Của Bạn...'}
+        </Text>
       </View>
     );
   }
@@ -217,8 +233,12 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
 
           {/* Island Title & Level */}
           <View style={styles.titleBadge}>
-            <Text style={styles.islandTitleText}>My Island — Hòn Đảo Của Tôi</Text>
-            <Text style={styles.islandSubText}>Cấp 1 · Mảnh Đất Khởi Đầu</Text>
+            <Text style={styles.islandTitleText}>
+              {locale === 'en' ? 'My Island' : 'Hòn Đảo Của Tôi'}
+            </Text>
+            <Text style={styles.islandSubText}>
+              {locale === 'en' ? 'Lv. 1 · Starter Plot' : 'Cấp 1 · Mảnh Đất Khởi Đầu'}
+            </Text>
           </View>
 
           {/* Right Controls: Coin Balance & Reset Camera */}
@@ -243,9 +263,19 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
       {isDecorationMode && selectedCatalogItemId && (
         <View style={styles.activePlacementBar}>
           <View style={styles.placementInfo}>
-            <Text style={styles.placementItemName}>{activeCatalogDef?.nameVi || 'Vật Phẩm'}</Text>
+            <Text style={styles.placementItemName}>
+              {locale === 'en'
+                ? activeCatalogDef?.nameEn || activeCatalogDef?.nameVi || 'Item'
+                : activeCatalogDef?.nameVi || 'Vật Phẩm'}
+            </Text>
             <Text style={[styles.placementStatusText, { color: isPlacementValid ? '#34d399' : '#f87171' }]}>
-              {isPlacementValid ? '✓ Vị trí hợp lệ' : '✗ Vị trí không hợp lệ'}
+              {isPlacementValid
+                ? locale === 'en'
+                  ? '✓ Valid position'
+                  : '✓ Vị trí hợp lệ'
+                : locale === 'en'
+                ? '✗ Invalid position'
+                : '✗ Vị trí không hợp lệ'}
             </Text>
           </View>
 
@@ -255,7 +285,7 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               onPress={() => engineRef.current?.rotatePreviewItem(Math.PI / 4)}
             >
               <RotateCw size={18} color="#ffffff" />
-              <Text style={styles.placementButtonText}>Xoay</Text>
+              <Text style={styles.placementButtonText}>{locale === 'en' ? 'Rotate' : 'Xoay'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -263,7 +293,7 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               onPress={() => setSelectedCatalogItemId(null)}
             >
               <X size={18} color="#ffffff" />
-              <Text style={styles.placementButtonText}>Hủy</Text>
+              <Text style={styles.placementButtonText}>{locale === 'en' ? 'Cancel' : 'Hủy'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -272,7 +302,7 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               disabled={!isPlacementValid}
             >
               <Check size={18} color="#042f2e" />
-              <Text style={styles.confirmButtonText}>Đặt Đồ</Text>
+              <Text style={styles.confirmButtonText}>{locale === 'en' ? 'Place' : 'Đặt Đồ'}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -291,7 +321,7 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               <View style={styles.dockIconCircle}>
                 <ShoppingBag size={20} color="#fbbf24" />
               </View>
-              <Text style={styles.dockTabLabel}>Cửa Hàng</Text>
+              <Text style={styles.dockTabLabel}>{locale === 'en' ? 'Shop' : 'Cửa Hàng'}</Text>
             </TouchableOpacity>
 
             {/* Storage / Inventory Button */}
@@ -303,7 +333,9 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               <View style={styles.dockIconCircle}>
                 <Package size={20} color="#38bdf8" />
               </View>
-              <Text style={styles.dockTabLabel}>Kho Đồ ({ownedDecorItems.reduce((acc, i) => acc + i.count, 0)})</Text>
+              <Text style={styles.dockTabLabel}>
+                {locale === 'en' ? 'Bag' : 'Kho Đồ'} ({ownedDecorItems.filter((i) => DECOR_CATALOG.some((d) => d.id === i.itemId)).reduce((acc, i) => acc + i.count, 0)})
+              </Text>
             </TouchableOpacity>
 
             {/* Toggle Decoration Mode Button */}
@@ -315,28 +347,44 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               <View style={[styles.dockIconCircle, isDecorationMode && styles.dockIconActive]}>
                 <Wrench size={20} color={isDecorationMode ? '#042f2e' : '#34d399'} />
               </View>
-              <Text style={styles.dockTabLabel}>{isDecorationMode ? 'Xong' : 'Trang Trí'}</Text>
+              <Text style={styles.dockTabLabel}>
+                {isDecorationMode
+                  ? locale === 'en'
+                    ? 'Done'
+                    : 'Xong'
+                  : locale === 'en'
+                  ? 'Decorate'
+                  : 'Trang Trí'}
+              </Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
       )}
 
       {/* MODAL 1: SHOP MODAL */}
-      <Modal visible={showShopModal} transparent animationType="slide">
+      <Modal visible={showShopModal} transparent animationType="none" onRequestClose={() => setShowShopModal(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalContent, { maxHeight: height * 0.8 }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleRow}>
                 <ShoppingBag size={20} color="#fbbf24" />
-                <Text style={styles.modalTitle}>Cửa Hàng Vật Phẩm Đảo</Text>
+                <Text style={styles.modalTitle}>
+                  {locale === 'en' ? 'Island Item Shop' : 'Cửa Hàng Vật Phẩm Đảo'}
+                </Text>
               </View>
-              <TouchableOpacity onPress={() => setShowShopModal(false)}>
+              <TouchableOpacity
+                onPress={() => setShowShopModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel={locale === 'en' ? 'Close shop' : 'Đóng cửa hàng'}
+              >
                 <X size={20} color="#94a3b8" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.shopCoinBanner}>
-              <Text style={styles.shopCoinLabel}>Số Dư Xu Hiện Có:</Text>
+              <Text style={styles.shopCoinLabel}>
+                {locale === 'en' ? 'Current Coin Balance:' : 'Số Dư Xu Hiện Có:'}
+              </Text>
               <View style={styles.coinBadge}>
                 <Coins size={14} color="#fbbf24" />
                 <Text style={styles.coinText}>{playerCoins}</Text>
@@ -354,11 +402,17 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
                       <Text style={styles.itemEmoji}>{item.icon}</Text>
                     </View>
                     <View style={styles.shopItemDetails}>
-                      <Text style={styles.shopItemName}>{item.nameVi}</Text>
-                      <Text style={styles.shopItemDesc}>{item.descriptionVi}</Text>
+                      <Text style={styles.shopItemName}>
+                        {locale === 'en' ? item.nameEn || item.nameVi : item.nameVi}
+                      </Text>
+                      {locale !== 'en' && (
+                        <Text style={styles.shopItemDesc}>{item.descriptionVi}</Text>
+                      )}
                       <View style={styles.priceRow}>
                         <Coins size={13} color="#fbbf24" />
-                        <Text style={styles.priceText}>{item.priceCoins} Xu</Text>
+                        <Text style={styles.priceText}>
+                          {item.priceCoins} {locale === 'en' ? 'Coins' : 'Xu'}
+                        </Text>
                       </View>
                     </View>
                     <TouchableOpacity
@@ -372,7 +426,15 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
                       {isBuying ? (
                         <ActivityIndicator size="small" color="#ffffff" />
                       ) : (
-                        <Text style={styles.buyButtonText}>{canAfford ? 'Mua' : 'Thiếu Xu'}</Text>
+                        <Text style={styles.buyButtonText}>
+                          {canAfford
+                            ? locale === 'en'
+                              ? 'Buy'
+                              : 'Mua'
+                            : locale === 'en'
+                            ? 'Low Coins'
+                            : 'Thiếu Xu'}
+                        </Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -384,15 +446,21 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
       </Modal>
 
       {/* MODAL 2: INVENTORY / STORAGE MODAL */}
-      <Modal visible={showInventoryModal} transparent animationType="slide">
+      <Modal visible={showInventoryModal} transparent animationType="none" onRequestClose={() => setShowInventoryModal(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalContent, { maxHeight: height * 0.8 }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleRow}>
                 <Package size={20} color="#38bdf8" />
-                <Text style={styles.modalTitle}>Kho Đồ Trang Trí Của Bạn</Text>
+                <Text style={styles.modalTitle}>
+                  {locale === 'en' ? 'Your Decoration Bag' : 'Kho Đồ Trang Trí Của Bạn'}
+                </Text>
               </View>
-              <TouchableOpacity onPress={() => setShowInventoryModal(false)}>
+              <TouchableOpacity
+                onPress={() => setShowInventoryModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel={locale === 'en' ? 'Close bag' : 'Đóng kho đồ'}
+              >
                 <X size={20} color="#94a3b8" />
               </TouchableOpacity>
             </View>
@@ -400,7 +468,11 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
             <ScrollView style={styles.modalScroll}>
               {ownedDecorItems.length === 0 ? (
                 <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>Kho đồ đang trống. Hãy ghé Cửa Hàng để sắm thêm đồ nhé!</Text>
+                  <Text style={styles.emptyText}>
+                    {locale === 'en'
+                      ? 'Your bag is empty. Visit the Shop to pick up some decor items!'
+                      : 'Kho đồ đang trống. Hãy ghé Cửa Hàng để sắm thêm đồ nhé!'}
+                  </Text>
                 </View>
               ) : (
                 ownedDecorItems.map((inv) => {
@@ -415,9 +487,13 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
                         <Text style={styles.itemEmoji}>{itemDef.icon}</Text>
                       </View>
                       <View style={styles.shopItemDetails}>
-                        <Text style={styles.shopItemName}>{itemDef.nameVi}</Text>
+                        <Text style={styles.shopItemName}>
+                          {locale === 'en' ? itemDef.nameEn || itemDef.nameVi : itemDef.nameVi}
+                        </Text>
                         <Text style={styles.invItemStats}>
-                          Sở hữu: {inv.count} | Đã đặt: {placedCount} | Còn lại: {Math.max(0, availableToPlace)}
+                          {locale === 'en'
+                            ? `Owned: ${inv.count} | Placed: ${placedCount} | Left: ${Math.max(0, availableToPlace)}`
+                            : `Sở hữu: ${inv.count} | Đã đặt: ${placedCount} | Còn lại: ${Math.max(0, availableToPlace)}`}
                         </Text>
                       </View>
                       <TouchableOpacity
@@ -429,7 +505,13 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
                         disabled={availableToPlace <= 0}
                       >
                         <Text style={styles.placeButtonText}>
-                          {availableToPlace > 0 ? 'Đặt Đảo' : 'Đã Đặt Hết'}
+                          {availableToPlace > 0
+                            ? locale === 'en'
+                              ? 'Place'
+                              : 'Đặt Đảo'
+                            : locale === 'en'
+                            ? 'All Placed'
+                            : 'Đã Đặt Hết'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -440,19 +522,32 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               {/* Danh sách vật phẩm đang đặt trên đảo */}
               {islandState.placedItems.length > 0 && (
                 <View style={styles.placedSection}>
-                  <Text style={styles.placedSectionTitle}>Đang Đặt Trên Đảo ({islandState.placedItems.length})</Text>
-                  {islandState.placedItems.map((placed) => (
-                    <View key={placed.instanceId} style={styles.placedRow}>
-                      <Text style={styles.placedName}>{placed.nameVi}</Text>
-                      <TouchableOpacity
-                        style={styles.stashButton}
-                        onPress={() => handleStashItem(placed.instanceId)}
-                      >
-                        <Trash2 size={13} color="#f87171" />
-                        <Text style={styles.stashButtonText}>Cất Vào Kho</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))}
+                  <Text style={styles.placedSectionTitle}>
+                    {locale === 'en'
+                      ? `Placed on Island (${islandState.placedItems.length})`
+                      : `Đang Đặt Trên Đảo (${islandState.placedItems.length})`}
+                  </Text>
+                  {islandState.placedItems.map((placed) => {
+                    const placedDef = DECOR_CATALOG.find((d) => d.id === placed.itemId);
+                    const placedName =
+                      locale === 'en'
+                        ? placedDef?.nameEn || placed.nameVi
+                        : placed.nameVi;
+                    return (
+                      <View key={placed.instanceId} style={styles.placedRow}>
+                        <Text style={styles.placedName}>{placedName}</Text>
+                        <TouchableOpacity
+                          style={styles.stashButton}
+                          onPress={() => handleStashItem(placed.instanceId)}
+                        >
+                          <Trash2 size={13} color="#f87171" />
+                          <Text style={styles.stashButtonText}>
+                            {locale === 'en' ? 'Stash' : 'Cất Vào Kho'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
                 </View>
               )}
             </ScrollView>
@@ -468,31 +563,44 @@ export const MyIslandScreen: React.FC<MyIslandScreenProps> = ({
               <Sparkles size={28} color="#fbbf24" />
             </View>
 
-            <Text style={styles.lumiTitle}>QUÀ TẶNG TỪ LUMI</Text>
-            <Text style={styles.lumiSubtitle}>Mảnh Đất & Căn Nhà Khởi Đầu Trên Đảo Nổi</Text>
+            <Text style={styles.lumiTitle}>
+              {locale === 'en' ? 'GIFT FROM LUMI' : 'QUÀ TẶNG TỪ LUMI'}
+            </Text>
+            <Text style={styles.lumiSubtitle}>
+              {locale === 'en'
+                ? 'Starter Plot & Cozy Cottage on the Floating Island'
+                : 'Mảnh Đất & Căn Nhà Khởi Đầu Trên Đảo Nổi'}
+            </Text>
 
             <View style={styles.lumiLoreBox}>
               <Text style={styles.lumiSpeech}>
-                "Bạn đã đi được một chặng đường thú vị rồi đấy!{'\n\n'}
-                Mình có một món quà nhỏ dành cho bạn.{'\n\n'}
-                Từ hôm nay, Xứ Sở Sức Khỏe cũng sẽ có một góc dành riêng cho bạn.{'\n\n'}
-                Đây là hòn đảo nhỏ của bạn. Hãy biến nó thành nơi thật đặc biệt bằng những phần thưởng mà bạn nhận được trên hành trình nhé!"
+                {locale === 'en'
+                  ? `"You've come a wonderful way on your journey!\n\nI have a small gift for you.\n\nFrom today, HealthClues Realm also has a special corner just for you.\n\nThis is your very own little island. Make it truly special with the rewards you earn along the way!"`
+                  : `"Bạn đã đi được một chặng đường thú vị rồi đấy!\n\nMình có một món quà nhỏ dành cho bạn.\n\nTừ hôm nay, Xứ Sở Sức Khỏe cũng sẽ có một góc dành riêng cho bạn.\n\nĐây là hòn đảo nhỏ của bạn. Hãy biến nó thành nơi thật đặc biệt bằng những phần thưởng mà bạn nhận được trên hành trình nhé!"`}
               </Text>
             </View>
 
             <View style={styles.giftList}>
               <View style={styles.giftRow}>
                 <Home size={16} color="#34d399" />
-                <Text style={styles.giftText}>1x Căn Nhà Gỗ Khởi Đầu</Text>
+                <Text style={styles.giftText}>
+                  {locale === 'en' ? '1x Starter Wooden Cottage' : '1x Căn Nhà Gỗ Khởi Đầu'}
+                </Text>
               </View>
               <View style={styles.giftRow}>
                 <Sparkles size={16} color="#38bdf8" />
-                <Text style={styles.giftText}>1x Đảo Nổi Biển Mây Cozy Fantasy</Text>
+                <Text style={styles.giftText}>
+                  {locale === 'en'
+                    ? '1x Cozy Fantasy Cloud Island'
+                    : '1x Đảo Nổi Biển Mây Cozy Fantasy'}
+                </Text>
               </View>
             </View>
 
             <TouchableOpacity style={styles.lumiAcceptButton} onPress={handleAcceptLumiGift}>
-              <Text style={styles.lumiAcceptButtonText}>Bắt Đầu Khám Phá Hòn Đảo</Text>
+              <Text style={styles.lumiAcceptButtonText}>
+                {locale === 'en' ? 'Start Exploring Your Island' : 'Bắt Đầu Khám Phá Hòn Đảo'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,30 +11,78 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Mail, Lock, Sparkles, ShieldCheck } from "lucide-react-native";
+import { Mail, Lock, Sparkles, ShieldCheck, KeyRound, CheckCircle2 } from "lucide-react-native";
 import { colors, typography, spacing, radius } from "@/theme";
-import { t } from "@/localization";
+import { useLocale } from "@/localization";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { signInWithEmailPassword, sendMagicLink } from "@/services/auth";
+import {
+  signInWithEmailPassword,
+  sendMagicLink,
+  sendPasswordReset,
+  updatePasswordWithToken,
+  consumeWebAuthHash,
+} from "@/services/auth";
+import { getStoredSession } from "@/services/api";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const strings = t();
+  const params = useLocalSearchParams<{ recovery?: string }>();
+  const { strings } = useLocale();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
+  const [resetSentMsg, setResetSentMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Recovery flow states
+  const [isRecoveryMode, setIsRecoveryMode] = useState(params.recovery === "1");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
+  const [updateSuccess, setUpdateSuccess] = useState(false);
+
+  // Check for incoming Web auth hash (#access_token=...&type=recovery|magiclink)
+  useEffect(() => {
+    if (params.recovery === "1") {
+      setIsRecoveryMode(true);
+    }
+
+    if (
+      Platform.OS === "web" &&
+      typeof window !== "undefined" &&
+      window.location?.hash?.includes("access_token=")
+    ) {
+      (async () => {
+        try {
+          const result = await consumeWebAuthHash();
+          if (result?.type === "recovery") {
+            setIsRecoveryMode(true);
+            setRecoveryToken(result.session.access_token);
+          } else if (result?.session?.access_token) {
+            const onboardingCompleted = await AsyncStorage.getItem("healthclues-onboarding-completed");
+            if (onboardingCompleted !== "true") {
+              router.replace("/(onboarding)/quiz");
+            } else {
+              router.replace("/(game)/world");
+            }
+          }
+        } catch {}
+      })();
+    }
+  }, [params.recovery, router]);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      setError("Vui lòng nhập đầy đủ email và mật khẩu.");
+      setError(strings.auth.validationFillAll);
       return;
     }
     setLoading(true);
     setError(null);
+    setResetSentMsg(null);
     try {
       await signInWithEmailPassword(email, password);
       const onboardingCompleted = await AsyncStorage.getItem("healthclues-onboarding-completed");
@@ -50,38 +98,74 @@ export default function LoginScreen() {
     }
   };
 
-  const handleQuickDemoLogin = async () => {
-    setEmail("player@botly.vn");
-    setPassword("123456");
+  const handleMagicLink = async () => {
+    if (!email.trim()) {
+      setError(strings.auth.validationEmailRequired);
+      return;
+    }
     setLoading(true);
     setError(null);
+    setResetSentMsg(null);
     try {
-      await signInWithEmailPassword("player@botly.vn", "123456");
-      const onboardingCompleted = await AsyncStorage.getItem("healthclues-onboarding-completed");
-      if (onboardingCompleted !== "true") {
-        router.replace("/(onboarding)/quiz");
-      } else {
-        router.replace("/(game)/world");
-      }
+      await sendMagicLink(email);
+      setMagicLinkSent(true);
     } catch (err: any) {
-      setError(err.message || strings.auth.invalidCredentials);
+      setError(err.message || strings.auth.magicLinkError);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleMagicLink = async () => {
+  const handleForgotPassword = async () => {
     if (!email.trim()) {
-      setError("Vui lòng nhập email để nhận liên kết đăng nhập.");
+      setError(strings.auth.validationEmailForReset);
       return;
     }
     setLoading(true);
     setError(null);
+    setMagicLinkSent(false);
     try {
-      await sendMagicLink(email);
-      setMagicLinkSent(true);
+      await sendPasswordReset(email);
+      setResetSentMsg(strings.auth.resetSent.replace("{email}", email.trim()));
     } catch (err: any) {
-      setError(err.message || "Không thể gửi Magic Link.");
+      setError(err.message || strings.auth.resetError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      setError(strings.auth.validationPasswordMin6);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError(strings.auth.validationPasswordMatch);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const token = recoveryToken || (await getStoredSession())?.access_token;
+      if (!token) {
+        throw new Error(strings.auth.validationNoSession);
+      }
+
+      await updatePasswordWithToken(token, newPassword);
+      setUpdateSuccess(true);
+
+      setTimeout(async () => {
+        const onboardingCompleted = await AsyncStorage.getItem("healthclues-onboarding-completed");
+        if (onboardingCompleted !== "true") {
+          router.replace("/(onboarding)/quiz");
+        } else {
+              router.replace("/(game)/world");
+        }
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message || strings.auth.updateError);
     } finally {
       setLoading(false);
     }
@@ -107,11 +191,13 @@ export default function LoginScreen() {
             <Text style={styles.title}>{strings.auth.title}</Text>
             <View style={styles.subtitleBadge}>
               <Sparkles size={14} color={colors.gold} />
-              <Text style={styles.subtitle}>{strings.auth.subtitle}</Text>
+              <Text style={styles.subtitle}>
+                {isRecoveryMode ? strings.auth.resetPasswordSubtitle : strings.auth.subtitle}
+              </Text>
             </View>
           </View>
 
-          {/* Login Card */}
+          {/* Form Card */}
           <View style={styles.card}>
             {error && (
               <View style={styles.errorBox}>
@@ -123,107 +209,192 @@ export default function LoginScreen() {
               <View style={styles.successBox}>
                 <ShieldCheck size={18} color={colors.emeraldLight} />
                 <Text style={styles.successText}>
-                  Đã gửi liên kết đăng nhập tới {email}. Vui lòng kiểm tra hộp thư!
+                  {strings.auth.magicLinkSent.replace("{email}", email)}
                 </Text>
               </View>
             )}
 
-            {/* Quick Demo Credentials Box */}
-            <View style={styles.demoCard}>
-              <View style={styles.demoCardHeader}>
-                <Sparkles size={14} color={colors.goldLight} />
-                <Text style={styles.demoCardTitle}>Tài Khoản Thử Nghiệm (Demo)</Text>
+            {resetSentMsg && (
+              <View style={styles.successBox}>
+                <ShieldCheck size={18} color={colors.emeraldLight} />
+                <Text style={styles.successText}>{resetSentMsg}</Text>
               </View>
-              <Text style={styles.demoCardText}>
-                • Email: <Text style={styles.demoCardBold}>player@botly.vn</Text>
-              </Text>
-              <Text style={styles.demoCardText}>
-                • Mật khẩu: <Text style={styles.demoCardBold}>123456</Text> (hoặc bất kỳ)
-              </Text>
-              <TouchableOpacity
-                style={styles.demoQuickBtn}
-                onPress={handleQuickDemoLogin}
-                accessibilityRole="button"
-                activeOpacity={0.8}
-              >
-                <Text style={styles.demoQuickBtnText}>⚡ 1 Chạm Đăng Nhập Demo Ngay</Text>
-              </TouchableOpacity>
-            </View>
+            )}
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <View style={styles.inputWrapper}>
-                <Mail size={18} color={colors.textSecondary} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder={strings.auth.emailPlaceholder}
-                  placeholderTextColor={colors.textMuted}
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
+            {updateSuccess && (
+              <View style={styles.successBox}>
+                <CheckCircle2 size={18} color={colors.emeraldLight} />
+                <Text style={styles.successText}>
+                  {strings.auth.updateSuccess}
+                </Text>
               </View>
-            </View>
+            )}
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Mật khẩu</Text>
-              <View style={styles.inputWrapper}>
-                <Lock size={18} color={colors.textSecondary} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder={strings.auth.passwordPlaceholder}
-                  placeholderTextColor={colors.textMuted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry
-                />
+            {isRecoveryMode ? (
+              /* --- PASSWORD RECOVERY FORM --- */
+              <View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{strings.auth.newPasswordLabel}</Text>
+                  <View style={styles.inputWrapper}>
+                    <KeyRound size={18} color={colors.textSecondary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder={strings.auth.newPasswordPlaceholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{strings.auth.confirmNewPasswordLabel}</Text>
+                  <View style={styles.inputWrapper}>
+                    <Lock size={18} color={colors.textSecondary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder={strings.auth.confirmPasswordPlaceholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.btnPrimary, loading && styles.btnDisabled]}
+                  onPress={handleUpdatePassword}
+                  disabled={loading || updateSuccess}
+                  activeOpacity={0.8}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.btnPrimaryText}>{strings.auth.saveNewPassword}</Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.btnSecondary}
+                  onPress={() => {
+                    setIsRecoveryMode(false);
+                    setError(null);
+                  }}
+                  disabled={loading}
+                >
+                  <Text style={styles.btnSecondaryText}>{strings.auth.backToLogin}</Text>
+                </TouchableOpacity>
               </View>
-            </View>
+            ) : (
+              /* --- STANDARD LOGIN FORM --- */
+              <View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Email</Text>
+                  <View style={styles.inputWrapper}>
+                    <Mail size={18} color={colors.textSecondary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder={strings.auth.emailPlaceholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={email}
+                      onChangeText={setEmail}
+                      autoCapitalize="none"
+                      keyboardType="email-address"
+                    />
+                  </View>
+                </View>
 
-            {/* Login Action Button */}
-            <TouchableOpacity
-              style={[styles.btnPrimary, loading && styles.btnDisabled]}
-              onPress={handleLogin}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.btnPrimaryText}>{strings.auth.loginBtn}</Text>
-              )}
-            </TouchableOpacity>
+                <View style={styles.inputGroup}>
+                  <View style={styles.passwordLabelRow}>
+                    <Text style={styles.inputLabel}>{strings.auth.passwordLabel}</Text>
+                    <TouchableOpacity
+                      onPress={handleForgotPassword}
+                      disabled={loading}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.forgotPasswordText}>{strings.auth.forgotPassword}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.inputWrapper}>
+                    <Lock size={18} color={colors.textSecondary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder={strings.auth.passwordPlaceholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry
+                    />
+                  </View>
+                </View>
 
-            {/* Magic Link Option */}
-            <TouchableOpacity
-              style={styles.btnSecondary}
-              onPress={handleMagicLink}
-              disabled={loading}
-            >
-              <Text style={styles.btnSecondaryText}>{strings.auth.magicLinkBtn}</Text>
-            </TouchableOpacity>
+                {/* Login Action Button */}
+                <TouchableOpacity
+                  style={[styles.btnPrimary, loading && styles.btnDisabled]}
+                  onPress={handleLogin}
+                  disabled={loading}
+                  activeOpacity={0.8}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.btnPrimaryText}>{strings.auth.loginBtn}</Text>
+                  )}
+                </TouchableOpacity>
 
-            {/* Quick Quiz Onboarding Discovery Button */}
-            <TouchableOpacity
-              style={styles.quizDiscoveryBtn}
-              onPress={() => router.push("/(onboarding)/quiz")}
-              activeOpacity={0.8}
-            >
-              <Sparkles size={15} color={colors.goldLight} />
-              <Text style={styles.quizDiscoveryBtnText}>
-                Khám Phá Qua Câu Đố Sức Khỏe (Quiz)
-              </Text>
-            </TouchableOpacity>
+                {/* Magic Link Option */}
+                <TouchableOpacity
+                  style={styles.btnSecondary}
+                  onPress={handleMagicLink}
+                  disabled={loading}
+                >
+                  <Text style={styles.btnSecondaryText}>{strings.auth.magicLinkBtn}</Text>
+                </TouchableOpacity>
+
+                {/* Quick Quiz Discovery Button */}
+                <TouchableOpacity
+                  style={styles.quizDiscoveryBtn}
+                  onPress={() => router.push("/(onboarding)/quiz")}
+                  activeOpacity={0.8}
+                >
+                  <Sparkles size={15} color={colors.goldLight} />
+                  <Text style={styles.quizDiscoveryBtnText}>
+                    {strings.auth.discoverQuiz}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Instant Guest / Demo Mode Button */}
+                <TouchableOpacity
+                  style={[styles.btnPrimary, { backgroundColor: '#059669', marginTop: 12 }]}
+                  onPress={async () => {
+                    await AsyncStorage.setItem("healthclues-onboarding-completed", "true");
+                    await AsyncStorage.setItem("healthclues-mobile-session", JSON.stringify({
+                      access_token: "guest-token",
+                      user: { id: "guest-user", email: "guest@healthclues.vn" }
+                    }));
+                    router.replace("/(game)/world");
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.btnPrimaryText, { fontWeight: "800" }]}>
+                    {strings.auth.guestMode}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
 
           {/* Switch to Register */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Chưa có tài khoản? </Text>
-            <TouchableOpacity onPress={() => router.push("/(auth)/register")}>
-              <Text style={styles.footerLink}>{strings.auth.registerBtn}</Text>
-            </TouchableOpacity>
-          </View>
+          {!isRecoveryMode && (
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>{strings.auth.noAccount}</Text>
+              <TouchableOpacity onPress={() => router.push("/(auth)/register")}>
+                <Text style={styles.footerLink}>{strings.auth.registerBtn}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -299,46 +470,6 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.rose,
   },
-  demoCard: {
-    backgroundColor: "rgba(16, 185, 129, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.3)",
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  demoCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 4,
-  },
-  demoCardTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.emeraldLight,
-  },
-  demoCardText: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  demoCardBold: {
-    color: colors.textPrimary,
-    fontWeight: "700",
-  },
-  demoQuickBtn: {
-    backgroundColor: colors.emerald,
-    borderRadius: radius.md,
-    paddingVertical: 8,
-    alignItems: "center",
-    marginTop: spacing.sm,
-  },
-  demoQuickBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#042f2e",
-  },
   successBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -358,11 +489,22 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: spacing.lg,
   },
+  passwordLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.xs,
+  },
   inputLabel: {
     ...typography.caption,
     color: colors.textSecondary,
-    marginBottom: spacing.xs,
     fontWeight: "600",
+  },
+  forgotPasswordText: {
+    ...typography.caption,
+    color: colors.goldLight,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
   inputWrapper: {
     flexDirection: "row",

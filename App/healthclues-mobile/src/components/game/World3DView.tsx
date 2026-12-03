@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -7,8 +7,9 @@ import {
   Platform,
   TouchableOpacity,
 } from "react-native";
-import { colors, fonts, radius } from "@/theme";
+import { colors, fonts } from "@/theme";
 import { RefreshCw, AlertCircle } from "lucide-react-native";
+import { IslandDiorama, FloatingPins, WorldEngine } from "./world3d";
 
 export interface World3DInteractionEvent {
   type: "INTERACT_NPC" | "INTERACT_LANDMARK" | "INTERACT_BUILDING";
@@ -46,91 +47,102 @@ export const World3DView: React.FC<World3DViewProps> = ({
 }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const engineRef = useRef<WorldEngine | null>(null);
   const webViewRef = useRef<any>(null);
 
   // Sync camera view to Three.js scene
   useEffect(() => {
-    if (!cameraView) return;
-    const msg = JSON.stringify({ type: "SET_CAMERA_VIEW", view: cameraView });
     if (Platform.OS === "web") {
+      if (cameraView) {
+        engineRef.current?.setCameraView(cameraView === "overview" ? "overview" : "close");
+      }
+    } else if (webViewRef.current && cameraView) {
       try {
-        iframeRef.current?.contentWindow?.postMessage(msg, "*");
-      } catch {}
-    } else if (webViewRef.current) {
-      try {
+        const msg = JSON.stringify({ type: "SET_CAMERA_VIEW", view: cameraView });
         webViewRef.current.postMessage(msg);
       } catch {}
     }
   }, [cameraView, isLoading]);
 
-  // Keep the embedded village labels in sync with the native locale.
-  useEffect(() => {
-    const msg = JSON.stringify({ type: "SET_LANGUAGE", language });
-    if (Platform.OS === "web") {
-      try { iframeRef.current?.contentWindow?.postMessage(msg, "*"); } catch {}
-    } else if (webViewRef.current) {
-      try { webViewRef.current.postMessage(msg); } catch {}
-    }
-  }, [language, isLoading]);
-
   // Sync highlight landmark / building to Three.js scene
   useEffect(() => {
-    const msg = JSON.stringify({
-      type: "HIGHLIGHT_LANDMARK",
-      landmarkId: highlightLandmark?.landmarkId ?? null,
-      buildingInstanceId: highlightLandmark?.buildingInstanceId ?? null,
-      actionId: highlightLandmark?.actionId ?? null,
-      focusCamera: highlightLandmark?.focusCamera ?? false,
-    });
     if (Platform.OS === "web") {
-      try {
-        iframeRef.current?.contentWindow?.postMessage(msg, "*");
-      } catch {}
+      const targetId =
+        highlightLandmark?.landmarkId ||
+        highlightLandmark?.buildingInstanceId ||
+        highlightLandmark?.actionId ||
+        null;
+
+      let matchedPoiId: string | null = null;
+      if (targetId) {
+        if (targetId.includes("herbal")) matchedPoiId = "herbal";
+        else if (targetId.includes("detective")) matchedPoiId = "detective";
+        else if (targetId.includes("well")) matchedPoiId = "well";
+        else if (targetId.includes("sound")) matchedPoiId = "sound";
+        else matchedPoiId = targetId;
+      }
+      engineRef.current?.highlightLandmark(matchedPoiId);
     } else if (webViewRef.current) {
       try {
+        const msg = JSON.stringify({
+          type: "HIGHLIGHT_LANDMARK",
+          landmarkId: highlightLandmark?.landmarkId ?? null,
+          buildingInstanceId: highlightLandmark?.buildingInstanceId ?? null,
+          actionId: highlightLandmark?.actionId ?? null,
+          focusCamera: highlightLandmark?.focusCamera ?? false,
+        });
         webViewRef.current.postMessage(msg);
       } catch {}
     }
   }, [highlightLandmark, isLoading]);
 
-  // World must use the standalone floating-village runtime from word3d (port 5173).
-  // Port 5179 belongs to the separate Chalet/Home experience.
-  const playerModeUrl = process.env.EXPO_PUBLIC_WORLD_3D_URL?.trim() ||
-    (Platform.OS === "web" ? "http://localhost:5173/?mode=player" : null);
+  // Handle POI interaction from direct 3D canvas or speech-bubble pin
+  const handlePOIClick = (poiId: string) => {
+    switch (poiId) {
+      case "herbal":
+        onInteract({
+          type: "INTERACT_BUILDING",
+          buildingInstanceId: "herbal_garden",
+          actionId: "OPEN_HERBAL_GARDEN",
+          name: language === "en" ? "Herbal House" : "Nhà Thảo Mộc",
+        });
+        break;
+      case "detective":
+        onInteract({
+          type: "INTERACT_BUILDING",
+          buildingInstanceId: "detective",
+          name: language === "en" ? "Detective Pavilion" : "Vọng Lâu Phá Án",
+        });
+        break;
+      case "well":
+        onInteract({
+          type: "INTERACT_LANDMARK",
+          landmarkId: "well",
+          buildingInstanceId: "well",
+          name: language === "en" ? "Source Well" : "Suối Nguồn",
+        });
+        break;
+      case "sound":
+        onInteract({
+          type: "INTERACT_BUILDING",
+          buildingInstanceId: "sound_garden",
+          actionId: "OPEN_SOUND_GARDEN",
+          name: language === "en" ? "Sound Garden" : "Vườn Âm Thanh",
+        });
+        break;
+    }
+  };
 
-  // PostMessage listener on Web
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
+  // URL fallback for Native WebView
+  const webHost = typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "localhost";
+  const baseUrl = process.env.EXPO_PUBLIC_WORLD_3D_URL?.trim() ||
+    (Platform.OS !== "web" ? `http://${webHost}:5173/?mode=player` : null);
 
-    const handleWindowMessage = (event: MessageEvent) => {
-      let data: any = event.data;
-      if (typeof data === "string") {
-        try {
-          data = JSON.parse(data);
-        } catch {
-          return;
-        }
-      }
-      if (!data || !data.type) return;
-
-      if (data.type === "WORLD_READY") {
-        setIsLoading(false);
-        setHasError(false);
-      } else if (
-        data.type === "INTERACT_NPC" ||
-        data.type === "INTERACT_LANDMARK" ||
-        data.type === "INTERACT_BUILDING"
-      ) {
-        onInteract(data);
-      }
-    };
-
-    window.addEventListener("message", handleWindowMessage);
-    return () => {
-      window.removeEventListener("message", handleWindowMessage);
-    };
-  }, [onInteract]);
+  const playerModeUrl = useMemo(() => {
+    if (!baseUrl) return null;
+    const separator = baseUrl.includes("?") ? "&" : "?";
+    return `${baseUrl}${separator}lang=${language}`;
+  }, [baseUrl, language]);
 
   // Handle messages on Native (react-native-webview)
   const handleNativeMessage = (event: any) => {
@@ -154,8 +166,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
   const handleRetry = () => {
     setHasError(false);
     setIsLoading(true);
-    if (Platform.OS === "web" && iframeRef.current && playerModeUrl) {
-      iframeRef.current.src = playerModeUrl;
+    if (Platform.OS === "web") {
+      setIsLoading(false);
     } else if (webViewRef.current) {
       webViewRef.current.reload();
     }
@@ -163,41 +175,28 @@ export const World3DView: React.FC<World3DViewProps> = ({
 
   return (
     <View style={styles.container}>
-      {Platform.OS === "web" && playerModeUrl ? (
-        <iframe
-          ref={iframeRef}
-          src={playerModeUrl}
-          style={
-            {
-              width: "100%",
-              height: "100%",
-              border: "none",
-              display: "block",
-            } as any
-          }
-          title="Cozy Fantasy Village 3D"
-          onLoad={() => {
-            // Dismiss spinner quickly once iframe loads; Three.js streams in smoothly
-            setTimeout(() => setIsLoading(false), 500);
-          }}
-          onError={() => {
-            setIsLoading(false);
-            setHasError(true);
-          }}
-        />
-      ) : (
-        <View style={styles.nativeFallback}>
-          <AlertCircle size={38} color="#f59e0b" />
-          <Text style={styles.fallbackTitle}>Làng 3D chưa được cấu hình</Text>
-          <Text style={styles.fallbackSubtitle}>Bạn vẫn có thể tiếp tục dùng các chức năng của Xứ Sở Sức Khỏe.</Text>
+      {/* Web Platform: Render direct Three.js Canvas IslandDiorama + FloatingPins */}
+      {Platform.OS === "web" ? (
+        <View style={StyleSheet.absoluteFillObject}>
+          <IslandDiorama
+            engineRef={engineRef}
+            onPOIClick={handlePOIClick}
+            onReady={() => {
+              setIsLoading(false);
+              setHasError(false);
+            }}
+          />
+          <FloatingPins
+            engineRef={engineRef}
+            onPOIClick={handlePOIClick}
+            language={language}
+          />
         </View>
-      )}
+      ) : null}
 
-      {/* Native fallback for a configured URL is kept below; mobile apps should
-          use the platform-specific WebView only when a real configured URL exists. */}
+      {/* Native Platform: Platform-specific WebView fallback */}
       {Platform.OS !== "web" && playerModeUrl ? (
         (() => {
-          // Dynamic require for react-native-webview on native platforms
           const { WebView } = require("react-native-webview");
           return (
             <WebView
@@ -219,7 +218,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
       ) : null}
 
       {/* Loading Overlay */}
-      {isLoading && !hasError && !!playerModeUrl && (
+      {isLoading && !hasError && (
         <View style={styles.loadingOverlay} pointerEvents="none">
           <ActivityIndicator size="large" color={colors.emeraldLight} />
           <Text style={styles.loadingTitle}>
@@ -267,63 +266,45 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "transparent",
   },
-  nativeFallback: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
-    gap: 10,
-  },
-  fallbackTitle: {
-    fontFamily: fonts.uiBold,
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#f59e0b",
-    textAlign: "center",
-  },
-  fallbackSubtitle: {
-    fontFamily: fonts.ui,
-    fontSize: 13,
-    color: "rgba(255, 255, 255, 0.75)",
-    textAlign: "center",
-    lineHeight: 18,
-  },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(2, 11, 8, 0.45)",
+    backgroundColor: "rgba(2, 11, 8, 0.55)",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 20,
-    gap: 10,
+    zIndex: 50,
+    gap: 8,
+    paddingHorizontal: 24,
   },
   loadingTitle: {
     fontFamily: fonts.uiBold,
     fontSize: 15,
     fontWeight: "700",
-    color: colors.emeraldLight,
+    color: "#e2e8f0",
+    textAlign: "center",
     marginTop: 8,
   },
   loadingSubtitle: {
     fontFamily: fonts.ui,
     fontSize: 12,
-    color: "rgba(255, 255, 255, 0.65)",
+    color: "#94a3b8",
     textAlign: "center",
-    maxWidth: 260,
+    lineHeight: 16,
   },
   errorOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(4, 16, 12, 0.96)",
+    backgroundColor: "rgba(2, 11, 8, 0.9)",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 30,
-    paddingHorizontal: 28,
+    zIndex: 60,
     gap: 12,
+    paddingHorizontal: 28,
   },
   errorTitle: {
     fontFamily: fonts.uiBold,
     fontSize: 16,
     fontWeight: "800",
     color: "#f59e0b",
+    textAlign: "center",
   },
   errorSubtitle: {
     fontFamily: fonts.ui,
@@ -335,17 +316,19 @@ const styles = StyleSheet.create({
   retryButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
     backgroundColor: colors.emeraldLight,
-    paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: radius.full,
-    marginTop: 8,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    gap: 8,
+    marginTop: 4,
   },
   retryButtonText: {
     fontFamily: fonts.uiBold,
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     color: "#051f18",
   },
 });
+
+export default World3DView;

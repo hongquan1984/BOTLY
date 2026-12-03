@@ -19,6 +19,21 @@ const errors = [];
 page.on('pageerror', e => errors.push(`PAGEERROR ${e.message}`));
 page.on('console', m => { if (m.type() === 'error') errors.push(`CONSOLE ${m.text()}`); });
 
+// Keep this hands-on QA run deterministic and local: the browser still clicks
+// the real exported UI, while auth/progress are supplied by the local fixture.
+const campaignResponse = await fetch('http://127.0.0.1:3339/api/healthclues/mobile-detective/campaign');
+let campaignBody = await campaignResponse.text();
+if (process.env.MANUAL_CASE === 'cervical') {
+  const campaign = JSON.parse(campaignBody);
+  campaign.progress = campaign.cases.filter((item) => item.id !== 'case-cervical-007').map((item) => ({ caseId: item.id, status: 'solved', foundClueIds: item.clues.map((clue) => clue.id), selectedConclusionIds: [], starsAwarded: 3 }));
+  campaignBody = JSON.stringify(campaign);
+}
+await page.route('**/auth/v1/token*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'manual-qa-token', refresh_token: 'manual-qa-refresh', expires_in: 3600, user: { id: 'manual-qa-user', email: 'player@botly.vn' } }) }));
+await page.route('http://localhost:3329/api/healthclues/mobile-progress', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ goals: [], todayCheckin: null, coins: 100 }) }));
+await page.route('http://localhost:3329/api/healthclues/world', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ world: null, branches: [], journeys: [], entries: [], collection: [], checkins: [], usage: [], xpTotal: 50, knowledgeCurrencies: { fragments: 0, keys: 0 }, rewards: [], milestones: [], unlocks: [], wellnessPlan: null }) }));
+await page.route('http://localhost:3329/api/healthclues/mobile-detective/campaign', route => route.fulfill({ status: 200, contentType: 'application/json', body: campaignBody }));
+await page.route('http://localhost:3329/api/healthclues/mobile-detective/solve', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, stars: 3, expAwarded: 70, coinsAwarded: 150 }) }));
+
 async function shot(name) {
   await page.screenshot({ path: path.join(outDir, `${name}.png`), fullPage: true });
   console.log(`SHOT ${name}`);
@@ -85,11 +100,15 @@ if (await investigate.count()) {
   await investigate.first().click();
   await page.waitForTimeout(1800);
 }
+if (process.env.MANUAL_CASE === 'cervical') {
+  const chapterThree = page.getByText('Chapter 3: Office Illness & Ergonomics', { exact: true });
+  if (await chapterThree.count()) { await chapterThree.first().click(); await page.waitForTimeout(300); }
+}
 await shot('02-library');
 await body('library');
 console.log(`BEGIN_TEXT_COUNT ${await page.getByText('BẮT ĐẦU ĐIỀU TRA', { exact: true }).count()} BTN_TOTAL ${await page.locator('button').count()} ROLE_BTN ${await page.locator('[role="button"]').count()}`);
 
-const begin = page.getByText('BẮT ĐẦU ĐIỀU TRA', { exact: true });
+const begin = page.getByText(/START INVESTIGATION|BẮT ĐẦU ĐIỀU TRA/, { exact: true });
 console.log(`BEGIN_COUNT ${await begin.count()}`);
 if (await begin.count()) {
   await begin.first().click();
@@ -106,7 +125,7 @@ if (await startInvestigation.count()) {
 await shot('04-scene');
 await body('scene');
 console.log('POINTS', await page.evaluate(() => document.elementsFromPoint(352, 402).slice(0, 8).map((e) => ({ tag: e.tagName, role: e.getAttribute('role'), text: (e.textContent || '').trim().slice(0, 80), cls: e.className }))));
-console.log('HOTSPOT_BOXES', await page.evaluate(() => Array.from(document.querySelectorAll('*')).map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { tag:e.tagName, x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height), opacity:s.opacity, pos:s.position }; }).filter((x) => x.pos === 'absolute' && x.w >= 38 && x.w <= 46 && x.h >= 38 && x.h <= 46).slice(0, 10)));
+console.log('HOTSPOT_BOXES', await page.evaluate(() => Array.from(document.querySelectorAll('*')).map((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { tag:e.tagName, x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height), opacity:s.opacity, pos:s.position }; }).filter((x) => x.pos === 'absolute' && x.w >= 70 && x.w <= 90 && x.h >= 70 && x.h <= 90).slice(0, 10)));
 
 // Tap the first known bedroom hotspot (phone) and save it.
 const scene = page.locator('img').filter({ has: undefined }).last();
@@ -118,7 +137,7 @@ if (await phone.count()) {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
     return { x: r.x, y: r.y, w: r.width, h: r.height, pos: s.position };
-  }).filter((x) => x.pos === 'absolute' && x.w >= 38 && x.w <= 46 && x.h >= 38 && x.h <= 46));
+  }).filter((x) => x.pos === 'absolute' && x.w >= 70 && x.w <= 90 && x.h >= 70 && x.h <= 90));
   if (hotspotBoxes[0]) await page.mouse.click(hotspotBoxes[0].x + hotspotBoxes[0].w / 2, hotspotBoxes[0].y + hotspotBoxes[0].h / 2);
 }
 await page.waitForTimeout(500);
@@ -126,7 +145,7 @@ await shot('05-inspection');
 await body('inspection');
 const save = page.getByText('Save to Clue Journal', { exact: true });
 console.log(`SAVE_COUNT ${await save.count()}`);
-if (await save.count()) await save.first().click();
+if (await save.count()) await save.last().click({ force: true });
 await page.waitForTimeout(400);
 
 // Continue the same playthrough by inspecting the remaining five evidence
@@ -135,20 +154,43 @@ const remainingBoxes = await page.evaluate(() => Array.from(document.querySelect
   const r = e.getBoundingClientRect();
   const s = getComputedStyle(e);
   return { x: r.x, y: r.y, w: r.width, h: r.height, pos: s.position };
-}).filter((x) => x.pos === 'absolute' && x.w >= 38 && x.w <= 46 && x.h >= 38 && x.h <= 46));
+}).filter((x) => x.pos === 'absolute' && x.w >= 70 && x.w <= 90 && x.h >= 70 && x.h <= 90));
 for (const box of remainingBoxes) {
   await page.mouse.click(box.x + box.w / 2, box.y + box.h / 2);
   await page.waitForTimeout(180);
   const nextSave = page.getByText('Save to Clue Journal', { exact: true });
   if (await nextSave.count()) {
-    await nextSave.first().click();
+    await nextSave.last().click({ force: true });
     await page.waitForTimeout(220);
+  }
+}
+const lingeringSave = page.getByText('Save to Clue Journal', { exact: true });
+if (await lingeringSave.count()) { await lingeringSave.last().click({ force: true }); await page.waitForTimeout(220); }
+if (process.env.MANUAL_CASE === 'cervical') {
+  // Case 007 has six visible areas but eleven clues. Re-open each area and
+  // inspect every nested detail hotspot to verify the complete evidence path.
+  for (const box of remainingBoxes) {
+    await page.mouse.click(box.x + box.w / 2, box.y + box.h / 2);
+    await page.waitForTimeout(180);
+    const detailIds = await page.locator('[data-testid^="detail-hotspot-"]').evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')).filter(Boolean));
+    for (const detailId of detailIds) {
+      await page.mouse.click(box.x + box.w / 2, box.y + box.h / 2);
+      await page.waitForTimeout(120);
+      const detail = page.locator(`[data-testid="${detailId}"]`);
+      if (await detail.count()) {
+        await detail.first().click();
+        await page.waitForTimeout(120);
+        const detailSave = page.getByText('Save to Clue Journal', { exact: true });
+        if (await detailSave.count()) await detailSave.last().click({ force: true });
+        await page.waitForTimeout(180);
+      }
+    }
   }
 }
 await shot('06-saved-hotspot');
 await body('saved');
 
-const journal = page.getByText(/Journal \(6\)|Sổ \(6\)/).first();
+const journal = page.getByText(process.env.MANUAL_CASE === 'cervical' ? /Journal \(11\)/ : /Journal \(6\)|Sổ \(6\)/).first();
 console.log(`JOURNAL_COUNT ${await journal.count()}`);
 if (await journal.count()) await journal.first().click();
 await page.waitForTimeout(600);
@@ -168,6 +210,12 @@ if (await deduction.count()) {
   await page.waitForTimeout(500);
   await shot('09-conclusion-or-puzzle');
   await body('conclusion');
+  const conclusionGuide = page.getByText('Open Medical Guide', { exact: true }).first();
+  if (await conclusionGuide.count()) {
+    await conclusionGuide.click();
+    await page.waitForTimeout(350);
+    console.log(`CONCLUSION_GUIDE_OPEN ${await page.getByText('Medical Field Guide', { exact: false }).count()}`);
+  }
 }
 
 console.log(`ERRORS ${errors.slice(0, 20).join(' || ')}`);

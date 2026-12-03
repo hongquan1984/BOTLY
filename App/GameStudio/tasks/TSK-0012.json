@@ -1,0 +1,107 @@
+{
+  "id": "TSK-0012",
+  "title": "Thiên Cơ Các (Oracle Pavilion) — Mobile Game Integration, DB & 3-Lane QA",
+  "type": "feature",
+  "priority": "P1",
+  "status": "Ready Release",
+  "owner": "mobile-frontend",
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-12-01T03:50:00.000Z",
+  "updatedAt": "2026-12-01T04:28:00.000Z",
+  "skills": [
+    "task-decomposition",
+    "acceptance-design",
+    "migration-verification",
+    "api-contract-review",
+    "gameplay-implementation",
+    "authenticated-e2e",
+    "visual-device-qa",
+    "qa-verdict",
+    "release-audit"
+  ],
+  "contributors": [
+    "pm-mobile: task decomposition TSK-0012 & BOARD coordination",
+    "db-data: migration 20261130120000_healthclues_oracle_thien_co_cac.sql (RLS, atomic wallet RPCs, purge integration)",
+    "backend-api: /api/healthclues/oracle and /api/healthclues/oracle/ask with Zod, requireUser, Gemini + Bát Tự Expert Engine",
+    "mobile-frontend: React Native ThienCoCacModal, oracleService, World25DCanvas reminder pill, daily-care card, vi/en i18n",
+    "tech-lead: architecture, contract & security review",
+    "qa-api-data, qa-functional, qa-visual-device, qa-manager: 3-lane verification & verdict",
+    "release-engineer: artifact manifest & release audit"
+  ],
+  "dependencies": [
+    "Oracle system specs: App/Tuvi/ORACLE_SYSTEM_SPEC.md & ORACLE_SKILL.md",
+    "Existing mobile economy: App/healthclues-mobile/src/modules/economy/useEconomy.ts & healthclues_mobile_wallets",
+    "Existing account purge RPC: healthclues_purge_due_data_deletions_v1",
+    "Existing local isolated Supabase (54321/54322) and isolated API server (3329)"
+  ],
+  "writeScope": [
+    "supabase/migrations/20261130120000_healthclues_oracle_thien_co_cac.sql",
+    "src/app/api/healthclues/oracle/route.ts",
+    "src/app/api/healthclues/oracle/ask/route.ts",
+    "src/features/healthclues/oracle/oracle-engine.ts",
+    "src/features/healthclues/oracle/bazi-expert-engine.ts",
+    "App/healthclues-mobile/assets/thien-co-cac/",
+    "App/healthclues-mobile/src/modules/oracle/",
+    "App/healthclues-mobile/src/modules/world25d/World25DCanvas.tsx",
+    "App/healthclues-mobile/app/(game)/world.tsx",
+    "App/healthclues-mobile/app/(game)/daily-care.tsx",
+    "App/healthclues-mobile/app/(game)/home.tsx",
+    "App/healthclues-mobile/src/modules/herb-garden/ui/HerbGardenScreen.tsx",
+    "App/healthclues-mobile/src/localization/worldAndScreens.ts",
+    "App/GameStudio/tasks/TSK-0012.*",
+    "App/GameStudio/BOARD.md",
+    "App/GameStudio/reports/TSK-0012-*"
+  ],
+  "acceptanceCriteria": [
+    "AC-ORACLE-DB-01: Tables healthclues_oracle_profiles, healthclues_oracle_daily_cache, healthclues_oracle_consultations applied cleanly to isolated PostgreSQL (54322) with RLS owner_access enforcing auth.uid() = user_id and healthclues_account_access_enabled_v1(), revoking public/anon.",
+    "AC-ORACLE-DB-02: Account deletion purge RPC healthclues_purge_due_data_deletions_v1 deletes all 3 Oracle tables under advisory lock without leaving orphan rows.",
+    "AC-ORACLE-API-01: /api/healthclues/oracle and /api/healthclues/oracle/ask require authenticated Bearer session via requireUser() (reject unauthenticated 401, deletion-pending 423), validate payloads via Zod (reject invalid 400), and verify cross-session DB readback.",
+    "AC-ORACLE-ECON-01: Single Xu currency only (no gems). Daily claim awards +20 Xu server-authoritatively once per localDate via healthclues_claim_oracle_daily_v1 (replay yields claimedNow=false, +0 Xu). Consultation spend deducts 30 Xu atomically via healthclues_spend_oracle_ask_v1 with (user_id, request_id) idempotency and 409 insufficient_coins guard.",
+    "AC-ORACLE-UI-01: Both 'Khai Mở Bản Mệnh' (Natal unlock) and 'Thỉnh An Tiên Sinh' (Q&A) launch Character_clicking_fingers video at 100% fullscreen inside the mobile modal while computing, then shrink video cleanly to top 26% and slide up bottom popup drawer (74% height) with centered badge header, 12.5-13px typography, and smooth action CTA.",
+    "AC-ORACLE-BAZI-01: Q&A consultation produces non-generic Bát Tự & Tử Vi reasoning referencing user's Day Master (Nhật Chủ), seasonal balance, Dụng Thần/Kỵ Thần, Lưu Nhật interaction, and 3 concrete structured sections.",
+    "AC-ORACLE-REMINDER-01: Daily reminder pill on World25DCanvas and Daily Oracle Reminder Card on Daily Care screen reflect live unclaimed/claimed status (+20 Xu indicator) and open ThienCoCacModal cleanly.",
+    "AC-ORACLE-I18N-01: 100% UI strings, labels, tabs, placeholders, error notices, and fallback texts obey useLocale() ('vi' and 'en') with 0 Vietnamese leaks in 'en' mode.",
+    "AC-ORACLE-VIS-01: Responsive layout verified via Headless Chrome CDP screenshots in Portrait (390x844) and Landscape (844x390) with zero clipped headers, zero overlapping HUD badges, and zero page runtime errors across existing screens."
+  ],
+  "verification": [
+    "npm --prefix D:/botly/App/GameStudio run validate",
+    "node D:/botly/App/GameStudio/.audit-artifacts/TSK-0012/verify-oracle-db-migration.mjs",
+    "node D:/botly/App/GameStudio/.audit-artifacts/TSK-0012/test-oracle-api-contract.mjs",
+    "npx --prefix D:/botly/App/healthclues-mobile tsc --noEmit",
+    "npx expo export -p web --output-dir dist-web-oracle (in App/healthclues-mobile)",
+    "node D:/botly/App/GameStudio/.audit-artifacts/TSK-0012/test-oracle-functional-e2e.mjs",
+    "node D:/botly/App/GameStudio/.audit-artifacts/TSK-0012/test-oracle-visual-cdp.mjs"
+  ],
+  "changedFiles": [
+    "supabase/migrations/20261130120000_healthclues_oracle_thien_co_cac.sql",
+    "src/features/healthclues/oracle/bazi-expert-engine.ts",
+    "src/features/healthclues/oracle/oracle-engine.ts",
+    "src/app/api/healthclues/oracle/route.ts",
+    "src/app/api/healthclues/oracle/ask/route.ts",
+    "App/healthclues-mobile/assets/thien-co-cac/tien_sinh_bam_don.mp4",
+    "App/healthclues-mobile/assets/thien-co-cac/bach_hac_tien_sinh.png",
+    "App/healthclues-mobile/assets/thien-co-cac/background.jpg",
+    "App/healthclues-mobile/src/localization/worldAndScreens.ts",
+    "App/healthclues-mobile/src/services/api.ts",
+    "App/healthclues-mobile/src/modules/oracle/baziMobileEngine.ts",
+    "App/healthclues-mobile/src/modules/oracle/oracleService.ts",
+    "App/healthclues-mobile/src/modules/oracle/ThienCoCacModal.tsx",
+    "App/healthclues-mobile/src/modules/world25d/World25DCanvas.tsx",
+    "App/healthclues-mobile/app/(game)/world.tsx",
+    "App/healthclues-mobile/app/(game)/daily-care.tsx",
+    "App/healthclues-mobile/app/(game)/home.tsx",
+    "App/healthclues-mobile/src/modules/herb-garden/ui/HerbGardenScreen.tsx"
+  ],
+  "blockers": [
+    "Native Android/iOS physical device/emulator runtime hardware gate remains BLOCK (adb devices = 0 attached, xcrun unavailable on Windows host); Web/Expo Web/API/DB scope is 100% verified."
+  ],
+  "reports": [
+    "App/GameStudio/reports/TSK-0012-tech-lead-review.md",
+    "App/GameStudio/reports/TSK-0012-qa-api-data.md",
+    "App/GameStudio/reports/TSK-0012-qa-functional.md",
+    "App/GameStudio/reports/TSK-0012-qa-visual-device.md",
+    "App/GameStudio/reports/TSK-0012-qa-manager-verdict.md",
+    "App/GameStudio/reports/TSK-0012-release-audit.md"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "TSK-0001",
+  "title": "Audit Game Phá Án Mobile",
+  "type": "qa",
+  "priority": "P1",
+  "status": "Rework",
+  "owner": "pm-mobile",
+  "skills": ["task-decomposition", "rework-loop"],
+  "reviewer": "tech-lead",
+  "qaLane": "qa-manager",
+  "createdAt": "2026-11-24T00:00:00.000Z",
+  "updatedAt": "2026-11-25T02:30:00.000Z",
+  "dependencies": [
+    "healthclues-mobile source",
+    "Gametrinhtham module",
+    "available test runtime or explicit environment blocker"
+  ],
+  "target": "D:\\botly\\App\\healthclues-mobile\\Gametrinhtham",
+  "scope": [
+    "Audit-only: do not modify production source",
+    "Verify web/mobile scenario parity",
+    "Verify mobile portrait and landscape UX",
+    "Verify investigation start, scenes, clues, notebook, conclusion, solve, reload",
+    "Verify authenticated API and DB persistence/cross-device behavior",
+    "Verify auth boundary, demo credentials, fake token and fallback behavior",
+    "Verify build/export readiness and runtime errors"
+  ],
+  "acceptanceCriteria": [
+    "Critical game journey has an explicit PASS/BLOCK verdict",
+    "All P0/P1 findings include reproduction steps, expected/actual, severity and evidence",
+    "Static/contract results are separated from authenticated runtime results",
+    "DB-backed progression is verified by server readback when persistence is in scope",
+    "QA Manager issues PASS, PASS WITH WAIVER, or BLOCK",
+    "No code changes are made during this audit"
+  ],
+  "verification": [
+    "Typecheck and contract tests",
+    "Fresh Expo/web export if applicable",
+    "Mobile portrait 390x844 and landscape 844x390",
+    "Authenticated campaign -> investigation -> clue -> conclusion -> solve",
+    "Reload and cross-device persistence",
+    "Console/network and API status/content-type checks",
+    "Security scan for demo credentials, fake tokens and unsafe fallback"
+  ],
+  "changedFiles": [],
+  "blockers": [
+    "Native iOS/Android physical device or emulator verification pending (missing Android SDK, adb, emulator, xcrun) for TSK-0005 and TSK-0006. Web/API/DB scope has fully passed with TSK-0002, TSK-0003, TSK-0004, TSK-0007 in Ready Release."
+  ],
+  "reports": ["reports/TSK-0001-2026-11-24-pm-mobile.md", "reports/TSK-0001-2026-11-24-rework-integration.md", "reports/TSK-0007-2026-11-24-integration.md", "reports/TSK-0003-2026-11-24-tech-lead-review.md", "reports/TSK-0002-0004-0007-2026-11-24-qa-review.md", "reports/TSK-0007-TSK-0006-2026-11-24-release-audit.md", "reports/TSK-0002-0003-2026-11-24-qa-integrated-gate.md", "reports/TSK-0007-TSK-0006-2026-11-24-release-audit-round-2.md", "reports/TSK-0003-2026-11-25-release-audit.md", "reports/TSK-0001-TSK-0006-2026-11-25-tech-lead-integration-review.md", "reports/TSK-0001-TSK-0006-2026-11-25-integrated-qa-audit.md"],
+  "reworkTasks": ["TSK-0002", "TSK-0003", "TSK-0004", "TSK-0005", "TSK-0006", "TSK-0007"]
+}
