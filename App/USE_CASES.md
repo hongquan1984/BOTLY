@@ -834,3 +834,7 @@ Main flow:
 
 Acceptance boundary: đây là badge trong ứng dụng và cue âm thanh cục bộ; không phải OS push notification, không thay đổi dữ liệu sức khỏe hay quyền riêng tư.
 
+
+
+## 2026-12-04: Mobile Sanctuary Preview & Guided Discovery Use Cases
+- Added swipeable 3D sanctuary preview cards for all 7 Cloud Island landmarks (`oracle`, `quest`, `knowledge`, `herbs`, `sound`, `meditation`, `village`) with direct `"Tìm hiểu →"` walk-and-open navigation.

@@ -745,3 +745,8 @@ The 2.5D Painterly Diorama layer (`worldDiorama25D.ts`) and custom typography up
 ## 2026-12-01 — Thiền Đường · chuông theo chu kỳ
 
 Mỗi chu kỳ thở đã hoàn tất, kể cả chu kỳ cuối, phát một tiếng chuông theo tần số đang chọn (396, 432 hoặc 528 Hz) khi âm thanh được bật. Chọn chip cho nghe thử; tiếng mới thay thế tiếng đang ngân. Global mute, tắt hiệu ứng hoặc âm lượng hiệu ứng bằng 0 ngăn phát. Dừng hoặc làm lại trước khi chu kỳ hoàn tất không tính chuông hoàn tất hay EXP.
+
+
+## 2026-12-04: Mobile Onboarding Gating & Tour Rules
+- `"Theo Lumi lên Đảo Mây →"` appears only after Lumi's rescue narration finishes typing (or on tap-to-complete).
+- `FantasyRPGMenu` stays collapsed during `world_shortcut`, `checkin`, and `oracle` 3D slide tour steps and collapses on navigation.

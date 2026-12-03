@@ -435,3 +435,12 @@ Implemented: verified activation merges the new discovery profile while preservi
 Verification: synthetic Gout context regression, personalized Plan contract (40+ assertions), and Gemini pipeline suites passed. Focused ESLint passed with two hook-dependency warnings. Isolated production build passed TypeScript and generated 81 routes. The Owner Demo at http://127.0.0.1:3327/play and public Catalog returned HTTP 200; unauthenticated World/Plan APIs returned HTTP 401. No browser journey, Plan database write/readback or Gemini inference was run. Direct root tsc remains affected by stale .next/types/validator.ts; the isolated production build typecheck passed.
 
 Next exact task: owner manually retries a synthetic Gout journey on the active local build and checks the shown concern/factors, recommendations, A/B/Custom selection, Following persistence and My Journey after reload. Capture the Advisor request ID if a failure occurs. Do not run live Gemini acceptance without explicit bounded owner authorization.
+
+
+## 2026-12-04: Mobile Lumi Rescue, Panoramic Discovery & 3D Sanctuary Carousel Polish
+
+- **Implemented (`App/healthclues-mobile`)**:
+  - Updated `LumiForestRescueScene.tsx` with `lumi_hatch_bg.mp4` and `lumi_lead_to_island.mp4`, typewriter story reveal, and gated `"Theo Lumi lên Đảo Mây →"` CTA.
+  - Updated `app/(onboarding)/quiz.tsx` (`step === "discovery"`) to render `fantasy-world.png` via `expo-image` (`cover` portrait / `contain` + blurred backdrop landscape) behind the glassmorphic popup and breathing Lumi, localized `"WELLNESS RPG"` -> `"NHẬP VAI SỨC KHỎE"`, and removed `"..."` truncation across Step 1 and Step 2 options.
+  - Updated `World25DCanvas.tsx`, `FantasyRPGMenu.tsx`, and re-cropped `assets/world25d/landmarks/*.png` (`480x288`, 5:3) for the 3D sanctuary slide carousel, auto-collapsing `Lối tắt` drawer, opaque bottom status banner, non-overlapping `"Bỏ qua"` button, and unclipped `ᐱ` handle.
+- **Verified locally**: `npx tsc --noEmit` (0 errors in `healthclues-mobile`; 2 pre-existing errors in sibling `../SkyStory/SkyStory.tsx`), `npx expo export -p web --output-dir dist-web-stage` (`entry-0242d811a049ea311a57052f9cd11661.js`), and browser E2E + smoke QA on `http://127.0.0.1:8081/` (`390x844`) across onboarding, 7 sanctuary avatars, `/world`, `/journey`, `/daily-care`, `/profile`, `/home`, `/inventory`, Detective modal, and all sanctuaries (0 uncaught JS errors).

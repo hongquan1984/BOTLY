@@ -24,6 +24,8 @@ const FOREST_BG = require("../../../assets/game/onboarding/forest-clearing-bg.jp
 const LUMI_COCOON = require("../../../assets/game/onboarding/lumi-cocoon.png");
 const LUMI_WAVE = require("../../../assets/game/characters/healthclues-sprout-rabbit-wave.png");
 const INTRO_FALL_VIDEO = require("../../../assets/videos/intro_forest_fall.mp4");
+const HATCH_BG_VIDEO = require("../../../assets/videos/lumi_hatch_bg.mp4");
+const ASCEND_ISLAND_VIDEO = require("../../../assets/videos/lumi_lead_to_island.mp4");
 
 const RANDOM_NAMES_VI = ["Lumi", "Mầm Xanh", "Bông Cỏ", "Ngọc Thảo", "Tia Nắng"];
 const RANDOM_NAMES_EN = ["Lumi", "Sprout", "Clover", "Bramble", "Sunny"];
@@ -109,7 +111,30 @@ export function LumiForestRescueScene({
   const [showIntroVideo, setShowIntroVideo] = useState(true);
   const [tapCount, setTapCount] = useState(0);
   const [rescued, setRescued] = useState(false);
+  const [hatchVideoDone, setHatchVideoDone] = useState(false);
+  const [showAscendVideo, setShowAscendVideo] = useState(false);
+  const [typedCount, setTypedCount] = useState(0);
   const [companionName, setCompanionName] = useState("Lumi");
+
+  const storyText =
+    locale === "en"
+      ? "Hello! I was trapped inside this cocoon for many years. The Oracle foretold that someone from another world would arrive by fate to rescue me — and from today I will walk beside you and guide you to Cloud Island, a place full of wonders for the soul, health, and ancient mysteries!"
+      : "Xin chào! Mình đã mắc kẹt trong chiếc kén này suốt nhiều năm... Nhà tiên tri từng nói sẽ có một người từ thế giới khác mang duyên lành tới giải cứu mình — và từ nay mình sẽ đồng hành, dẫn bạn đến Đảo Mây, nơi ẩn chứa biết bao điều kỳ diệu cho tâm hồn, sức khỏe và những bí ẩn cổ xưa!";
+
+  useEffect(() => {
+    if (!rescued || showAscendVideo) return;
+    setTypedCount(0);
+    const timer = setInterval(() => {
+      setTypedCount((prev) => {
+        if (prev >= storyText.length) {
+          clearInterval(timer);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 22);
+    return () => clearInterval(timer);
+  }, [rescued, showAscendVideo, storyText]);
 
   const floatAnim = useRef(new Animated.Value(0)).current;
   const auraAnim = useRef(new Animated.Value(0)).current;
@@ -221,6 +246,8 @@ export function LumiForestRescueScene({
   const auraScale = auraAnim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.14 + tapCount * 0.06] });
   const auraOpacity = auraAnim.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.78] });
   const shakeRotate = shakeAnim.interpolate({ inputRange: [-16, 16], outputRange: ["-7deg", "7deg"] });
+  const lumiSwayRotate = auraAnim.interpolate({ inputRange: [0, 1], outputRange: ["-1.8deg", "1.8deg"] });
+  const lumiBreatheScale = auraAnim.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1.025] });
 
   return (
     <ImageBackground source={FOREST_BG} style={styles.bg} resizeMode="cover">
@@ -274,6 +301,79 @@ export function LumiForestRescueScene({
           </SafeAreaView>
         </View>
       )}
+      {showAscendVideo && (
+        <View
+          style={{
+            ...StyleSheet.absoluteFillObject,
+            backgroundColor: "#000000",
+            zIndex: 60,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Video
+            source={ASCEND_ISLAND_VIDEO}
+            style={{ width: "100%", height: "100%" }}
+            videoStyle={{ width: "100%", height: "100%", objectFit: "cover" } as any}
+            resizeMode={ResizeMode.COVER}
+            shouldPlay
+            isLooping={false}
+            onPlaybackStatusUpdate={(status) => {
+              if (status.isLoaded && status.didJustFinish) {
+                setShowAscendVideo(false);
+                onFinish("Lumi");
+              }
+            }}
+            onError={() => {
+              setShowAscendVideo(false);
+              onFinish("Lumi");
+            }}
+          />
+          <SafeAreaView
+            edges={["top"]}
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              left: 0,
+              alignItems: "flex-end",
+              paddingHorizontal: 16,
+              paddingTop: 12,
+            }}
+            pointerEvents="box-none"
+          >
+            <TouchableOpacity
+              onPress={() => {
+                setShowAscendVideo(false);
+                onFinish("Lumi");
+              }}
+              style={styles.skipBtn}
+              accessibilityRole="button"
+              accessibilityLabel="skip-ascend-video-btn"
+            >
+              <Text style={styles.skipBtnText}>
+                {locale === "en" ? "Skip ⏭" : "Bỏ qua ⏭"}
+              </Text>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </View>
+      )}
+      {rescued && !hatchVideoDone && !showAscendVideo && (
+        <Video
+          source={HATCH_BG_VIDEO}
+          style={{ ...StyleSheet.absoluteFillObject, width: "100%", height: "100%" }}
+          videoStyle={{ width: "100%", height: "100%", objectFit: "cover" } as any}
+          resizeMode={ResizeMode.COVER}
+          shouldPlay
+          isLooping={false}
+          onPlaybackStatusUpdate={(status) => {
+            if (status.isLoaded && status.didJustFinish) {
+              setHatchVideoDone(true);
+            }
+          }}
+          onError={() => setHatchVideoDone(true)}
+        />
+      )}
       <View style={styles.topGradientTint} pointerEvents="none" />
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.topBar}>
@@ -296,17 +396,19 @@ export function LumiForestRescueScene({
           ))}
 
           {/* Glowing radial aura behind cocoon / Lumi */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.auraHalo,
-              {
-                opacity: auraOpacity,
-                transform: [{ scale: auraScale }],
-                backgroundColor: rescued ? "rgba(253, 224, 71, 0.28)" : "rgba(52, 211, 153, 0.28)",
-              },
-            ]}
-          />
+          {(!rescued || hatchVideoDone) && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.auraHalo,
+                {
+                  opacity: auraOpacity,
+                  transform: [{ scale: auraScale }],
+                  backgroundColor: rescued ? "rgba(253, 224, 71, 0.28)" : "rgba(52, 211, 153, 0.28)",
+                },
+              ]}
+            />
+          )}
 
           {!rescued ? (
             <Pressable
@@ -328,16 +430,20 @@ export function LumiForestRescueScene({
                 <Image source={LUMI_COCOON} style={styles.cocoonImg} contentFit="contain" transition={0} />
               </Animated.View>
             </Pressable>
-          ) : (
+          ) : hatchVideoDone ? (
             <Animated.View
               style={{
                 alignItems: "center",
-                transform: [{ translateY: floatAnim }, { scale: lumiPopAnim }],
+                transform: [
+                  { translateY: floatAnim },
+                  { rotate: lumiSwayRotate },
+                  { scale: lumiBreatheScale },
+                ],
               }}
             >
               <Image source={LUMI_WAVE} style={styles.lumiImg} contentFit="contain" transition={0} />
             </Animated.View>
-          )}
+          ) : null}
         </View>
 
         <View style={styles.bottomCard}>
@@ -376,39 +482,28 @@ export function LumiForestRescueScene({
             <>
               <Text style={styles.cardTitle}>
                 {locale === "en"
-                  ? "Thank you for rescuing me! ✨"
-                  : "Cảm ơn bạn đã giải cứu mình! ✨"}
+                  ? "✨ LUMI · YOUR COMPANION"
+                  : "✨ LUMI · NGƯỜI BẠN ĐỒNG HÀNH"}
               </Text>
-              <Text style={styles.cardSub}>
-                {locale === "en"
-                  ? "Give me a name, and I will guide you up to the Floating Island in the Clouds!"
-                  : "Hãy đặt tên cho mình nhé — từ nay mình sẽ đồng hành và dắt bạn lên Vùng Đảo Trên Mây!"}
-              </Text>
-              <View style={styles.nameRow}>
-                <TextInput
-                  style={styles.nameInput}
-                  value={companionName}
-                  onChangeText={setCompanionName}
-                  maxLength={20}
-                  placeholder="Lumi"
-                  placeholderTextColor="#94a3b8"
-                  accessibilityLabel="companion-name-input"
-                />
-                <TouchableOpacity onPress={handleRandomName} style={styles.shuffleBtn} accessibilityRole="button">
-                  <Shuffle size={16} color="#fde68a" />
-                </TouchableOpacity>
-              </View>
-              <TouchableOpacity
-                style={styles.rescueBtn}
-                onPress={() => onFinish(companionName.trim() || "Lumi")}
-                accessibilityRole="button"
-                accessibilityLabel="enter-sky-island-btn"
-              >
-                <Text style={styles.rescueBtnText}>
-                  {locale === "en" ? "Follow Lumi to Sky Island" : "Theo Lumi lên Đảo Trên Mây"}
+              <Pressable onPress={() => setTypedCount(storyText.length)}>
+                <Text style={[styles.cardSub, { textAlign: "left", lineHeight: 20 }]}>
+                  {storyText.slice(0, typedCount)}
+                  {typedCount < storyText.length ? "▍" : ""}
                 </Text>
-                <ArrowRight size={16} color="#042f2e" />
-              </TouchableOpacity>
+              </Pressable>
+              {typedCount >= storyText.length && (
+                <TouchableOpacity
+                  style={styles.rescueBtn}
+                  onPress={() => setShowAscendVideo(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="enter-sky-island-btn"
+                >
+                  <Text style={styles.rescueBtnText}>
+                    {locale === "en" ? "Follow Lumi to Cloud Island" : "Theo Lumi lên Đảo Mây"}
+                  </Text>
+                  <ArrowRight size={16} color="#042f2e" />
+                </TouchableOpacity>
+              )}
             </>
           )}
         </View>

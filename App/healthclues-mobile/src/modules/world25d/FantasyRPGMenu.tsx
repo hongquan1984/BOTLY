@@ -117,7 +117,7 @@ export function FantasyRPGMenu({
   const [drawerHeight, setDrawerHeight] = useState(320);
 
   useEffect(() => {
-    if (firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin') {
+    if (firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin' || firstLoopStep === 'oracle') {
       setExpanded(false);
     }
   }, [firstLoopStep]);
@@ -189,6 +189,7 @@ export function FantasyRPGMenu({
       audioEngine.playChime(659);
     } catch (_) {}
     setActiveItem(item);
+    setExpanded(false);
     if (onSelectAction) onSelectAction(item.id);
 
     if (item.id === 'bag' && onNavigateInventory) {
@@ -348,6 +349,9 @@ export function FantasyRPGMenu({
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           if (h > 100 && Math.abs(h - drawerHeight) > 2) {
+            if (!expanded) {
+              animTranslateY.setValue(h);
+            }
             setDrawerHeight(h);
           }
         }}
@@ -443,7 +447,7 @@ export function FantasyRPGMenu({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 0,
+    bottom: 10,
     left: 0,
     right: 0,
     alignItems: 'center',

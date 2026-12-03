@@ -10,6 +10,7 @@ import {
   ImageBackground,
   TextInput,
   DeviceEventEmitter,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -265,6 +266,8 @@ export default function OnboardingQuizScreen() {
   const discoveryScrollRef = useRef<ScrollView>(null);
   const planScrollRef = useRef<ScrollView>(null);
   const advisorRequestIdRef = useRef<number>(0);
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const isLandscapeViewport = winWidth > winHeight;
 
   const [newHabitError, setNewHabitError] = useState<string | null>(null);
   const [extraCustomGoals, setExtraCustomGoals] = useState<MobileWellnessGoal[]>([]);
@@ -308,10 +311,31 @@ export default function OnboardingQuizScreen() {
     }
   };
 
+  const discoveryBreath = useSharedValue(0);
+  useEffect(() => {
+    discoveryBreath.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1500, easing: Easing.inOut(Easing.sin) })
+      ),
+      -1,
+      true
+    );
+  }, [discoveryBreath]);
+
+  const discoveryLumiBreathStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -4 * discoveryBreath.value },
+      { scale: 0.985 + 0.045 * discoveryBreath.value },
+    ],
+  }));
+
   const triggerSuccessHaptic = () => {
-    try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {}
+    if (Platform.OS !== "web") {
+      try {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch?.(() => {});
+      } catch {}
+    }
     void playSfx("seal");
   };
 
@@ -587,7 +611,9 @@ export default function OnboardingQuizScreen() {
               </View>
               <View style={styles.brandTextWrap}>
                 <Text style={styles.brandTitleText} numberOfLines={1}>HEALTHCLUES</Text>
-                <Text style={styles.brandSubtitleText} numberOfLines={1}>WELLNESS RPG</Text>
+                <Text style={styles.brandSubtitleText} numberOfLines={1}>
+                  {locale === "vi" ? "NHẬP VAI SỨC KHỎE" : "WELLNESS RPG"}
+                </Text>
               </View>
             </View>
 
@@ -936,28 +962,130 @@ export default function OnboardingQuizScreen() {
       {/* STEP 3: ONE-SCREEN FOCUS DISCOVERY                              */}
       {/* ============================================================== */}
       {step === "discovery" && (
-        <View style={[styles.stepViewportContainer, { backgroundColor: "#f5efe0" }]}>
+        <View style={styles.stepViewportContainer}>
+          {isLandscapeViewport && (
+            <Image
+              source={require("../../assets/world25d/fantasy-world.png")}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: "100%",
+                height: "100%",
+                opacity: 0.45,
+              }}
+              contentFit="cover"
+              contentPosition="center"
+              blurRadius={16}
+            />
+          )}
+          <Image
+            source={require("../../assets/world25d/fantasy-world.png")}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: "100%",
+              height: "100%",
+            }}
+            contentFit={isLandscapeViewport ? "contain" : "cover"}
+            contentPosition="center"
+          />
+          <View
+            style={{
+              ...StyleSheet.absoluteFillObject,
+              backgroundColor: "rgba(4, 18, 14, 0.22)",
+            }}
+            pointerEvents="none"
+          />
           <View style={styles.stepTrailFixedWrap}>
             <OnboardingStepTrail activeStep={1} locale={locale} />
           </View>
           <ScrollView
             ref={discoveryScrollRef}
-            style={[styles.innerScroll, { backgroundColor: "#f5efe0" }]}
-            contentContainerStyle={styles.innerScrollContentWithSticky}
+            style={[styles.innerScroll, { backgroundColor: "transparent" }]}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: "flex-end",
+              paddingTop: 120,
+              paddingBottom: 14,
+              paddingHorizontal: 14,
+            }}
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <View style={styles.parchmentCard}>
-              <View style={styles.discoveryMascotRow}>
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 420,
+                alignSelf: "center",
+                alignItems: "center",
+              }}
+            >
+              {/* Lumi floating & breathing above the compact glassmorphic card */}
+              <Animated.View
+                style={[
+                  discoveryLumiBreathStyle,
+                  {
+                    zIndex: 10,
+                    marginBottom: -28,
+                  },
+                ]}
+              >
                 <MascotSprout
                   mood={mascotMood === "idle" || mascotMood === "wave" ? "talk" : mascotMood}
                   onPress={handleMascotTap}
-                  size={118}
+                  size={98}
                   showBubbleHint={false}
                   accessibilityLabel="Chạm linh vật trong phần khám phá"
                 />
-                <View style={styles.discoveryMascotSpeech}>
-                  <Text style={styles.discoveryMascotName}>🌱 Lumi ({locale === "vi" ? "Bạn Đồng Hành" : "Companion"})</Text>
-                  <Text style={styles.discoveryMascotCopy}>
+              </Animated.View>
+
+              <View
+                style={{
+                  width: "100%",
+                  backgroundColor: "rgba(7, 29, 23, 0.86)",
+                  borderRadius: 22,
+                  borderWidth: 1.5,
+                  borderColor: "rgba(251, 191, 36, 0.6)",
+                  paddingTop: 32,
+                  paddingHorizontal: 13,
+                  paddingBottom: 12,
+                  gap: 8,
+                  shadowColor: "#000000",
+                  shadowOffset: { width: 0, height: 12 },
+                  shadowOpacity: 0.45,
+                  shadowRadius: 20,
+                  elevation: 14,
+                }}
+              >
+                {/* Lumi speech bubble */}
+                <View
+                  style={{
+                    backgroundColor: "rgba(255, 255, 255, 0.08)",
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: "rgba(52, 211, 153, 0.3)",
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    gap: 3,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 11.5, color: "#fde047" }}>
+                      🌱 Lumi ({locale === "vi" ? "Bạn Đồng Hành" : "Companion"})
+                    </Text>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 10.5, color: "#6ee7b7" }}>
+                      {discoveryScreen === 1
+                        ? (locale === "vi" ? "BƯỚC 1 / 2" : "STEP 1 / 2")
+                        : (locale === "vi" ? "BƯỚC 2 / 2" : "STEP 2 / 2")}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 13, color: "#f8fafc", lineHeight: 18 }}>
                     {mascotHint ||
                       (discoveryScreen === 2
                         ? (locale === "vi"
@@ -968,235 +1096,277 @@ export default function OnboardingQuizScreen() {
                           : "Hi! Tell me what you want to improve most so I can guide your journey."))}
                   </Text>
                 </View>
-              </View>
-              <View style={styles.discoveryTopRow}>
-                <View style={styles.parchmentKickerRow}>
-                  <Compass size={12} color="#047857" />
-                  <Text style={styles.parchmentKicker}>{t().quizNarrative.discoveryKicker}</Text>
-                </View>
-                <View style={styles.stepBadgePill}>
-                  <Text style={styles.stepBadgePillText}>
-                    {discoveryScreen === 1
-                      ? (locale === "vi" ? "BƯỚC 1 / 2" : "STEP 1 / 2")
-                      : (locale === "vi" ? "BƯỚC 2 / 2" : "STEP 2 / 2")}
-                  </Text>
-                </View>
-              </View>
 
-              {discoveryScreen === 1 ? (
-                <>
-                  <Text style={styles.parchmentTitle}>
-                    {t().quizNarrative.discoveryPrompt}
-                  </Text>
-
-                  <View style={styles.concernsGrid}>
-                    {QUICK_DISCOVERY_CHOICES.map((item) => {
-                      const active = selectedConcerns.includes(item.id);
-                      return (
-                        <TouchableOpacity
-                          key={item.id}
-                          style={[styles.concernChipCard, active && styles.concernChipCardActive]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`quick-focus-${item.id}`}
-                          activeOpacity={0.8}
-                          onPress={() => {
-                            triggerHaptic();
-                            setSelectedConcerns([item.id]);
-                            setPrimaryConcernId(item.id);
-                            setDiscoveryError(null);
-                          }}
-                        >
-                          <View style={[styles.concernCheckSquare, active && styles.concernCheckSquareActive]}>
-                            {active && <Check size={12} color="#ffffff" />}
-                          </View>
-                            <Text style={[styles.concernLabelText, active && styles.concernLabelTextActive]}>
-                            <Text style={styles.quickChoiceIcon}>{item.icon}</Text> {locale === "vi" ? item.labelVi : item.labelEn}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  {selectedConcerns.length > 1 && (
-                    <View style={styles.primaryFocusBox}>
-                      <Text style={styles.primaryFocusTitle}>
-                        {locale === "vi" ? "Mục ưu tiên chính trong hành trình:" : "Primary focus:"}
-                      </Text>
-                      <View style={styles.primaryFocusPills}>
-                        {selectedConcerns.map((cid) => {
-                          const found = HEALTH_CONCERNS.find((c) => c.id === cid);
-                          if (!found) return null;
-                          const isPrimary = (primaryConcernId || selectedConcerns[0]) === cid;
-                          return (
-                            <TouchableOpacity
-                              key={cid}
-                              style={[styles.focusStarPill, isPrimary && styles.focusStarPillActive]}
-                              onPress={() => setPrimaryConcernId(cid)}
-                            >
-                              <Text style={[styles.focusStarText, isPrimary && styles.focusStarTextActive]}>
-                                {isPrimary ? "★ " : ""}
-                                {locale === "vi" ? found.vi : found.en}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  )}
-
-                  <View style={styles.inputFieldBox}>
-                      <Text style={styles.parchmentInputLabel}>
-                        {locale === "vi"
-                          ? "Hoặc tự nhập điều bạn đang bận tâm (không cần chọn ở trên)"
-                          : "Or type your own focus below (no checkbox needed)"}
-                      </Text>
-                      <TextInput
-                        style={styles.parchmentTextInput}
-                        accessibilityLabel="onboarding-custom-concern-input"
-                        placeholder={
-                          locale === "vi"
-                            ? "VD: Hay trì hoãn, thức khuya, mỏi vai gáy, đường huyết…"
-                            : "e.g. Procrastination, staying up late, neck stiffness, blood sugar..."
-                        }
-                        placeholderTextColor="#6b8075"
-                        maxLength={100}
-                        value={concernNote}
-                        onChangeText={(val) => {
-                          setConcernNote(val);
-                          setDiscoveryError(null);
-                        }}
-                      />
-                    </View>
-
-                  {discoveryError && (
-                    <View style={styles.discoveryErrorBox}>
-                      <Text style={styles.discoveryErrorText}>{discoveryError}</Text>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <>
-                  <Text style={styles.parchmentTitle}>
-                    {step2Ai?.title ?? getAdaptiveStep2Question(selectedConcerns, concernNote, locale).title}
-                  </Text>
-                  <Text style={styles.parchmentDesc}>
-                    {step2Ai?.subtitle ?? getAdaptiveStep2Question(selectedConcerns, concernNote, locale).subtitle}
-                  </Text>
-
-                  <View style={styles.concernsGrid}>
-                    {allStep2Factors.map((item) => {
-                      const active = selectedFactors.includes(item.id);
-                      return (
-                        <TouchableOpacity
-                          key={item.id}
-                          style={[styles.concernChipCard, active && styles.concernChipCardActive]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`factor-${item.id}`}
-                          activeOpacity={0.8}
-                          onPress={() => toggleFactor(item.id)}
-                        >
-                          <View style={[styles.concernCheckSquare, active && styles.concernCheckSquareActive]}>
-                            {active && <Check size={12} color="#ffffff" />}
-                          </View>
-                          <Text style={[styles.concernLabelText, active && styles.concernLabelTextActive]}>
-                            {locale === "vi" ? item.vi : item.en}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  <View style={styles.inputFieldBox}>
-                    <Text style={styles.parchmentInputLabel}>
-                      {locale === "vi" ? "Ghi chú thêm hoàn cảnh / mong muốn (tùy chọn)" : "Additional context (optional)"}
+                {discoveryScreen === 1 ? (
+                  <>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: "#fef08a", lineHeight: 18 }}>
+                      {t().quizNarrative.discoveryPrompt}
                     </Text>
+
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, justifyContent: "space-between" }}>
+                      {QUICK_DISCOVERY_CHOICES.map((item) => {
+                        const active = selectedConcerns.includes(item.id);
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            style={{
+                              width: "48.8%",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 6,
+                              paddingHorizontal: 9,
+                              paddingVertical: 8,
+                              borderRadius: 12,
+                              borderWidth: 1.5,
+                              borderColor: active ? "#fbbf24" : "rgba(52, 211, 153, 0.28)",
+                              backgroundColor: active ? "rgba(251, 191, 36, 0.18)" : "rgba(255, 255, 255, 0.05)",
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`quick-focus-${item.id}`}
+                            activeOpacity={0.8}
+                            onPress={() => {
+                              triggerHaptic();
+                              setSelectedConcerns([item.id]);
+                              setPrimaryConcernId(item.id);
+                              setDiscoveryError(null);
+                            }}
+                          >
+                            <Text style={{ fontSize: 14 }}>{item.icon}</Text>
+                            <Text
+                              style={{
+                                flex: 1,
+                                fontFamily: active ? fonts.uiBold : fonts.uiSemiBold,
+                                fontSize: 11.5,
+                                color: active ? "#fef08a" : "#e2e8f0",
+                                lineHeight: 15,
+                              }}
+                            >
+                              {locale === "vi" ? item.labelVi : item.labelEn}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
                     <TextInput
-                      style={styles.parchmentTextInput}
+                      style={{
+                        backgroundColor: "rgba(15, 23, 42, 0.55)",
+                        borderWidth: 1,
+                        borderColor: "rgba(251, 191, 36, 0.35)",
+                        borderRadius: 11,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        fontFamily: fonts.uiMedium,
+                        fontSize: 12.5,
+                        color: "#ffffff",
+                      }}
+                      accessibilityLabel="onboarding-custom-concern-input"
+                      placeholder={
+                        locale === "vi"
+                          ? "Hoặc tự nhập điều bạn bận tâm..."
+                          : "Or type your own focus..."
+                      }
+                      placeholderTextColor="rgba(203, 213, 225, 0.6)"
+                      maxLength={100}
+                      value={concernNote}
+                      onChangeText={(val) => {
+                        setConcernNote(val);
+                        setDiscoveryError(null);
+                      }}
+                    />
+
+                    {discoveryError && (
+                      <View style={styles.discoveryErrorBox}>
+                        <Text style={styles.discoveryErrorText}>{discoveryError}</Text>
+                      </View>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: "#fef08a", lineHeight: 18 }}>
+                      {step2Ai?.title ?? getAdaptiveStep2Question(selectedConcerns, concernNote, locale).title}
+                    </Text>
+
+                    <View style={{ gap: 6 }}>
+                      {allStep2Factors.map((item) => {
+                        const active = selectedFactors.includes(item.id);
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            style={{
+                              width: "100%",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 8,
+                              paddingHorizontal: 11,
+                              paddingVertical: 8,
+                              borderRadius: 12,
+                              borderWidth: 1.5,
+                              borderColor: active ? "#fbbf24" : "rgba(52, 211, 153, 0.28)",
+                              backgroundColor: active ? "rgba(251, 191, 36, 0.18)" : "rgba(255, 255, 255, 0.05)",
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`factor-${item.id}`}
+                            activeOpacity={0.8}
+                            onPress={() => toggleFactor(item.id)}
+                          >
+                            <View
+                              style={{
+                                width: 16,
+                                height: 16,
+                                borderRadius: 5,
+                                borderWidth: 1.5,
+                                borderColor: active ? "#fbbf24" : "rgba(203, 213, 225, 0.5)",
+                                backgroundColor: active ? "#fbbf24" : "transparent",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              {active && <Check size={11} color="#0f172a" strokeWidth={3} />}
+                            </View>
+                            <Text
+                              style={{
+                                flex: 1,
+                                fontFamily: active ? fonts.uiBold : fonts.uiSemiBold,
+                                fontSize: 12,
+                                color: active ? "#fef08a" : "#e2e8f0",
+                                lineHeight: 16,
+                              }}
+                            >
+                              {locale === "vi" ? item.vi : item.en}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <TextInput
+                      style={{
+                        backgroundColor: "rgba(15, 23, 42, 0.55)",
+                        borderWidth: 1,
+                        borderColor: "rgba(251, 191, 36, 0.35)",
+                        borderRadius: 11,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        fontFamily: fonts.uiMedium,
+                        fontSize: 12.5,
+                        color: "#ffffff",
+                      }}
                       accessibilityLabel="onboarding-factor-note-input"
                       placeholder={
                         locale === "vi"
-                          ? "VD: Ngồi 8h/ngày, rảnh buổi tối..."
-                          : "e.g. Desk job 8h/day, prefer evening..."
+                          ? "Ghi chú thêm hoàn cảnh / mong muốn (tùy chọn)..."
+                          : "Additional context (optional)..."
                       }
-                      placeholderTextColor="#6b8075"
+                      placeholderTextColor="rgba(203, 213, 225, 0.6)"
                       maxLength={180}
                       value={factorNote}
                       onChangeText={setFactorNote}
                     />
-                  </View>
-
-                  <View style={styles.safetyParchmentNote}>
-                    <ShieldCheck size={15} color="#047857" />
-                    <Text style={styles.safetyParchmentText}>
-                      {locale === "vi"
-                        ? "Các lựa chọn là thông tin tự chia sẻ về nếp sinh hoạt, không phải chẩn đoán hay chỉ định điều trị."
-                        : "Your choices describe shared lifestyle information; they are not a diagnosis or treatment instruction."}
-                    </Text>
-                  </View>
-                </>
-              )}
-            </View>
-          </ScrollView>
-
-          <View style={styles.stickyBottomBar}>
-            <View style={styles.stickyInnerMaxWidth}>
-              <View style={styles.discoveryFooterRow}>
-                {discoveryScreen === 1 ? (
-                  <>
-                    <TouchableOpacity
-                      style={styles.parchmentBackBtn}
-                      onPress={() => setStep("mascot_welcome")}
-                    >
-                      <ArrowLeft size={16} color="#1b4a3e" />
-                      <Text style={styles.parchmentBackBtnText}>{locale === "vi" ? "Quay lại" : "Back"}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.parchmentNextBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="discovery-step1-next"
-                      disabled={step2Loading}
-                      onPress={() => void handleDiscoveryNext()}
-                    >
-                      <Text style={styles.parchmentNextBtnText}>
-                        {step2Loading
-                          ? (locale === "vi" ? "Lumi đang phân tích..." : "Lumi is analyzing...")
-                          : (locale === "vi" ? "Tiếp tục" : "Continue")}
-                      </Text>
-                      <ArrowRight size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      style={styles.parchmentBackBtn}
-                      onPress={() => {
-                        setDiscoveryError(null);
-                        setDiscoveryScreen(1);
-                        setTimeout(() => discoveryScrollRef.current?.scrollTo({ y: 0, animated: false }), 40);
-                      }}
-                    >
-                      <ArrowLeft size={16} color="#1b4a3e" />
-                      <Text style={styles.parchmentBackBtnText}>{locale === "vi" ? "Quay lại" : "Back"}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.parchmentNextBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="discovery-analyze-btn"
-                      disabled={completing}
-                      onPress={() => void handleAnalyzeAndBuildPlan()}
-                    >
-                      <Text style={styles.parchmentNextBtnText}>
-                        {completing
-                          ? (locale === "vi" ? "Đang vào Thế Giới..." : "Entering World...")
-                          : (locale === "vi" ? "Vào Thế Giới Cùng Lumi →" : "Enter World with Lumi →")}
-                      </Text>
-                      <Sparkles size={15} color="#fde047" />
-                    </TouchableOpacity>
                   </>
                 )}
+
+                {/* Inline Footer Buttons inside the compact glassmorphic card */}
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+                  {discoveryScreen === 1 ? (
+                    <>
+                      <TouchableOpacity
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 11,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: "rgba(255, 255, 255, 0.25)",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                        onPress={() => setStep("mascot_welcome")}
+                      >
+                        <ArrowLeft size={15} color="#cbd5e1" />
+                        <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: "#cbd5e1" }}>
+                          {locale === "vi" ? "Quay lại" : "Back"}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1,
+                          backgroundColor: "#10b981",
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          borderColor: "#fbbf24",
+                          paddingVertical: 11,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="discovery-step1-next"
+                        disabled={step2Loading}
+                        onPress={() => void handleDiscoveryNext()}
+                      >
+                        <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 13.5, color: "#042f2e" }}>
+                          {step2Loading
+                            ? (locale === "vi" ? "Lumi đang phân tích..." : "Lumi is analyzing...")
+                            : (locale === "vi" ? "Tiếp tục" : "Continue")}
+                        </Text>
+                        <ArrowRight size={16} color="#042f2e" />
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <TouchableOpacity
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 11,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: "rgba(255, 255, 255, 0.25)",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                        onPress={() => {
+                          setDiscoveryError(null);
+                          setDiscoveryScreen(1);
+                          setTimeout(() => discoveryScrollRef.current?.scrollTo({ y: 0, animated: false }), 40);
+                        }}
+                      >
+                        <ArrowLeft size={15} color="#cbd5e1" />
+                        <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: "#cbd5e1" }}>
+                          {locale === "vi" ? "Quay lại" : "Back"}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1,
+                          backgroundColor: "#fbbf24",
+                          borderRadius: 12,
+                          paddingVertical: 11,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="discovery-analyze-btn"
+                        disabled={completing}
+                        onPress={() => void handleAnalyzeAndBuildPlan()}
+                      >
+                        <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 13, color: "#0f172a" }}>
+                          {completing
+                            ? (locale === "vi" ? "Đang vào Thế Giới..." : "Entering World...")
+                            : (locale === "vi" ? "Vào Thế Giới Cùng Lumi →" : "Enter World with Lumi →")}
+                        </Text>
+                        <Sparkles size={15} color="#0f172a" />
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
               </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       )}
 

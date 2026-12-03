@@ -1441,3 +1441,8 @@ World → Thiền Đường → danh sách → chọn bài → detail. Khi vào 
 - Player taps `oracle-daily-reminder-pill` on World 2.5D or `daily-care-oracle-card` on Daily Care → opens `ThienCoCacModal` (`GET /api/healthclues/oracle`).
 - First-time player enters birth name/date/time/gender and taps **Khai Mở Bản Mệnh** (`POST /api/healthclues/oracle` action `unlock`) → fullscreen divination video transitions to 26%/74% Natal Chart drawer → claims `+20 Xu` daily reward (`claim_daily`) on transition to Daily Fortune tab.
 - Returning player switches to Consultation (`Thỉnh An Tiên Sinh`), picks a topic or enters a question, spends `30 Xu` (`POST /api/healthclues/oracle/ask` with idempotent `requestId`), watches the fullscreen-to-drawer reveal, and reads the 3-section Bát Tự reading. State persists across reloads in Supabase.
+
+
+## 2026-12-04: Mobile Onboarding, Lumi Rescue & 3D Sanctuary Carousel Sync
+- Updated mobile onboarding (`App/healthclues-mobile/app/(onboarding)/quiz.tsx`, `LumiForestRescueScene.tsx`) with typewriter narration gating `"Theo Lumi lên Đảo Mây →"`, panoramic `fantasy-world.png` discovery background, breathing Lumi header, and non-truncated Step 1 & Step 2 options.
+- Updated World 2.5D (`World25DCanvas.tsx`, `FantasyRPGMenu.tsx`, `assets/world25d/landmarks/*.png`) with 3D swipeable sanctuary carousel and auto-collapsing shortcut drawer during guided Vòng 1 tour.

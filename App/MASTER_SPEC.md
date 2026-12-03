@@ -1343,3 +1343,7 @@ SkyStory has a flag-gated World 2.5D Knowledge entry in source. Authenticated AP
 
 - Thiên Cơ Các (Bạch Hạc Tiên Sinh) is integrated into the React Native / Expo mobile game (`App/healthclues-mobile`) backed by authenticated `/api/healthclues/oracle` and `/api/healthclues/oracle/ask` routes and PostgreSQL tables.
 - Uses the single Xu economy (`healthclues_mobile_wallets`): `+20 Xu` daily message reward once per Vietnam local date (`Asia/Ho_Chi_Minh`) and `-30 Xu` atomic deduction per deep Bát Tự / Tử Vi 3-part consultation (`vi`/`en` bilingual via `useLocale()`).
+
+
+## 2026-12-04: Mobile Vòng 1 & World 2.5D Sanctuary Assets
+- Synced mobile Lumi rescue videos (`lumi_hatch_bg.mp4`, `lumi_lead_to_island.mp4`), 7 cropped `5:3` sanctuary avatars, and World 2.5D onboarding tour polish in `App/healthclues-mobile`.

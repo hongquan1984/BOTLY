@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -348,6 +349,49 @@ export function World25DCanvas({
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const portalSpinAnim = useRef(new Animated.Value(0)).current;
   const reticleAnim = useRef(new Animated.Value(0)).current;
+  const lumiBreathAnim = useRef(new Animated.Value(0)).current;
+  const mysteryScrollX = useRef(new Animated.Value(0)).current;
+  const mysteryCarouselRef = useRef<ScrollView>(null);
+  const { width: windowWidth } = useWindowDimensions();
+  const [mysterySlideIndex, setMysterySlideIndex] = useState(0);
+  const [mysteryViewportWidth, setMysteryViewportWidth] = useState(() =>
+    Math.min(440, Math.max(280, windowWidth - 24))
+  );
+
+  useEffect(() => {
+    if (firstLoopStep === 'oracle') {
+      setMenuExpanded(false);
+    }
+  }, [firstLoopStep]);
+
+  useEffect(() => {
+    const breathLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(lumiBreathAnim, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(lumiBreathAnim, {
+          toValue: 0,
+          duration: 1500,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    breathLoop.start();
+    return () => breathLoop.stop();
+  }, [lumiBreathAnim]);
+
+  const goToMysterySlide = (nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(ISLAND_MYSTERY_GUIDE.length - 1, nextIdx));
+    setMysterySlideIndex(clamped);
+    const cardW = Math.max(240, mysteryViewportWidth - 28);
+    const stepW = cardW + 12;
+    (mysteryCarouselRef.current as any)?.scrollTo?.({ x: clamped * stepW, animated: true });
+  };
 
   const moving = walkState === 'walking';
   const getLandmarkMeta = (id: string) => {
@@ -1075,7 +1119,8 @@ export function World25DCanvas({
           </Pressable>
         )}
 
-        {/* Single Unified Bottom Status & Landmark Box (Lumi perches above this box) */}
+        {/* Single Unified Bottom Status & Landmark Box (hidden during Vòng 1 shortcut/checkin spotlight) */}
+        {!(firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin') && (
         <View
           testID={selectedAnchor && selectedMeta ? 'active-landmark-card' : 'unified-status-card'}
           style={[
@@ -1131,6 +1176,7 @@ export function World25DCanvas({
             </Text>
           )}
         </View>
+        )}
 
         {(firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin') && (
           <>
@@ -1144,9 +1190,9 @@ export function World25DCanvas({
               style={{
                 position: 'absolute',
                 top: 108,
-                right: 12,
+                left: 12,
                 zIndex: 60,
-                backgroundColor: 'rgba(6, 26, 21, 0.82)',
+                backgroundColor: 'rgba(6, 26, 21, 0.88)',
                 borderWidth: 1,
                 borderColor: 'rgba(255,255,255,0.28)',
                 borderRadius: 999,
@@ -1178,7 +1224,7 @@ export function World25DCanvas({
           }}
         />
 
-        {/* Post-Check-in Island Mystery Discovery List Modal */}
+        {/* Post-Check-in Island Mystery 3D Slide Carousel Modal */}
         <Modal
           visible={firstLoopStep === 'oracle'}
           transparent
@@ -1188,132 +1234,314 @@ export function World25DCanvas({
           <View
             style={{
               flex: 1,
-              backgroundColor: 'rgba(2, 12, 10, 0.76)',
+              backgroundColor: 'rgba(2, 12, 10, 0.8)',
               justifyContent: 'center',
               alignItems: 'center',
-              padding: 16,
+              padding: 12,
             }}
           >
             <View
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 220 && Math.abs(w - mysteryViewportWidth) > 2) {
+                  setMysteryViewportWidth(w);
+                }
+              }}
               style={{
                 width: '100%',
                 maxWidth: 440,
-                maxHeight: '86%',
-                backgroundColor: '#0b2b22',
-                borderRadius: 20,
+                maxHeight: '92%',
+                backgroundColor: '#09241d',
+                borderRadius: 24,
                 borderWidth: 2,
-                borderColor: '#fbbf24',
-                padding: 16,
-                gap: 12,
+                borderColor: 'rgba(251, 191, 36, 0.85)',
+                paddingTop: 14,
+                paddingBottom: 14,
+                gap: 10,
                 shadowColor: '#fbbf24',
                 shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.45,
-                shadowRadius: 18,
-                elevation: 14,
+                shadowOpacity: 0.4,
+                shadowRadius: 20,
+                elevation: 16,
+                overflow: 'hidden',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Image
-                  source={require('../../../assets/game/characters/healthclues-sprout-rabbit-wave.png')}
-                  style={{ width: 54, height: 54 }}
-                  resizeMode="contain"
-                />
+              {/* Top: Breathing Lumi + Intro */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
+                <Animated.View
+                  style={{
+                    transform: [
+                      {
+                        translateY: lumiBreathAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, -4],
+                        }),
+                      },
+                      {
+                        scale: lumiBreathAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.97, 1.045],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <Image
+                    source={require('../../../assets/game/characters/healthclues-sprout-rabbit-wave.png')}
+                    style={{ width: 64, height: 64 }}
+                    resizeMode="contain"
+                  />
+                </Animated.View>
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={{ color: '#fde047', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.7 }}>
-                    {locale === 'en' ? '✨ LUMI · YOUR COMPANION' : '✨ LUMI · NGƯỜI ĐỒNG HÀNH'}
-                  </Text>
-                  <Text style={{ color: '#ffffff', fontSize: 13.5, fontWeight: '600', lineHeight: 19 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ color: '#fde047', fontSize: 12, fontWeight: '800', letterSpacing: 0.7 }}>
+                      {locale === 'en' ? '✨ LUMI · YOUR COMPANION' : '✨ LUMI · NGƯỜI ĐỒNG HÀNH'}
+                    </Text>
+                    <View
+                      style={{
+                        backgroundColor: 'rgba(251, 191, 36, 0.16)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(251, 191, 36, 0.5)',
+                        borderRadius: 999,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <Text style={{ color: '#fde68a', fontSize: 11, fontWeight: '800' }}>
+                        {mysterySlideIndex + 1} / {ISLAND_MYSTERY_GUIDE.length}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: '#f8fafc', fontSize: 13.5, fontWeight: '600', lineHeight: 19 }}>
                     {locale === 'en'
-                      ? 'Wonderful! From now on I will walk beside you. Choose any mysterious sanctuary on the island to explore:'
-                      : 'Tuyệt vời! Từ nay tôi sẽ là người cùng đồng hành với bạn. Ngoài ra, bạn có thể khám phá những bí ẩn trên đảo:'}
+                      ? 'Swipe to preview each sanctuary on Cloud Island:'
+                      : 'Vuốt ngang để khám phá từng kỳ quan trên Đảo Mây nhé:'}
                   </Text>
                 </View>
               </View>
 
-              <ScrollView
-                style={{ flexGrow: 0 }}
-                contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
-                showsVerticalScrollIndicator={false}
-              >
-                {ISLAND_MYSTERY_GUIDE.map((item) => (
-                  <View
-                    key={item.id}
-                    style={{
-                      backgroundColor: 'rgba(6, 26, 21, 0.92)',
-                      borderRadius: 14,
-                      borderWidth: 1,
-                      borderColor: 'rgba(251, 191, 36, 0.32)',
-                      padding: 12,
-                      gap: 10,
+              {/* 3D Swipe Carousel */}
+              {(() => {
+                const cardW = Math.max(240, mysteryViewportWidth - 28);
+                const gapW = 12;
+                const stepW = cardW + gapW;
+                const sidePad = Math.max(10, (mysteryViewportWidth - cardW) / 2);
+
+                return (
+                  <Animated.ScrollView
+                    ref={mysteryCarouselRef as any}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={stepW}
+                    decelerationRate="fast"
+                    contentContainerStyle={{
+                      paddingHorizontal: sidePad,
+                      alignItems: 'stretch',
                     }}
+                    scrollEventThrottle={16}
+                    onScroll={Animated.event(
+                      [{ nativeEvent: { contentOffset: { x: mysteryScrollX } } }],
+                      {
+                        useNativeDriver: true,
+                        listener: (ev: any) => {
+                          const x = ev?.nativeEvent?.contentOffset?.x ?? 0;
+                          const idx = Math.round(x / stepW);
+                          if (idx >= 0 && idx < ISLAND_MYSTERY_GUIDE.length && idx !== mysterySlideIndex) {
+                            setMysterySlideIndex(idx);
+                          }
+                        },
+                      }
+                    )}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                      <View
+                    {ISLAND_MYSTERY_GUIDE.map((item, idx) => {
+                      const inputRange = [(idx - 1) * stepW, idx * stepW, (idx + 1) * stepW];
+                      const cardScale = mysteryScrollX.interpolate({
+                        inputRange,
+                        outputRange: [0.91, 1, 0.91],
+                        extrapolate: 'clamp',
+                      });
+                      const cardRotateY = mysteryScrollX.interpolate({
+                        inputRange,
+                        outputRange: ['14deg', '0deg', '-14deg'],
+                        extrapolate: 'clamp',
+                      });
+                      const cardOpacity = mysteryScrollX.interpolate({
+                        inputRange,
+                        outputRange: [0.6, 1, 0.6],
+                        extrapolate: 'clamp',
+                      });
+
+                      return (
+                        <Animated.View
+                          key={item.id}
+                          style={{
+                            width: cardW,
+                            marginRight: idx === ISLAND_MYSTERY_GUIDE.length - 1 ? 0 : gapW,
+                            backgroundColor: 'rgba(6, 26, 21, 0.96)',
+                            borderRadius: 18,
+                            borderWidth: 1.5,
+                            borderColor: 'rgba(251, 191, 36, 0.5)',
+                            overflow: 'hidden',
+                            opacity: cardOpacity,
+                            transform: [
+                              { perspective: 900 },
+                              { scale: cardScale },
+                              { rotateY: cardRotateY },
+                            ],
+                          }}
+                        >
+                          {/* Top Building Avatar */}
+                          <View style={{ width: '100%', height: 180, backgroundColor: '#04140f', position: 'relative' }}>
+                            <Image
+                              source={item.image}
+                              style={{ width: '100%', height: '100%' }}
+                              resizeMode="cover"
+                            />
+                            <LinearGradient
+                              colors={['transparent', 'rgba(6, 26, 21, 0.92)']}
+                              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 64 }}
+                            />
+                            <View
+                              style={{
+                                position: 'absolute',
+                                left: 12,
+                                bottom: 10,
+                                backgroundColor: 'rgba(4, 20, 15, 0.85)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(52, 211, 153, 0.5)',
+                                borderRadius: 999,
+                                paddingHorizontal: 10,
+                                paddingVertical: 4,
+                              }}
+                            >
+                              <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '800', letterSpacing: 0.7 }}>
+                                {item.icon} {locale === 'en' ? item.badgeEn : item.badgeVi}
+                              </Text>
+                            </View>
+                          </View>
+
+                          {/* Bottom Title + Larger Lore Text + Action */}
+                          <View style={{ padding: 14, gap: 8, flex: 1, justifyContent: 'space-between' }}>
+                            <View style={{ gap: 5 }}>
+                              <Text style={{ color: '#fef08a', fontSize: 18.5, fontWeight: '900' }}>
+                                {locale === 'en' ? item.titleEn : item.titleVi}
+                              </Text>
+                              <Text style={{ color: '#f1f5f9', fontSize: 14.5, lineHeight: 21 }}>
+                                {locale === 'en' ? item.loreEn : item.loreVi}
+                              </Text>
+                            </View>
+
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`explore-${item.id}-btn`}
+                              onPress={() => {
+                                setMenuExpanded(false);
+                                void completeFirstLoop();
+                                setTimeout(() => {
+                                  walkToDestination(item.id, true);
+                                }, 120);
+                              }}
+                              style={{
+                                backgroundColor: '#fbbf24',
+                                borderRadius: 12,
+                                paddingVertical: 11,
+                                alignItems: 'center',
+                                marginTop: 4,
+                              }}
+                            >
+                              <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '900' }}>
+                                {locale === 'en' ? 'Explore Sanctuary →' : 'Tìm hiểu →'}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </Animated.View>
+                      );
+                    })}
+                  </Animated.ScrollView>
+                );
+              })()}
+
+              {/* Arrow Controls & Pagination Dots */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 12,
+                  paddingHorizontal: 14,
+                }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => goToMysterySlide(mysterySlideIndex - 1)}
+                  disabled={mysterySlideIndex === 0}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(251, 191, 36, 0.35)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: mysterySlideIndex === 0 ? 0.35 : 1,
+                  }}
+                >
+                  <Text style={{ color: '#fde047', fontSize: 18, fontWeight: '800', marginTop: -2 }}>‹</Text>
+                </Pressable>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {ISLAND_MYSTERY_GUIDE.map((item, idx) => {
+                    const active = idx === mysterySlideIndex;
+                    return (
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        onPress={() => goToMysterySlide(idx)}
                         style={{
-                          width: 84,
-                          height: 84,
-                          borderRadius: 12,
-                          backgroundColor: '#04140f',
-                          borderWidth: 1.5,
-                          borderColor: 'rgba(251, 191, 36, 0.45)',
-                          overflow: 'hidden',
+                          width: active ? 20 : 7,
+                          height: 7,
+                          borderRadius: 999,
+                          backgroundColor: active ? '#fbbf24' : 'rgba(255, 255, 255, 0.25)',
                         }}
-                      >
-                        <Image
-                          source={item.image}
-                          style={{ width: '100%', height: '100%' }}
-                          resizeMode="cover"
-                        />
-                      </View>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={{ color: '#34d399', fontSize: 10, fontWeight: '800', letterSpacing: 0.7 }}>
-                          {item.icon} {locale === 'en' ? item.badgeEn : item.badgeVi}
-                        </Text>
-                        <Text style={{ color: '#fef08a', fontSize: 14.5, fontWeight: '800' }}>
-                          {locale === 'en' ? item.titleEn : item.titleVi}
-                        </Text>
-                        <Text style={{ color: '#e2e8f0', fontSize: 12.5, lineHeight: 18 }}>
-                          {locale === 'en' ? item.loreEn : item.loreVi}
-                        </Text>
-                      </View>
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`explore-${item.id}-btn`}
-                      onPress={() => {
-                        void completeFirstLoop();
-                        setTimeout(() => {
-                          walkToDestination(item.id, true);
-                        }, 120);
-                      }}
-                      style={{
-                        backgroundColor: '#fbbf24',
-                        borderRadius: 10,
-                        paddingVertical: 8,
-                        paddingHorizontal: 14,
-                        alignSelf: 'flex-end',
-                      }}
-                    >
-                      <Text style={{ color: '#0f172a', fontSize: 12.5, fontWeight: '900' }}>
-                        {locale === 'en' ? 'Explore →' : 'Tìm hiểu →'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
+                      />
+                    );
+                  })}
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => goToMysterySlide(mysterySlideIndex + 1)}
+                  disabled={mysterySlideIndex === ISLAND_MYSTERY_GUIDE.length - 1}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(251, 191, 36, 0.35)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: mysterySlideIndex === ISLAND_MYSTERY_GUIDE.length - 1 ? 0.35 : 1,
+                  }}
+                >
+                  <Text style={{ color: '#fde047', fontSize: 18, fontWeight: '800', marginTop: -2 }}>›</Text>
+                </Pressable>
+              </View>
 
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void completeFirstLoop()}
                 style={{
-                  paddingVertical: 9,
-                  borderRadius: 11,
+                  marginHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
                   borderWidth: 1,
                   borderColor: 'rgba(255,255,255,0.22)',
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: '#cbd5e1', fontSize: 12.5, fontWeight: '700' }}>
+                <Text style={{ color: '#cbd5e1', fontSize: 13, fontWeight: '700' }}>
                   {locale === 'en' ? 'Explore Island Freely' : 'Tự do dạo đảo'}
                 </Text>
               </Pressable>
@@ -1842,7 +2070,7 @@ const styles = StyleSheet.create({
     right: 14,
     maxWidth: 400,
     alignSelf: 'center',
-    backgroundColor: 'rgba(10, 18, 30, 0.94)',
+    backgroundColor: '#091422',
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: 'rgba(118, 242, 230, 0.55)',

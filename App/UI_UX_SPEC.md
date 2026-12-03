@@ -1555,3 +1555,8 @@ Detail giữ MP4 Aura làm nền. Header và tiêu đề đi trước vùng vòn
 
 - World 2.5D (`World25DCanvas`) mounts a floating top-left reminder pill (`oracle-daily-reminder-pill`) below the top HUD showing `+20 Xu` when unclaimed, and Daily Care (`daily-care.tsx`) displays `daily-care-oracle-card` for 1-tap access.
 - Both "Khai Mở Bản Mệnh" and "Thỉnh An Tiên Sinh" open the divination video (`tien_sinh_bam_don.mp4`) at 100% fullscreen inside `ThienCoCacModal`, then shrink it to the upper 26% while a gold-bordered navy drawer (74% height, centered badge header, `12.5px–13px` typography, docked bottom CTA) slides up. Verified across `390×844` Portrait and `844×390` Landscape in Expo WebView (`vi`/`en`).
+
+
+## 2026-12-04: Mobile Glassmorphic Discovery & 3D Sanctuary Carousel UI
+- Discovery Step 1 & 2 render compact translucent emerald/gold glassmorphic cards over full-bleed `fantasy-world.png` (`expo-image` `cover` portrait / `contain` + blurred backdrop landscape) with breathing Lumi above the card and full-wrap Vietnamese options.
+- Post-check-in 7-sanctuary guide renders as a 3D perspective horizontal carousel with `480x288` (5:3) sanctuary avatars, opaque bottom status banner, and unclipped `ᐱ` shortcut handle (`bottom: 10`).
