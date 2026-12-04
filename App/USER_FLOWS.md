@@ -1446,3 +1446,4 @@ World → Thiền Đường → danh sách → chọn bài → detail. Khi vào 
 ## 2026-12-04: Mobile Onboarding, Lumi Rescue & 3D Sanctuary Carousel Sync
 - Updated mobile onboarding (`App/healthclues-mobile/app/(onboarding)/quiz.tsx`, `LumiForestRescueScene.tsx`) with typewriter narration gating `"Theo Lumi lên Đảo Mây →"`, panoramic `fantasy-world.png` discovery background, breathing Lumi header, and non-truncated Step 1 & Step 2 options.
 - Updated World 2.5D (`World25DCanvas.tsx`, `FantasyRPGMenu.tsx`, `assets/world25d/landmarks/*.png`) with 3D swipeable sanctuary carousel and auto-collapsing shortcut drawer during guided Vòng 1 tour.
+- **2026-12-04 (Auth & Check-in)**: Per-habit once-per-day check-in locking (`daily-care.tsx`), clean logout/delete-account cache isolation (`useAuth.ts`, `index.tsx`, `profile.tsx`).

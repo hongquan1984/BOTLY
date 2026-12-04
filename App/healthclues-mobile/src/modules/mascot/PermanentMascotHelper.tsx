@@ -677,21 +677,23 @@ export function PermanentMascotHelper({
 const styles = StyleSheet.create({
   fixedContainer: {
     position: "absolute",
-    bottom: 70,
-    left: 10,
+    bottom: 84,
+    right: 12,
     zIndex: 999,
   },
   fixedContainerHome: {
-    bottom: 136,
-    left: 10,
+    bottom: 84,
+    left: 12,
+    right: undefined,
   },
   fixedContainerDailyCare: {
-    bottom: 136,
-    left: 12,
+    bottom: 84,
+    right: 12,
   },
   fixedContainerWorld: {
     bottom: 158,
     left: 18,
+    right: undefined,
   },
   mascotButton: {
     width: 48,

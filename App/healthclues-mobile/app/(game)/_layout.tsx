@@ -203,6 +203,7 @@ export default function GameLayout() {
         }}
         screenOptions={{
           headerShown: false,
+          sceneStyle: { backgroundColor: colors.background, overflow: "hidden" },
           tabBarStyle: [
             styles.tabBar,
             {

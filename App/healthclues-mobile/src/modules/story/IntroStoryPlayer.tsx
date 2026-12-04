@@ -10,6 +10,7 @@ import {
   ScrollView,
 } from "react-native";
 import { Image } from "expo-image";
+import { Video, ResizeMode } from "expo-av";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -41,11 +42,11 @@ const FALLBACK_POSTERS = [
   require("../../../assets/story/story_poster_3_realm.jpg"),
 ];
 
-// Video URIs (loaded from assets/videos/)
+// Video modules (bundled via Metro for both Web and iOS/Android)
 const STORY_VIDEOS = [
-  "/assets/videos/1.mp4",
-  "/assets/videos/2.mp4",
-  "/assets/videos/3.mp4",
+  require("../../../assets/videos/intro_forest_fall.mp4"),
+  require("../../../assets/videos/lumi_hatch_bg.mp4"),
+  require("../../../assets/videos/lumi_lead_to_island.mp4"),
 ];
 
 export interface IntroStoryPlayerProps {
@@ -244,22 +245,16 @@ export function IntroStoryPlayer({
 
       {/* 2. Video / Poster Media Viewport (Fixed width, natural height, zero overlap in portrait) */}
       <View style={[styles.mediaContainer, isLandscape ? styles.mediaContainerLandscape : styles.mediaContainerPortrait]}>
-        {Platform.OS === "web" && !videoError ? (
-          <video
-            ref={videoRef}
+        {!videoError ? (
+          <Video
             key={currentIndex}
-            src={STORY_VIDEOS[currentIndex]}
-            poster=""
-            playsInline
-            autoPlay
-            loop
-            muted={isMuted}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              display: "block",
-            }}
+            source={STORY_VIDEOS[currentIndex]}
+            style={{ width: "100%", height: "100%" }}
+            videoStyle={{ width: "100%", height: "100%", objectFit: "cover" } as any}
+            resizeMode={ResizeMode.COVER}
+            shouldPlay={isPlaying}
+            isLooping
+            isMuted={isMuted}
             onError={() => {
               console.warn("Video playback error, falling back to poster");
               setVideoError(true);

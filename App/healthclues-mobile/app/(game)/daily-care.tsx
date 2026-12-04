@@ -148,7 +148,18 @@ export default function DailyCareScreen() {
     });
   }, [activeGoals]);
 
+  const lockedDoneIds = new Set<string>(
+    todayCheckin?.submitted
+      ? Object.entries(todayCheckin.statuses ?? {})
+          .filter(([, s]) => s === "done")
+          .map(([id]) => id)
+      : []
+  );
+
   const handleToggleQuestTick = (goalId: string) => {
+    if (lockedDoneIds.has(goalId)) {
+      return;
+    }
     safeImpact(Haptics.ImpactFeedbackStyle.Light);
     void playSfx("seal");
     setStatuses((prev) => ({
@@ -166,14 +177,37 @@ export default function DailyCareScreen() {
   };
 
   const doneGoals = activeGoals.filter((g) => statuses[g.id] === "done");
+  const newlyCheckedGoals = activeGoals.filter(
+    (g) => statuses[g.id] === "done" && !lockedDoneIds.has(g.id)
+  );
   const doneCount = doneGoals.length;
   const totalCount = activeGoals.length;
+  const allLockedToday = totalCount > 0 && activeGoals.every((g) => lockedDoneIds.has(g.id));
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   const earnedDailyExp = doneGoals.reduce((sum, g) => sum + (g.expValue || 10), 0);
+  const pendingNewExp = newlyCheckedGoals.reduce((sum, g) => sum + (g.expValue || 10), 0);
   const totalDailyExp = activeGoals.reduce((sum, g) => sum + (g.expValue || 10), 0);
 
   const handleSubmit = async () => {
     if (submitting) return;
+    if (allLockedToday) {
+      setSubmitFeedback(
+        locale === "en"
+          ? "All habits are already checked in for today!"
+          : "Tất cả thói quen hôm nay đã được check-in xong rồi!"
+      );
+      return;
+    }
+    if (newlyCheckedGoals.length === 0 && !selectedMood) {
+      setSubmitFeedback(
+        locale === "en"
+          ? "Please check an unchecked habit (or pick your mood) first!"
+          : lockedDoneIds.size > 0
+            ? "Mục đã tích trước đó đã chốt hôm nay. Hãy chọn thêm mục chưa check-in nhé!"
+            : "Hãy đánh dấu hoàn thành ít nhất 1 thói quen (hoặc chọn tâm trạng) trước nhé!"
+      );
+      return;
+    }
     setSubmitting(true);
     setSubmitFeedback(null);
     try {
@@ -623,9 +657,17 @@ export default function DailyCareScreen() {
                       <Sparkles size={16} color="#fef08a" />
                     )}
                     <Text style={styles.heroConfirmBtnText}>
-                      {todayCheckin?.submitted
-                        ? (locale === "en" ? "UPDATE TODAY'S CHECK-IN" : "CẬP NHẬT XÁC NHẬN HÔM NAY")
-                        : (locale === "en" ? `CONFIRM COMPLETED (+${earnedDailyExp} EXP)` : `XÁC NHẬN HOÀN THÀNH (+${earnedDailyExp} EXP)`)}
+                      {allLockedToday
+                        ? (locale === "en" ? "ALL CHECKED IN TODAY ✓" : "ĐÃ CHECK-IN HẾT HÔM NAY ✓")
+                        : newlyCheckedGoals.length > 0
+                          ? (locale === "en"
+                            ? `CONFIRM CHECK-IN (+${pendingNewExp} EXP)`
+                            : `XÁC NHẬN HOÀN THÀNH (+${pendingNewExp} EXP)`)
+                          : todayCheckin?.submitted
+                            ? (locale === "en" ? "CHECK IN REMAINING HABITS" : "CHỌN THÊM MỤC CHƯA CHECK-IN")
+                            : (locale === "en"
+                              ? `CONFIRM COMPLETED (+${pendingNewExp} EXP)`
+                              : `XÁC NHẬN HOÀN THÀNH (+${pendingNewExp} EXP)`)}
                     </Text>
                   </>
                 )}

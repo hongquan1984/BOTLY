@@ -1560,3 +1560,4 @@ Detail giữ MP4 Aura làm nền. Header và tiêu đề đi trước vùng vòn
 ## 2026-12-04: Mobile Glassmorphic Discovery & 3D Sanctuary Carousel UI
 - Discovery Step 1 & 2 render compact translucent emerald/gold glassmorphic cards over full-bleed `fantasy-world.png` (`expo-image` `cover` portrait / `contain` + blurred backdrop landscape) with breathing Lumi above the card and full-wrap Vietnamese options.
 - Post-check-in 7-sanctuary guide renders as a 3D perspective horizontal carousel with `480x288` (5:3) sanctuary avatars, opaque bottom status banner, and unclipped `ᐱ` shortcut handle (`bottom: 10`).
+- **2026-12-04 (Layout)**: Added `sceneStyle` overflow clipping in `(game)/_layout.tsx`, repositioned floating `Lumi 🌱` (`bottom: 84, right: 12` / `left: 12` on `/home`), and placed `"Bỏ qua hướng dẫn ⏭"` at bottom-right.

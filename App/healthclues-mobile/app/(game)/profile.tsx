@@ -74,7 +74,7 @@ const FREQUENCY_OPTIONS: { key: ReminderFrequency; labelVi: string; labelEn: str
 export default function ProfileScreen() {
   const router = useRouter();
   const { locale, strings } = useLocale();
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const { world, xpTotal, currencies } = useWorld(true);
   const [currentLang, setCurrentLang] = useState<Locale>(getLocale());
   const [confirmModal, setConfirmModal] = useState<"logout" | "delete" | null>(null);
@@ -258,11 +258,13 @@ export default function ProfileScreen() {
     const mode = confirmModal;
     setConfirmModal(null);
     if (!mode) return;
-    await logout();
-    router.replace("/(auth)/login");
     if (mode === "delete") {
+      await deleteAccount();
       setStatusNotice(pickLocale(locale, PROFILE_TEXT.deleteAccountNotice));
+    } else {
+      await logout();
     }
+    router.replace("/(auth)/login");
   };
 
   return (

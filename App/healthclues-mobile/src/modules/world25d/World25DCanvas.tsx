@@ -1119,8 +1119,8 @@ export function World25DCanvas({
           </Pressable>
         )}
 
-        {/* Single Unified Bottom Status & Landmark Box (hidden during Vòng 1 shortcut/checkin spotlight) */}
-        {!(firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin') && (
+        {/* Single Unified Bottom Status & Landmark Box (hidden during Vòng 1 shortcut/checkin spotlight or when Lối tắt drawer is open) */}
+        {!menuExpanded && !(firstLoopStep === 'world_shortcut' || firstLoopStep === 'checkin') && (
         <View
           testID={selectedAnchor && selectedMeta ? 'active-landmark-card' : 'unified-status-card'}
           style={[
@@ -1186,22 +1186,28 @@ export function World25DCanvas({
             />
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="skip-world-tour-btn"
               onPress={() => void completeFirstLoop()}
               style={{
                 position: 'absolute',
-                top: 108,
-                left: 12,
+                bottom: menuExpanded ? 332 : 18,
+                right: 12,
                 zIndex: 60,
-                backgroundColor: 'rgba(6, 26, 21, 0.88)',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.28)',
+                backgroundColor: 'rgba(10, 32, 26, 0.94)',
+                borderWidth: 1.5,
+                borderColor: 'rgba(251, 191, 36, 0.8)',
                 borderRadius: 999,
                 paddingHorizontal: 12,
-                paddingVertical: 5,
+                paddingVertical: 7,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: 0.45,
+                shadowRadius: 6,
+                elevation: 8,
               }}
             >
-              <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
-                {locale === 'en' ? 'Skip' : 'Bỏ qua'}
+              <Text style={{ color: '#fef08a', fontSize: 12, fontWeight: '800' }}>
+                {locale === 'en' ? 'Skip guide ⏭' : 'Bỏ qua hướng dẫn ⏭'}
               </Text>
             </Pressable>
           </>

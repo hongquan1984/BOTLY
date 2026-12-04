@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { DeviceEventEmitter } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const WORLD_STATE_EVENT = "healthclues-world-state-changed";
 const LOCAL_GOALS_KEY = "@healthclues_local_goals_v1";
+const LOCAL_GOALS_DIRTY_KEY = "@healthclues_local_goals_dirty_v1";
 import {
   fetchWorld,
   submitDailyCheckin,
@@ -126,7 +127,9 @@ export function getLocalizedGoal(goal: MobileWellnessGoal, locale: string = "vi"
           ? "mins"
           : goal.unit === "đều đặn"
             ? "regularly"
-            : goal.unit),
+            : goal.unit?.trim().toLowerCase() === "hằng ngày"
+              ? "daily"
+              : goal.unit),
     description: goal.descriptionEn || goal.description,
     evidence: goal.evidenceEn || goal.evidence,
   };
@@ -160,6 +163,8 @@ export function calculateStars(done: number, total: number): number {
 export function useWorld(isAuthenticated: boolean) {
   const [data, setData] = useState<WorldApiResponse | null>(null);
   const [goals, setGoals] = useState<MobileWellnessGoal[]>(CANONICAL_STARTER_HABITS);
+  const goalsRef = useRef<MobileWellnessGoal[]>(goals);
+  goalsRef.current = goals;
   const [xpTotal, setXpTotal] = useState<number>(50);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -206,15 +211,62 @@ export function useWorld(isAuthenticated: boolean) {
         setXpTotal(resolvedXp);
         await setStoredExp(resolvedXp);
       }
+      const dirtyFlag = await AsyncStorage.getItem(LOCAL_GOALS_DIRTY_KEY).catch(() => null);
+      let localGoals: MobileWellnessGoal[] = [];
+      try {
+        const localGoalsRaw = await AsyncStorage.getItem(LOCAL_GOALS_KEY);
+        if (localGoalsRaw) {
+          const parsed = JSON.parse(localGoalsRaw) as MobileWellnessGoal[];
+          if (Array.isArray(parsed)) localGoals = deduplicateGoals(parsed);
+        }
+      } catch {}
+
       const serverGoals = progress.goals.length ? progress.goals : result.wellnessPlan?.goals;
       const raw = serverGoals?.length ? (serverGoals as MobileWellnessGoal[]) : CANONICAL_STARTER_HABITS;
-      const cleanGoals = deduplicateGoals(raw);
+      let cleanGoals = deduplicateGoals(raw);
+      if (dirtyFlag === "1" && localGoals.length > 0) {
+        cleanGoals = deduplicateGoals([...localGoals, ...cleanGoals]);
+        void saveMobileGoals(cleanGoals)
+          .then(() => AsyncStorage.removeItem(LOCAL_GOALS_DIRTY_KEY))
+          .catch(() => {});
+      } else {
+        await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(cleanGoals)).catch(() => {});
+      }
+      goalsRef.current = cleanGoals;
       setGoals(cleanGoals);
       if (cleanGoals.length < raw.length) {
         // Automatically persist deduplicated goals to backend
         void saveMobileGoals(cleanGoals);
       }
-      setTodayCheckin(progress.todayCheckin ?? { statuses: {}, stars: 0, note: "", mood: null, restDay: false, submitted: false });
+      let mergedTodayCheckin = progress.todayCheckin ?? { statuses: {}, stars: 0, note: "", mood: null, restDay: false, submitted: false };
+      try {
+        const today = getTodayStr();
+        const cachedRaw = await AsyncStorage.getItem(`healthclues-today-checkin-${today}`);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as MobileCheckinEntry;
+          if (cached?.localDate === today && cached.submitted) {
+            const combinedStatuses: Record<string, "done" | "not_yet" | "skipped"> = {
+              ...(mergedTodayCheckin.statuses ?? {}),
+            };
+            Object.entries(cached.statuses ?? {}).forEach(([k, v]) => {
+              if (v === "done" || !combinedStatuses[k]) {
+                combinedStatuses[k] = v;
+              }
+            });
+            mergedTodayCheckin = {
+              localDate: today,
+              statuses: combinedStatuses,
+              stars: Math.max(mergedTodayCheckin.stars ?? 0, cached.stars ?? 0),
+              note: mergedTodayCheckin.note || cached.note || "",
+              mood: mergedTodayCheckin.mood ?? cached.mood ?? null,
+              restDay: mergedTodayCheckin.restDay ?? cached.restDay ?? false,
+              submitted: true,
+              timestamp: cached.timestamp || new Date().toISOString(),
+            };
+          }
+        }
+      } catch {}
+      setTodayCheckin(mergedTodayCheckin);
       const list = Array.isArray(progress.checkins)
         ? progress.checkins
         : progress.todayCheckin
@@ -284,24 +336,30 @@ export function useWorld(isAuthenticated: boolean) {
   }, [loadWorld]);
 
   const addHabit = async (newHabit: Omit<MobileWellnessGoal, "id" | "status"> & { id?: string }): Promise<MobileWellnessGoal> => {
+    const currentGoals = goalsRef.current;
     const targetTitle = newHabit.title.trim().toLowerCase();
     const targetId = newHabit.id;
 
     // Check if habit already exists in goals
-    const existingIndex = goals.findIndex(
-      (g) => (targetId && g.id === targetId) || g.title.trim().toLowerCase() === targetTitle
+    const existingIndex = currentGoals.findIndex(
+      (g: MobileWellnessGoal) => (targetId && g.id === targetId) || g.title.trim().toLowerCase() === targetTitle
     );
 
     if (existingIndex !== -1) {
-      const existing = goals[existingIndex];
+      const existing = currentGoals[existingIndex];
       // If it was saved_for_later/archived, reactivate it!
       if (existing.status !== "active") {
         const reactivated: MobileWellnessGoal = { ...existing, status: "active" };
-        const updated = [...goals];
+        const updated = [...currentGoals];
         updated[existingIndex] = reactivated;
-        await saveMobileGoals(updated);
+        goalsRef.current = updated;
+        await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updated)).catch(() => {});
+        await AsyncStorage.setItem(LOCAL_GOALS_DIRTY_KEY, "1").catch(() => {});
         setGoals(updated);
         DeviceEventEmitter.emit(WORLD_STATE_EVENT);
+        void saveMobileGoals(updated)
+          .then(() => AsyncStorage.removeItem(LOCAL_GOALS_DIRTY_KEY))
+          .catch(() => {});
         return reactivated;
       }
       // Already active in Journey: return existing without creating duplicates
@@ -309,7 +367,7 @@ export function useWorld(isAuthenticated: boolean) {
     }
 
     const habitToAdd: MobileWellnessGoal = {
-      id: newHabit.id || `custom-habit-${Date.now()}`,
+      id: newHabit.id || `custom-habit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       title: newHabit.title,
       category: newHabit.category || "Sống Khỏe",
       status: "active",
@@ -321,31 +379,43 @@ export function useWorld(isAuthenticated: boolean) {
       evidence: newHabit.evidence || "Tự tạo bởi Người Dùng",
     };
 
-    const updatedGoals = deduplicateGoals([...goals, habitToAdd]);
+    const updatedGoals = deduplicateGoals([...currentGoals, habitToAdd]);
+    goalsRef.current = updatedGoals;
     await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
+    await AsyncStorage.setItem(LOCAL_GOALS_DIRTY_KEY, "1").catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
-    await saveMobileGoals(updatedGoals).catch(() => {});
+    await saveMobileGoals(updatedGoals)
+      .then(() => AsyncStorage.removeItem(LOCAL_GOALS_DIRTY_KEY))
+      .catch(() => {});
 
     return habitToAdd;
   };
 
   const removeHabit = async (habitId: string) => {
-    const updatedGoals = goals.filter(g => g.id !== habitId);
+    const updatedGoals = goalsRef.current.filter((g: MobileWellnessGoal) => g.id !== habitId);
+    goalsRef.current = updatedGoals;
     await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
+    await AsyncStorage.setItem(LOCAL_GOALS_DIRTY_KEY, "1").catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
-    await saveMobileGoals(updatedGoals).catch(() => {});
+    await saveMobileGoals(updatedGoals)
+      .then(() => AsyncStorage.removeItem(LOCAL_GOALS_DIRTY_KEY))
+      .catch(() => {});
   };
 
   const toggleGoalStatus = async (habitId: string, nextStatus: "active" | "saved_for_later") => {
-    const updatedGoals = goals.map(g =>
+    const updatedGoals = goalsRef.current.map((g: MobileWellnessGoal) =>
       g.id === habitId ? { ...g, status: nextStatus } : g
     );
+    goalsRef.current = updatedGoals;
     await AsyncStorage.setItem(LOCAL_GOALS_KEY, JSON.stringify(updatedGoals)).catch(() => {});
+    await AsyncStorage.setItem(LOCAL_GOALS_DIRTY_KEY, "1").catch(() => {});
     setGoals(updatedGoals);
     DeviceEventEmitter.emit(WORLD_STATE_EVENT);
-    await saveMobileGoals(updatedGoals).catch(() => {});
+    await saveMobileGoals(updatedGoals)
+      .then(() => AsyncStorage.removeItem(LOCAL_GOALS_DIRTY_KEY))
+      .catch(() => {});
   };
 
   const submitHabitCheckin = async (
@@ -353,25 +423,40 @@ export function useWorld(isAuthenticated: boolean) {
     note?: string,
     options?: { mood?: MobileCheckinMood | null; restDay?: boolean }
   ): Promise<{ stars: number; expAwarded: number; newTotalExp: number; alreadySubmitted: boolean }> => {
-    const activeGoals = goals.filter(g => g.status === "active" || !g.status);
+    const activeGoals = goalsRef.current.filter(g => g.status === "active" || !g.status);
+    const prevRewardedIds = new Set<string>(
+      todayCheckin.submitted
+        ? Object.entries(todayCheckin.statuses ?? {})
+            .filter(([, s]) => s === "done")
+            .map(([id]) => id)
+        : []
+    );
+
+    const mergedStatuses: Record<string, "done" | "not_yet" | "skipped"> = { ...statuses };
+    prevRewardedIds.forEach((id) => {
+      mergedStatuses[id] = "done";
+    });
+
     let doneCount = 0;
-    let earnedSum = 0;
+    let newlyEarnedExp = 0;
     activeGoals.forEach(g => {
-      if (statuses[g.id] === "done") {
+      if (mergedStatuses[g.id] === "done") {
         doneCount++;
-        earnedSum += g.expValue || 10;
+        if (!prevRewardedIds.has(g.id)) {
+          newlyEarnedExp += g.expValue || 10;
+        }
       }
     });
 
-    const alreadySubmitted = !!todayCheckin.submitted;
+    const alreadySubmitted = !!todayCheckin.submitted && newlyEarnedExp === 0;
     const stars = calculateStars(doneCount, activeGoals.length);
-    const expAwarded = alreadySubmitted ? 0 : earnedSum;
+    const expAwarded = newlyEarnedExp;
     const today = getTodayStr();
     const mood = options?.mood !== undefined ? options.mood : (todayCheckin.mood ?? null);
     const restDay = options?.restDay !== undefined ? options.restDay : (todayCheckin.restDay ?? false);
     const checkinRecord: MobileCheckinEntry = {
       localDate: today,
-      statuses,
+      statuses: mergedStatuses,
       stars,
       note: note ?? "",
       mood,
@@ -405,7 +490,7 @@ export function useWorld(isAuthenticated: boolean) {
       let saved: { checkin: any; xpTotal: number } | null = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          saved = await saveMobileCheckin({ localDate: today, statuses, stars, note, mood, restDay });
+          saved = await saveMobileCheckin({ localDate: today, statuses: mergedStatuses, stars, note, mood, restDay });
           break;
         } catch (postErr: any) {
           if (attempt === 0 && (postErr?.message?.includes("changed") || postErr?.message?.includes("409"))) {

@@ -204,3 +204,6 @@ The HealthClues purge transaction also removes the owner's solved detective prog
 - Garden-ready badges are derived from the player's existing local garden state and stored as local in-app read/unread state. They do not transmit health data, contact data, or notification content to a third party.
 - This implementation does not request OS notification permission or register a push token. Any future push-notification feature requires a separate consent, privacy, and delivery review.
 
+
+## 2026-12-04: Account Deletion & Logout Cache Isolation
+- `deleteAccount()` in `useAuth.ts` invokes `DELETE /api/healthclues/account`, cancels local scheduled notifications, clears user-scoped `AsyncStorage` caches + onboarding flags, and sets `healthclues-explicit-logout` so `/` routes cleanly to `/(auth)/login`.

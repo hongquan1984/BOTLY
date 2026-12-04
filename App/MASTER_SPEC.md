@@ -1347,3 +1347,4 @@ SkyStory has a flag-gated World 2.5D Knowledge entry in source. Authenticated AP
 
 ## 2026-12-04: Mobile Vòng 1 & World 2.5D Sanctuary Assets
 - Synced mobile Lumi rescue videos (`lumi_hatch_bg.mp4`, `lumi_lead_to_island.mp4`), 7 cropped `5:3` sanctuary avatars, and World 2.5D onboarding tour polish in `App/healthclues-mobile`.
+- **2026-12-04 (App Store Prep)**: Compressed onboarding MP4 videos to `7.97 MB` total and wired real account deletion + notification cancellation.

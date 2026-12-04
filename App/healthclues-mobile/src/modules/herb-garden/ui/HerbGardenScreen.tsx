@@ -261,6 +261,14 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
               nextState.inventory.leaves[hId] = Math.max(0, (nextState.inventory.leaves[hId] ?? 5) - tea.leavesRequired);
               nextState.inventory.teaPackages[tea.teaId] = (nextState.inventory.teaPackages[tea.teaId] ?? 0) + 1;
             }
+          } else if (command.type === 'buy_seed') {
+            const herb = catalog?.herbs.find((h) => h.seedId === command.payload.seedId);
+            const price = herb?.unlock.coinPrice ?? 0;
+            const qty = Math.max(1, command.payload.quantity ?? 1);
+            if (herb && nextState.economy.coins >= price * qty) {
+              nextState.inventory.seeds[herb.seedId] = (nextState.inventory.seeds[herb.seedId] ?? 0) + qty;
+              nextState.economy.coins -= price * qty;
+            }
           } else if (command.type === 'sell_tea') {
             const tea = catalog?.teas.find((t) => t.teaId === command.payload.teaId);
             if (tea) {
@@ -292,8 +300,47 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
         }
       }
       if (response.ok) {
+        if (response.data.accepted === false) {
+          setNotice(isEn ? 'Action could not be completed. Please try again.' : 'Thao tác chưa được thực hiện. Vui lòng thử lại.');
+          return null;
+        }
         let finalState = response.data.state;
         const baseState = latestStateRef.current ?? state;
+        const plantUnmutated =
+          command.type === 'plant_seed' &&
+          baseState?.slots.find((s) => s.slotId === command.payload.slotId)?.status === 'empty' &&
+          finalState.slots.find((s) => s.slotId === command.payload.slotId)?.status === 'empty';
+        const buyUnmutated =
+          command.type === 'buy_seed' &&
+          (finalState.inventory.seeds[command.payload.seedId] ?? 0) === (baseState?.inventory.seeds[command.payload.seedId] ?? 0);
+        if ((plantUnmutated || buyUnmutated) && baseState) {
+          demoFallbackRef.current = true;
+          const nowIso = new Date().toISOString();
+          const nextState: GardenState = JSON.parse(JSON.stringify(baseState)) as GardenState;
+          nextState.revision += 1;
+          nextState.serverNow = nowIso;
+          if (command.type === 'plant_seed') {
+            const herb = catalog?.herbs.find((h) => h.seedId === command.payload.seedId);
+            const slot = nextState.slots.find((s) => s.slotId === command.payload.slotId);
+            if (slot && herb) {
+              slot.herbId = herb.herbId;
+              slot.seedId = herb.seedId;
+              slot.status = 'ready';
+              slot.plantedAtServer = nowIso;
+              slot.readyAtServer = nowIso;
+              nextState.inventory.seeds[herb.seedId] = Math.max(0, (nextState.inventory.seeds[herb.seedId] ?? 1) - 1);
+            }
+          } else if (command.type === 'buy_seed') {
+            const herb = catalog?.herbs.find((h) => h.seedId === command.payload.seedId);
+            const price = herb?.unlock.coinPrice ?? 0;
+            const qty = Math.max(1, command.payload.quantity ?? 1);
+            if (herb && nextState.economy.coins >= price * qty) {
+              nextState.inventory.seeds[herb.seedId] = (nextState.inventory.seeds[herb.seedId] ?? 0) + qty;
+              nextState.economy.coins -= price * qty;
+            }
+          }
+          finalState = nextState;
+        }
         if (isGardenDemo && command.type === 'harvest') {
           demoReadySlotsRef.current.delete(command.payload.slotId);
           const harvestedSlot = baseState?.slots.find((s) => s.slotId === command.payload.slotId);

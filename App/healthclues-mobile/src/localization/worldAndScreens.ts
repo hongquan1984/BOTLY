@@ -498,7 +498,7 @@ export const LUMI_CHAT_TEXT = {
     en: "Remember My Name ✨",
   },
   inputPlaceholder: {
-    vi: "Chia sẻ cảm giác hôm nay... (tối đa 140 ký tự)",
+    vi: "Chia sẻ cảm giác hôm nay...",
     en: "Share how you feel today... (max 140 chars)",
   },
   sendBtn: {

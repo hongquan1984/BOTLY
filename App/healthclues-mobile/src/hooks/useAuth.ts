@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 import {
   MobileSession,
+  apiFetch,
   getStoredSession,
   storeSession,
   removeStoredSession,
@@ -88,10 +91,45 @@ export function useAuth() {
     }
   };
 
+  const clearUserScopedLocalData = async (resetOnboarding = false) => {
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const checkinKeys = allKeys.filter((k) => k.startsWith("healthclues-today-checkin-"));
+      const keysToRemove = [
+        "@healthclues_local_goals_v1",
+        "@healthclues_local_goals_dirty_v1",
+        "@healthclues_local_coins_v1",
+        "@healthclues_local_exp_v1",
+        ...checkinKeys,
+      ];
+      if (resetOnboarding) {
+        keysToRemove.push("healthclues-onboarding-completed", "healthclues-first-loop-step-v1");
+      }
+      await AsyncStorage.multiRemove(keysToRemove);
+    } catch {}
+  };
+
   const logout = async () => {
     setLoading(true);
     try {
+      await AsyncStorage.setItem("healthclues-explicit-logout", "true").catch(() => {});
+      await clearUserScopedLocalData(false);
       await authSignOut();
+      setSession(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setLoading(true);
+    try {
+      await apiFetch("/api/healthclues/account", { method: "DELETE" }).catch(() => {});
+      await Notifications.cancelAllScheduledNotificationsAsync?.().catch(() => {});
+      await AsyncStorage.setItem("healthclues-explicit-logout", "true").catch(() => {});
+      await clearUserScopedLocalData(true);
+      await authSignOut().catch(() => {});
+      await removeStoredSession().catch(() => {});
       setSession(null);
     } finally {
       setLoading(false);
@@ -108,6 +146,7 @@ export function useAuth() {
     register,
     requestMagicLink,
     logout,
+    deleteAccount,
     refreshAuth: initAuth,
   };
 }

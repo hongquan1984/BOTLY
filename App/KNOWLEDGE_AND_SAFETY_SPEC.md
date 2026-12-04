@@ -178,3 +178,4 @@ Authoritative basis for review: [NIAMS Gout](https://www.niams.nih.gov/health-to
 
 ## 2026-12-04: Mobile Story & Sanctuary Lore Presentation
 - Preserved localized VI/EN sanctuary lore descriptions across the 3D carousel (`Thiên Truyện Các`, `Vườn Thảo Mộc`, `Đình Âm Thanh`, `Điện Thiền Định`, `Thiên Cơ Các`, `Nhà Phá Án`, `Khu Vườn Riêng`) with zero truncation.
+- **2026-12-04 (Copy)**: Localized `"hằng ngày"` -> `"daily"` in EN habit views and shortened Lumi chat placeholder.

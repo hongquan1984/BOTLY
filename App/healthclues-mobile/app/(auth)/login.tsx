@@ -369,6 +369,7 @@ export default function LoginScreen() {
                 <TouchableOpacity
                   style={[styles.btnPrimary, { backgroundColor: '#059669', marginTop: 12 }]}
                   onPress={async () => {
+                    await AsyncStorage.removeItem("healthclues-explicit-logout").catch(() => {});
                     await AsyncStorage.setItem("healthclues-onboarding-completed", "true");
                     await AsyncStorage.setItem("healthclues-mobile-session", JSON.stringify({
                       access_token: "guest-token",

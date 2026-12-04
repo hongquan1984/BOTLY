@@ -38,11 +38,17 @@ export default function IndexScreen() {
           }
         }
 
-        const [session, onboardingCompleted] = await Promise.all([
+        const [session, onboardingCompleted, explicitLogout] = await Promise.all([
           getStoredSession(),
           AsyncStorage.getItem("healthclues-onboarding-completed"),
+          AsyncStorage.getItem("healthclues-explicit-logout"),
         ]);
         if (!active) return;
+
+        if (explicitLogout === "true" && !session?.access_token) {
+          router.replace("/(auth)/login");
+          return;
+        }
 
         // Allow instant direct access on local web preview
         if (

@@ -750,3 +750,4 @@ Mỗi chu kỳ thở đã hoàn tất, kể cả chu kỳ cuối, phát một ti
 ## 2026-12-04: Mobile Onboarding Gating & Tour Rules
 - `"Theo Lumi lên Đảo Mây →"` appears only after Lumi's rescue narration finishes typing (or on tap-to-complete).
 - `FantasyRPGMenu` stays collapsed during `world_shortcut`, `checkin`, and `oracle` 3D slide tour steps and collapses on navigation.
+- **2026-12-04 (Check-in Rule)**: Each habit can be checked in and award EXP once per calendar day; remaining unchecked habits stay selectable.
