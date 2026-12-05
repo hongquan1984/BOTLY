@@ -794,6 +794,54 @@ const server = http.createServer(async (req, res) => {
     try {
       await proxyDetectiveApi(req, res);
     } catch (error) {
+      const urlOnly = req.url.split('?')[0];
+      if (urlOnly === '/api/healthclues/reminders') {
+        sendJson(res, {
+          ok: true,
+          reminders: [],
+          preference: { enabled: false, frequency: 'daily', localSendTime: '20:30' },
+        });
+        return;
+      }
+      if (urlOnly === '/api/healthclues/lumi/daily-prompt') {
+        sendJson(res, {
+          ok: true,
+          displayName: 'Lãng Khách',
+          needsNickname: false,
+          promptText: 'Hôm nay ở Đảo Mây, cơ thể và tinh thần bạn cảm thấy thế nào?',
+          quickChips: [
+            { id: 'calm', labelVi: 'Thư thái', labelEn: 'Calm' },
+            { id: 'tired', labelVi: 'Hơi mệt', labelEn: 'A bit tired' },
+            { id: 'sleepy', labelVi: 'Buồn ngủ', labelEn: 'Sleepy' },
+          ],
+        });
+        return;
+      }
+      if (urlOnly === '/api/healthclues/lumi/reply') {
+        sendJson(res, {
+          ok: true,
+          safetyFlag: 'none',
+          lumiMessage: 'Mình đã ghi nhận chia sẻ của bạn hôm nay. Hãy dành vài phút hít thở nhẹ và giữ nhịp thói quen đều đặn nhé!',
+          suggestedGoal: null,
+        });
+        return;
+      }
+      if (urlOnly === '/api/healthclues/wellness-advisor') {
+        sendJson(res, {
+          ok: true,
+          provider: 'LOCAL_FALLBACK',
+          goals: [],
+        });
+        return;
+      }
+      if (urlOnly === '/api/healthclues/mobile-detective/campaign') {
+        sendJson(res, { ok: true, chapters: [], progress: null });
+        return;
+      }
+      if (urlOnly === '/api/healthclues/oracle') {
+        sendJson(res, { ok: true, dailyRewardClaimed: false, profile: null });
+        return;
+      }
       res.writeHead(502, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Detective API unavailable', detail: String(error?.message || error) }));
     }

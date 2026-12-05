@@ -17,8 +17,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import Svg, { Path } from "react-native-svg";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 import * as Haptics from "expo-haptics";
 import {
+  Bell,
   Sparkles,
   Scroll,
   AlertCircle,
@@ -123,6 +126,9 @@ function buildSmoothTrailPath(pts: { x: number; y: number }[]): string {
   return d;
 }
 
+const HABIT_REMINDER_PRESETS = ["07:00", "08:00", "12:30", "18:00", "20:30", "22:00"] as const;
+const HABIT_REMINDERS_KEY = "@healthclues_habit_reminders_v1";
+
 /**
  * Wellness Journey RPG Adventure Scroll: Lumi signboard, 7-day rune trail, guild charters & saved drawer.
  */
@@ -133,6 +139,60 @@ export default function JourneyScreen() {
   const { height: screenHeight } = useWindowDimensions();
   const isCompactViewport = screenHeight < 480;
   const { isAuthenticated } = useAuth();
+  const [habitReminders, setHabitReminders] = useState<Record<string, string>>({});
+  const [reminderPickerTarget, setReminderPickerTarget] = useState<{ id: string; title: string } | null>(null);
+  const [pickerHour, setPickerHour] = useState<number>(20);
+  const [pickerMinute, setPickerMinute] = useState<number>(30);
+
+  useEffect(() => {
+    AsyncStorage.getItem(HABIT_REMINDERS_KEY)
+      .then((raw) => {
+        if (raw) setHabitReminders(JSON.parse(raw) as Record<string, string>);
+      })
+      .catch(() => {});
+  }, []);
+
+  const openReminderPicker = (goalId: string, goalTitle: string) => {
+    const existing = habitReminders[goalId];
+    if (existing && /^\d{2}:\d{2}$/.test(existing)) {
+      const [h, m] = existing.split(":").map(Number);
+      setPickerHour(Number.isFinite(h) ? h : 20);
+      setPickerMinute(Number.isFinite(m) ? m : 30);
+    } else {
+      setPickerHour(20);
+      setPickerMinute(30);
+    }
+    setReminderPickerTarget({ id: goalId, title: goalTitle });
+  };
+
+  const saveHabitReminder = async (goalId: string, goalTitle: string, timeStr: string | null) => {
+    const nextMap = { ...habitReminders };
+    if (timeStr) nextMap[goalId] = timeStr;
+    else delete nextMap[goalId];
+    setHabitReminders(nextMap);
+    setReminderPickerTarget(null);
+    await AsyncStorage.setItem(HABIT_REMINDERS_KEY, JSON.stringify(nextMap)).catch(() => {});
+    if (timeStr && Platform.OS !== "web") {
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        if (perm.status !== "granted") {
+          await Notifications.requestPermissionsAsync();
+        }
+        const [hourStr, minStr] = timeStr.split(":");
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: locale === "en" ? "Lumi Habit Reminder 🌱" : "Lumi nhắc thói quen 🌱",
+            body: goalTitle,
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DAILY,
+            hour: Number(hourStr),
+            minute: Number(minStr),
+          },
+        });
+      } catch {}
+    }
+  };
   const {
     activeGoals,
     savedGoals,
@@ -1060,6 +1120,47 @@ export default function JourneyScreen() {
                                 return `${t || (locale === "en" ? "Daily" : "Đều đặn")} ${u || ""}`.trim();
                               })()}
                             </Text>
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityLabel={`habit-reminder-${goal.id}`}
+                              onPress={() => {
+                                triggerHaptic();
+                                openReminderPicker(goal.id, goal.title);
+                              }}
+                              style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: 4,
+                                alignSelf: "flex-start",
+                                marginTop: 4,
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 999,
+                                backgroundColor: habitReminders[goal.id]
+                                  ? "rgba(16, 185, 129, 0.2)"
+                                  : "rgba(255, 255, 255, 0.06)",
+                                borderWidth: 1,
+                                borderColor: habitReminders[goal.id]
+                                  ? "rgba(52, 211, 153, 0.65)"
+                                  : "rgba(203, 213, 225, 0.25)",
+                              }}
+                            >
+                              <Bell
+                                size={11}
+                                color={habitReminders[goal.id] ? "#6ee7b7" : colors.textSecondary}
+                              />
+                              <Text
+                                style={{
+                                  fontFamily: fonts.uiBold,
+                                  fontSize: 10.5,
+                                  color: habitReminders[goal.id] ? "#6ee7b7" : colors.textSecondary,
+                                }}
+                              >
+                                {habitReminders[goal.id]
+                                  ? (locale === "en" ? `Remind ${habitReminders[goal.id]}` : `Nhắc ${habitReminders[goal.id]}`)
+                                  : (locale === "en" ? "Set reminder" : "Đặt giờ nhắc")}
+                              </Text>
+                            </TouchableOpacity>
                           </View>
 
                           {/* Compact Right Action Cluster: Info + Bỏ theo dõi */}
@@ -1356,6 +1457,182 @@ export default function JourneyScreen() {
         amount={expNotice.amount}
         onComplete={() => setExpNotice((prev) => ({ ...prev, visible: false }))}
       />
+
+      {/* Per-Habit Reminder Time Picker Modal */}
+      <Modal
+        visible={!!reminderPickerTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReminderPickerTarget(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(2, 12, 10, 0.78)",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 18,
+          }}
+        >
+          <View
+            style={{
+              width: "100%",
+              maxWidth: 380,
+              backgroundColor: "#0c241d",
+              borderRadius: 20,
+              borderWidth: 1.5,
+              borderColor: "rgba(251, 191, 36, 0.7)",
+              padding: 16,
+              gap: 12,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                <Bell size={16} color="#6ee7b7" />
+                <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 15, color: "#fef08a" }}>
+                  {locale === "en" ? "Set Habit Reminder" : "Chọn Giờ Nhắc Nhở"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setReminderPickerTarget(null)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+
+            {reminderPickerTarget && (
+              <Text style={{ fontFamily: fonts.uiSemiBold, fontSize: 13, color: "#e2e8f0" }} numberOfLines={2}>
+                {reminderPickerTarget.title}
+              </Text>
+            )}
+
+            {/* Hour : Minute Steppers */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 12,
+                backgroundColor: "rgba(6, 20, 16, 0.9)",
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: "rgba(52, 211, 153, 0.35)",
+                paddingVertical: 12,
+              }}
+            >
+              <View style={{ alignItems: "center", gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => setPickerHour((h) => (h + 1) % 24)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  <ChevronUp size={16} color="#fef08a" />
+                </TouchableOpacity>
+                <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 28, color: "#ffffff", minWidth: 44, textAlign: "center" }}>
+                  {String(pickerHour).padStart(2, "0")}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setPickerHour((h) => (h + 23) % 24)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  <ChevronDown size={16} color="#fef08a" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 26, color: "#fbbf24" }}>:</Text>
+
+              <View style={{ alignItems: "center", gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => setPickerMinute((m) => (m + 5) % 60)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  <ChevronUp size={16} color="#fef08a" />
+                </TouchableOpacity>
+                <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 28, color: "#ffffff", minWidth: 44, textAlign: "center" }}>
+                  {String(pickerMinute).padStart(2, "0")}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setPickerMinute((m) => (m + 55) % 60)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)" }}
+                >
+                  <ChevronDown size={16} color="#fef08a" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Quick Presets */}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, justifyContent: "center" }}>
+              {HABIT_REMINDER_PRESETS.map((preset) => {
+                const formattedCurrent = `${String(pickerHour).padStart(2, "0")}:${String(pickerMinute).padStart(2, "0")}`;
+                const active = formattedCurrent === preset;
+                return (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => {
+                      const [h, m] = preset.split(":").map(Number);
+                      setPickerHour(h);
+                      setPickerMinute(m);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: active ? "#fbbf24" : "rgba(52, 211, 153, 0.35)",
+                      backgroundColor: active ? "rgba(251, 191, 36, 0.2)" : "rgba(255,255,255,0.05)",
+                    }}
+                  >
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: active ? "#fef08a" : "#cbd5e1" }}>
+                      {preset}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Actions */}
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+              {reminderPickerTarget && habitReminders[reminderPickerTarget.id] && (
+                <TouchableOpacity
+                  onPress={() => void saveHabitReminder(reminderPickerTarget.id, reminderPickerTarget.title, null)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 11,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: "rgba(248, 113, 113, 0.55)",
+                    backgroundColor: "rgba(239, 68, 68, 0.14)",
+                  }}
+                >
+                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: "#fca5a5" }}>
+                    {locale === "en" ? "Turn off" : "Tắt nhắc"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => {
+                  if (!reminderPickerTarget) return;
+                  const chosen = `${String(pickerHour).padStart(2, "0")}:${String(pickerMinute).padStart(2, "0")}`;
+                  void saveHabitReminder(reminderPickerTarget.id, reminderPickerTarget.title, chosen);
+                }}
+                style={{
+                  flex: 1,
+                  backgroundColor: "#10b981",
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontFamily: fonts.uiExtraBold, fontSize: 13.5, color: "#042f2e" }}>
+                  {locale === "en"
+                    ? `Save (${String(pickerHour).padStart(2, "0")}:${String(pickerMinute).padStart(2, "0")})`
+                    : `Lưu giờ nhắc (${String(pickerHour).padStart(2, "0")}:${String(pickerMinute).padStart(2, "0")})`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

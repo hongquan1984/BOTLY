@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { DeviceEventEmitter } from "react-native";
+import { useFocusEffect } from "expo-router";
 import {
   EconomyState,
   ECONOMY_CHANGED_EVENT,
@@ -28,6 +29,12 @@ export function useEconomy() {
     });
     setLoading(false);
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh])
+  );
 
   useEffect(() => {
     let isMounted = true;

@@ -3,7 +3,8 @@ import { ActivityIndicator, Animated, DeviceEventEmitter, ImageBackground, Linki
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useLocale } from '@/localization';
-import { ECONOMY_CHANGED_EVENT, addCoins, calculateLevelFromExp } from '@/modules/economy/economyStorage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ECONOMY_CHANGED_EVENT, addCoins, calculateLevelFromExp, getStoredCoins, setStoredCoins } from '@/modules/economy/economyStorage';
 import { completeFirstLoop, setFirstLoopStep, useFirstLoopStep } from '@/modules/tour/firstLoopService';
 import { mockGateway } from '../mockGateway';
 import type { GardenCommand, GardenSlot, GardenSlotId, GardenState, HerbAndTeaCatalog, HerbGardenGateway } from '../contracts/nongtrai.contracts';
@@ -18,6 +19,8 @@ type Panel = 'bag' | 'collection' | null;
 type Herb = HerbAndTeaCatalog['herbs'][number];
 type Tea = HerbAndTeaCatalog['teas'][number];
 type Props = { gateway: HerbGardenGateway; previewMode?: boolean; previewAdvance?: { seconds: number; onPress: () => void }; onBack?: () => void };
+
+const LOCAL_GARDEN_STATE_KEY = '@healthclues_local_garden_state_v1';
 
 const farm = require('../../../../assets/herb-garden/herb-garden-background-farm-v3-garden.png');
 const wideFarm = require('../../../../assets/herb-garden/herb-garden-background-landscape.png');
@@ -103,18 +106,21 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
             ) as GardenState['slots'],
           }
         : next;
-    setState((previous) => {
-      const chosen = !previous || adjusted.revision > previous.revision
-        || (adjusted.revision === previous.revision && adjusted.serverNow >= previous.serverNow)
-        ? adjusted
-        : previous;
-      latestStateRef.current = chosen;
-      return chosen;
-    });
-    if (!previewMode && !demoFallbackRef.current && adjusted.economy) {
+    const prev = latestStateRef.current;
+    if (
+      prev &&
+      (adjusted.revision < prev.revision ||
+        (adjusted.revision === prev.revision && adjusted.serverNow < prev.serverNow))
+    ) {
+      return;
+    }
+    latestStateRef.current = adjusted;
+    setState(adjusted);
+    if (adjusted.economy) {
       const prevEco = lastEmittedEconomy.current;
       if (!prevEco || prevEco.coins !== adjusted.economy.coins || prevEco.xpTotal !== adjusted.economy.xpTotal) {
         lastEmittedEconomy.current = { coins: adjusted.economy.coins, xpTotal: adjusted.economy.xpTotal };
+        void setStoredCoins(adjusted.economy.coins);
         DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
           coins: adjusted.economy.coins,
           exp: adjusted.economy.xpTotal,
@@ -122,7 +128,7 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
         });
       }
     }
-  }, [isGardenDemo, previewMode]);
+  }, [isGardenDemo]);
 
   const fallbackToMockGarden = useCallback(async () => {
     demoFallbackRef.current = true;
@@ -147,6 +153,26 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
         setError(isEn ? 'Could not load garden' : 'Không tải được khu vườn');
         return;
       }
+      const [dirtyCoins, savedGardenRaw] = await Promise.all([
+        AsyncStorage.getItem('@healthclues_local_coins_dirty_v1').catch(() => null),
+        AsyncStorage.getItem(LOCAL_GARDEN_STATE_KEY).catch(() => null),
+      ]);
+      if (savedGardenRaw) {
+        try {
+          const savedGarden = JSON.parse(savedGardenRaw) as GardenState;
+          if (savedGarden && typeof savedGarden.revision === 'number' && savedGarden.revision >= projection.data.revision) {
+            projection.data = savedGarden;
+            demoFallbackRef.current = true;
+          }
+        } catch {}
+      }
+      if (dirtyCoins === '1' && projection.data.economy) {
+        const syncedCoins = await getStoredCoins();
+        projection.data = {
+          ...projection.data,
+          economy: { ...projection.data.economy, coins: syncedCoins },
+        };
+      }
       acceptState(projection.data);
       setCatalog(list.data);
     } catch {
@@ -162,8 +188,8 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const timer = setInterval(() => {
-      const activeGateway = demoFallbackRef.current ? mockGateway : gateway;
-      void activeGateway.getState().then((response) => {
+      if (demoFallbackRef.current) return;
+      void gateway.getState().then((response) => {
         if (response.ok) acceptState(response.data);
       }).catch(() => {});
     }, 1000);
@@ -359,6 +385,9 @@ export function HerbGardenScreen({ gateway, previewMode = false, previewAdvance,
         }
         latestStateRef.current = finalState;
         acceptState(finalState);
+        if (demoFallbackRef.current) {
+          void AsyncStorage.setItem(LOCAL_GARDEN_STATE_KEY, JSON.stringify(finalState)).catch(() => {});
+        }
         setNotice(success);
         if (!response.data.replayed && command.type !== 'claim_unlock') playGardenSound(command.type);
         return finalState;

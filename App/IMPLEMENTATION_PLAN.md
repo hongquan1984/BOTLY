@@ -1,3 +1,11 @@
+## 2026-12-05 — HealthClues Mobile Polish: Coins Sync, Habit Reminder Time Picker, Local 502 Fallbacks & TS Clean
+
+- **TypeScript & Local Preview Stability**: Fixed remaining TS errors in `App/SkyStory/SkyStory.tsx` and `App/healthclues-mobile/tsconfig.json` (`npx tsc --noEmit` exits `0`), and added local JSON fallbacks in `App/healthclues-mobile/serve_dist_8081.mjs` so `/world`, `Lumi`, `Nhà Phá Án`, `/profile`, and `/home` return `0` `502`/`5xx` responses when port `3329` is offline.
+- **Per-Habit Reminder Picker & Cross-Tab Economy Sync**: Added the `"Chọn Giờ Nhắc Nhở"` modal (`HH:MM` steppers, quick presets, `Tắt nhắc`) in `App/healthclues-mobile/app/(game)/journey.tsx`, and synced Coins & garden state across `/home` and `/world` via `economyStorage.ts`, `useEconomy.ts`, and `HerbGardenScreen.tsx`.
+- **Verification**: Exported `entry-7f82145404224750be15d22243f34577.js` and verified live on `http://127.0.0.1:8081/` (`390x844` mobile viewport) — reminder `08:00` persistence PASS, `/home` seed purchase (`120 -> 110 Xu`, `Tía tô ×6 -> ×7`) synced to `/world` and persisted across reload on both `/world` and `/home` PASS.
+
+---
+
 ## 2026-11-06 — Cycle 24: NPC/Lumi Dialogue Clearance Fix & Mystery Gift Box Unboxing System
 
 - **NPC / Lumi Dialogue Clearance Above Bottom Dock**:

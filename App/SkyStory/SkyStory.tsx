@@ -208,7 +208,7 @@ function SeekSlider({value, max, onChange}: {value: number; max: number; onChang
       accessibilityLabel="Tua thời gian phát"
       accessibilityValue={{min: 0, max, now: Math.round(value)}}
       style={[styles.seekTouchArea, typeof window !== 'undefined' ? ({touchAction: 'none', cursor: 'pointer'} as any) : null]}
-      onClick={handleWebClick}
+      {...(typeof window !== 'undefined' ? ({onClick: handleWebClick} as any) : {})}
       {...panResponder.panHandlers}
     >
       <View style={styles.seekTrack}>

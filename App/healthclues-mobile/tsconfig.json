@@ -5,6 +5,7 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "react-native": ["./node_modules/react-native"],
+      "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
       "expo-av": ["./node_modules/expo-av"],
       "@/*": [
         "./src/*"

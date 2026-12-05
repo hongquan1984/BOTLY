@@ -4,6 +4,7 @@ import { addMobileCoins, addMobileXp, fetchMobileProgress, fetchWorld, spendMobi
 
 export const ECONOMY_CHANGED_EVENT = "healthclues-economy-changed";
 const LOCAL_COINS_KEY = "@healthclues_local_coins_v1";
+const LOCAL_COINS_DIRTY_KEY = "@healthclues_local_coins_dirty_v1";
 const LOCAL_EXP_KEY = "@healthclues_local_exp_v1";
 const ONBOARDING_COMPLETED_KEY = "healthclues-onboarding-completed";
 
@@ -20,8 +21,23 @@ export function calculateLevelFromExp(exp: number): number {
 /**
  * Đọc số dư Xu vàng hiện tại. Tự động đồng bộ với ví Game Trinh Thám nếu có.
  */
+export async function setStoredCoins(coins: number): Promise<number> {
+  const next = Math.max(0, Math.round(coins));
+  await AsyncStorage.setItem(LOCAL_COINS_KEY, String(next)).catch(() => {});
+  await AsyncStorage.setItem(LOCAL_COINS_DIRTY_KEY, "1").catch(() => {});
+  return next;
+}
+
 export async function getStoredCoins(): Promise<number> {
   try {
+    const dirty = await AsyncStorage.getItem(LOCAL_COINS_DIRTY_KEY).catch(() => null);
+    if (dirty === "1") {
+      const raw = await AsyncStorage.getItem(LOCAL_COINS_KEY);
+      if (raw !== null) {
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isFinite(parsed)) return Math.max(0, parsed);
+      }
+    }
     const coins = (await fetchMobileProgress()).coins;
     await AsyncStorage.setItem(LOCAL_COINS_KEY, String(coins)).catch(() => {});
     return coins;
@@ -84,14 +100,15 @@ export async function getStoredExp(): Promise<number> {
  */
 export async function addCoins(amount: number): Promise<number> {
   if (amount <= 0) return await getStoredCoins();
+  const current = await getStoredCoins();
   let next: number;
   try {
-    next = await addMobileCoins(Math.round(amount));
+    const remoteNext = await addMobileCoins(Math.round(amount));
+    next = remoteNext >= current + Math.round(amount) ? remoteNext : current + Math.round(amount);
   } catch {
-    const current = await getStoredCoins();
     next = current + Math.round(amount);
   }
-  await AsyncStorage.setItem(LOCAL_COINS_KEY, String(next)).catch(() => {});
+  await setStoredCoins(next);
 
   const exp = await getStoredExp();
   DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
@@ -122,7 +139,7 @@ export async function spendCoins(amount: number): Promise<boolean> {
     }
   }
   const next = current - Math.round(amount);
-  await AsyncStorage.setItem(LOCAL_COINS_KEY, String(next)).catch(() => {});
+  await setStoredCoins(next);
 
   const exp = await getStoredExp();
   DeviceEventEmitter.emit(ECONOMY_CHANGED_EVENT, {
